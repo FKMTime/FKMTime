@@ -3,6 +3,7 @@ import { AppGateway } from './app.gateway';
 describe('AppGateway device requests', () => {
   let gateway: AppGateway;
   let emit: jest.Mock;
+  let to: jest.Mock;
 
   const request = (signKey: number, espId = 1001) => ({
     espId,
@@ -14,7 +15,8 @@ describe('AppGateway device requests', () => {
   beforeEach(() => {
     gateway = new AppGateway();
     emit = jest.fn();
-    gateway.server = { to: jest.fn(() => ({ emit })) } as any;
+    to = jest.fn(() => ({ emit }));
+    gateway.server = { to } as any;
   });
 
   it('keeps one request when a device asks again with the same details', () => {
@@ -22,7 +24,31 @@ describe('AppGateway device requests', () => {
     gateway.handleDeviceRequest(request(11));
 
     expect(gateway.deviceRequests).toEqual([request(11)]);
-    expect(emit).toHaveBeenCalledTimes(1);
+    expect(emit).toHaveBeenCalledTimes(2);
+  });
+
+  it('tells the sidebar how many devices are waiting', () => {
+    gateway.handleDeviceRequest(request(11, 1001));
+    gateway.handleDeviceRequest(request(33, 2002));
+
+    expect(to).toHaveBeenLastCalledWith('device-requests');
+    expect(emit).toHaveBeenLastCalledWith('deviceRequestCount', { count: 2 });
+
+    gateway.handleRemoveDeviceRequest({ espId: 1001 });
+
+    expect(emit).toHaveBeenLastCalledWith('deviceRequestCount', { count: 1 });
+  });
+
+  it('sends the waiting count to whoever joins the sidebar room', async () => {
+    gateway.handleDeviceRequest(request(11));
+    const socket = { join: jest.fn(), emit: jest.fn() };
+
+    await gateway.handleJoinDeviceRequests(socket as any);
+
+    expect(socket.join).toHaveBeenCalledWith('device-requests');
+    expect(socket.emit).toHaveBeenCalledWith('deviceRequestCount', {
+      count: 1,
+    });
   });
 
   it('replaces a pending request when the device asks again with a new sign key', () => {
@@ -30,7 +56,7 @@ describe('AppGateway device requests', () => {
     gateway.handleDeviceRequest(request(22));
 
     expect(gateway.deviceRequests).toEqual([request(22)]);
-    expect(emit).toHaveBeenLastCalledWith('deviceRequests', [request(22)]);
+    expect(emit).toHaveBeenCalledWith('deviceRequests', [request(22)]);
   });
 
   it('leaves requests from other devices untouched', () => {

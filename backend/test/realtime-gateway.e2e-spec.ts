@@ -173,6 +173,12 @@ describe('socket.io gateways (e2e)', () => {
     // every row has 4 entries: jest-each treats a shorter row as a done-callback test
     const protectedRooms: [string, string, string, unknown][] = [
       ['joinDevices', 'leaveDevices', 'device', undefined],
+      [
+        'joinDeviceRequests',
+        'leaveDeviceRequests',
+        'device-requests',
+        undefined,
+      ],
       ['joinCompetition', 'leaveCompetition', 'competition', undefined],
       ['joinStatistics', 'leaveStatistics', 'statistics', undefined],
       [

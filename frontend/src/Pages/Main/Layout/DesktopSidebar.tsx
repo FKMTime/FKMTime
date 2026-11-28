@@ -14,6 +14,15 @@ interface DesktopSidebarProps {
     items: NavItem[];
     activeItem?: NavItem;
     unresolvedIncidentsCount: number;
+    waitingDevicesCount?: number;
+}
+
+interface SidebarBadge {
+    count: number;
+    /** Red for something that needs handling, blue for something waiting */
+    tone: "destructive" | "primary";
+    /** Read after the count when the badge is just a dot, e.g. "open" */
+    label: string;
 }
 
 // Settings lives in the user menu on desktop
@@ -27,53 +36,67 @@ const DesktopSidebar = ({
     items,
     activeItem,
     unresolvedIncidentsCount,
-}: DesktopSidebarProps) => (
-    <aside className="sticky top-0 hidden h-dvh w-16 shrink-0 flex-col border-r bg-card md:flex lg:w-60">
-        <div className="flex min-h-16 shrink-0 items-center justify-center border-b px-3 lg:px-4 lg:py-4">
-            <FKMTimeLogo variant="mark" className="h-10 lg:hidden" />
-            <FKMTimeLogo className="hidden h-auto w-44 lg:block" />
-        </div>
-        <TooltipProvider delayDuration={200}>
-            <nav className="flex flex-1 flex-col gap-5 overflow-y-auto px-2.5 py-4 lg:px-3">
-                {SIDEBAR_GROUPS.map((group, index) => {
-                    const groupItems = items.filter((i) => i.group === group);
-                    if (groupItems.length === 0) return null;
-                    return (
-                        <div key={group} className="flex flex-col gap-0.5">
-                            <span className="hidden px-2.5 pb-1.5 text-xs font-medium text-faint lg:block">
-                                {group}
-                            </span>
-                            {index > 0 && (
-                                <div className="mx-2 mb-1.5 h-px bg-border lg:hidden" />
-                            )}
-                            {groupItems.map((item) => (
-                                <SidebarLink
-                                    key={item.id}
-                                    item={item}
-                                    isActive={item.id === activeItem?.id}
-                                    badge={
-                                        item.id === "incidents"
-                                            ? unresolvedIncidentsCount
-                                            : 0
-                                    }
-                                />
-                            ))}
-                        </div>
-                    );
-                })}
-            </nav>
-        </TooltipProvider>
-    </aside>
-);
+    waitingDevicesCount = 0,
+}: DesktopSidebarProps) => {
+    const badges: Partial<Record<NavItem["id"], SidebarBadge>> = {
+        incidents: {
+            count: unresolvedIncidentsCount,
+            tone: "destructive",
+            label: "open",
+        },
+        devices: {
+            count: waitingDevicesCount,
+            tone: "primary",
+            label: "waiting to connect",
+        },
+    };
+    return (
+        <aside className="sticky top-0 hidden h-dvh w-16 shrink-0 flex-col border-r bg-card md:flex lg:w-60">
+            <div className="flex min-h-16 shrink-0 items-center justify-center border-b px-3 lg:px-4 lg:py-4">
+                <FKMTimeLogo variant="mark" className="h-10 lg:hidden" />
+                <FKMTimeLogo className="hidden h-auto w-44 lg:block" />
+            </div>
+            <TooltipProvider delayDuration={200}>
+                <nav className="flex flex-1 flex-col gap-5 overflow-y-auto px-2.5 py-4 lg:px-3">
+                    {SIDEBAR_GROUPS.map((group, index) => {
+                        const groupItems = items.filter(
+                            (i) => i.group === group
+                        );
+                        if (groupItems.length === 0) return null;
+                        return (
+                            <div key={group} className="flex flex-col gap-0.5">
+                                <span className="hidden px-2.5 pb-1.5 text-xs font-medium text-faint lg:block">
+                                    {group}
+                                </span>
+                                {index > 0 && (
+                                    <div className="mx-2 mb-1.5 h-px bg-border lg:hidden" />
+                                )}
+                                {groupItems.map((item) => (
+                                    <SidebarLink
+                                        key={item.id}
+                                        item={item}
+                                        isActive={item.id === activeItem?.id}
+                                        badge={badges[item.id]}
+                                    />
+                                ))}
+                            </div>
+                        );
+                    })}
+                </nav>
+            </TooltipProvider>
+        </aside>
+    );
+};
 
 interface SidebarLinkProps {
     item: NavItem;
     isActive: boolean;
-    badge: number;
+    badge?: SidebarBadge;
 }
 
 const SidebarLink = ({ item, isActive, badge }: SidebarLinkProps) => {
     const Icon = item.icon;
+    const count = badge?.count ?? 0;
     return (
         <Tooltip>
             <TooltipTrigger asChild>
@@ -97,14 +120,26 @@ const SidebarLink = ({ item, isActive, badge }: SidebarLinkProps) => {
                     <span className="hidden flex-1 truncate lg:block">
                         {item.label}
                     </span>
-                    {badge > 0 && (
+                    {badge && count > 0 && (
                         <>
-                            <span className="hidden min-w-6 rounded-full bg-destructive-soft px-1.5 text-center text-xs font-bold leading-6 text-destructive lg:block">
-                                {badge}
+                            <span
+                                className={cn(
+                                    "hidden min-w-6 rounded-full px-1.5 text-center text-xs font-bold leading-6 lg:block",
+                                    badge.tone === "destructive"
+                                        ? "bg-destructive-soft text-destructive"
+                                        : "bg-primary-soft text-primary"
+                                )}
+                            >
+                                {count}
                             </span>
                             <span
-                                className="absolute right-2 top-1.5 size-2 rounded-full bg-destructive lg:hidden"
-                                aria-label={`${badge} open`}
+                                className={cn(
+                                    "absolute right-2 top-1.5 size-2 rounded-full lg:hidden",
+                                    badge.tone === "destructive"
+                                        ? "bg-destructive"
+                                        : "bg-primary"
+                                )}
+                                aria-label={`${count} ${badge.label}`}
                             />
                         </>
                     )}
@@ -112,7 +147,7 @@ const SidebarLink = ({ item, isActive, badge }: SidebarLinkProps) => {
             </TooltipTrigger>
             <TooltipContent side="right" className="lg:hidden">
                 {item.label}
-                {badge > 0 ? ` · ${badge}` : ""}
+                {count > 0 ? ` · ${count}` : ""}
             </TooltipContent>
         </Tooltip>
     );
