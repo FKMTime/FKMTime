@@ -14,6 +14,7 @@ import { useDocumentTitle } from "@/hooks/useDocumentTitle";
 import { useNavItems } from "@/hooks/useNavItems";
 import { useRefetchOnReconnect } from "@/hooks/useRefetchOnReconnect";
 import { useToast } from "@/hooks/useToast";
+import { useWaitingDevicesCount } from "@/hooks/useWaitingDevicesCount";
 import { activityCodeToName } from "@/lib/activities";
 import {
     competitionAtom,
@@ -278,6 +279,9 @@ const AppShell = ({ competition, unresolvedIncidentsCount }: AppShellProps) => {
     const pageHeader = useAtomValue(pageHeaderAtom);
     const setQuickEntry = useSetAtom(quickEntryAtom);
     const delegateAccess = useDelegateAccess();
+    const waitingDevicesCount = useWaitingDevicesCount(
+        items.some((item) => item.id === "devices")
+    );
 
     const canAccessSettings = items.some((item) => item.id === "settings");
     const canEnterAttempts = isDelegate() && competition.useFkmTimeDevices;
@@ -320,6 +324,7 @@ const AppShell = ({ competition, unresolvedIncidentsCount }: AppShellProps) => {
                 items={items}
                 activeItem={activeItem}
                 unresolvedIncidentsCount={unresolvedIncidentsCount}
+                waitingDevicesCount={waitingDevicesCount}
             />
             <div className="flex min-w-0 flex-1 flex-col">
                 <DesktopHeader

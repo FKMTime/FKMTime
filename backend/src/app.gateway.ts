@@ -197,6 +197,32 @@ export class AppGateway {
     this.server.to(`device`).emit('deviceError', event);
   }
 
+  // The sidebar's count of devices waiting to connect: only the count, so it
+  // doesn't get every station's signal like the devices room does
+  @SubscribeMessage('joinDeviceRequests')
+  @UseGuards(OrganizerGuard)
+  async handleJoinDeviceRequests(@ConnectedSocket() socket: Socket) {
+    socket.join(`device-requests`);
+    socket.emit('deviceRequestCount', this.deviceRequestCount());
+  }
+
+  @SubscribeMessage('leaveDeviceRequests')
+  @UseGuards(OrganizerGuard)
+  async handleLeaveDeviceRequests(@ConnectedSocket() socket: Socket) {
+    socket.leave(`device-requests`);
+  }
+
+  private deviceRequestCount() {
+    return { count: this.deviceRequests.length };
+  }
+
+  private broadcastDeviceRequests() {
+    this.server.to(`device`).emit('deviceRequests', this.deviceRequests);
+    this.server
+      .to(`device-requests`)
+      .emit('deviceRequestCount', this.deviceRequestCount());
+  }
+
   @SubscribeMessage('deviceRequests')
   @UseGuards(OrganizerGuard)
   sendDeviceRequests(@ConnectedSocket() socket: Socket) {
@@ -222,7 +248,7 @@ export class AppGateway {
       ...this.deviceRequests.filter((req) => req.espId !== device.espId),
       device,
     ];
-    this.server.to(`device`).emit('deviceRequests', this.deviceRequests);
+    this.broadcastDeviceRequests();
   }
 
   getDeviceRequest(espId: number) {
@@ -235,7 +261,7 @@ export class AppGateway {
     this.deviceRequests = this.deviceRequests.filter(
       (device) => device.espId !== data.espId,
     );
-    this.server.to(`device`).emit('deviceRequests', this.deviceRequests);
+    this.broadcastDeviceRequests();
   }
 
   @UseGuards(OrganizerGuard)
@@ -243,7 +269,7 @@ export class AppGateway {
     this.deviceRequests = this.deviceRequests.filter(
       (device) => device.espId !== deviceId,
     );
-    this.server.to(`device`).emit('deviceRequests', this.deviceRequests);
+    this.broadcastDeviceRequests();
   }
 
   /* ====================== */

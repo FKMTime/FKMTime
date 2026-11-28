@@ -119,6 +119,22 @@ describe("DesktopSidebar", () => {
         ).toBeTruthy();
     });
 
+    it("shows how many devices are waiting to connect on Devices", () => {
+        render(
+            <MemoryRouter>
+                <DesktopSidebar
+                    items={items}
+                    unresolvedIncidentsCount={0}
+                    waitingDevicesCount={3}
+                />
+            </MemoryRouter>
+        );
+        expect(
+            screen.getByRole("link", { name: /Devices/ }).textContent
+        ).toContain("3");
+        expect(screen.getByLabelText("3 waiting to connect")).toBeTruthy();
+    });
+
     it("marks the current section", () => {
         renderSidebar("/results/live");
         expect(
