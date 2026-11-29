@@ -97,6 +97,7 @@ const ScramblingDeviceLayout = lazy(
 const More = lazy(() => import("./Pages/Main/More/More"));
 const Persons = lazy(() => import("./Pages/Main/Persons/Persons"));
 const Results = lazy(() => import("./Pages/Main/Results/Results"));
+const Rounds = lazy(() => import("./Pages/Main/Rounds/Rounds"));
 const PublicView = lazy(
     () => import("./Pages/Main/Results/PublicView/PublicView")
 );
@@ -152,6 +153,10 @@ const App = () => {
                 {
                     path: "schedule",
                     element: <Schedule />,
+                },
+                {
+                    path: "rounds",
+                    element: <Rounds />,
                 },
                 {
                     path: "more",
