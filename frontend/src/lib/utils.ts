@@ -15,7 +15,6 @@ import {
     UserRole,
 } from "../lib/interfaces";
 import regions from "../lib/regions";
-import { activityCodeToName } from "./activities";
 import { getUserInfo } from "./auth";
 import { isAdmin, isDelegate, isOrganizer } from "./permissions";
 
@@ -321,13 +320,8 @@ export const getResolvedStatus = (status: AttemptStatus) => {
     }
 };
 
-export const cumulativeRoundsToString = (roundIds: string[]) => {
-    return roundIds
-        .map((roundId) => {
-            return activityCodeToName(roundId);
-        })
-        .join(", ");
-};
+export const cumulativeRoundsToString = (roundIds: string[]) =>
+    roundIds.map(shortRoundName).join(", ");
 
 export const prettySendingResultsFrequency = (frequency: string) => {
     switch (frequency) {
