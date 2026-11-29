@@ -1,4 +1,3 @@
-import { activityCodeToName } from '@wca/helpers';
 import {
   Competition,
   getEventInfoFromWcif,
@@ -7,6 +6,7 @@ import {
   Round,
 } from 'wcif-helpers';
 
+import { activityName } from '../activityName';
 import { BracketSize, isBracketSize } from './bracket';
 
 /** A competitor's place in the bracket, by WCIF registrant id */
@@ -144,7 +144,7 @@ export const seedFromPreviousRound = (
         'This round has no previous round to seed from. Add the competitors in seed order.',
     };
   }
-  const previousName = activityCodeToName(source.round.id);
+  const previousName = activityName(source.round.id);
   const ranked = (source.round.results ?? []).filter(
     (result): result is Ranked =>
       result.ranking !== null && result.ranking !== undefined,

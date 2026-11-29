@@ -1,4 +1,4 @@
-import { activityCodeToName } from '@wca/helpers';
+import { activityName } from 'src/activityName';
 import { DNF_VALUE, DNS_VALUE } from 'src/constants';
 
 import {
@@ -34,13 +34,7 @@ export const ACTION_LABELS: Record<GrantAction, string> = {
   DNF_ALL: 'ruling all attempts DNF',
 };
 
-export const groupName = (groupId: string) => {
-  try {
-    return activityCodeToName(groupId);
-  } catch {
-    return groupId;
-  }
-};
+export const groupName = (groupId: string) => activityName(groupId);
 
 export const isGrantRunning = (
   grant: { groupId: string },

@@ -1,10 +1,10 @@
-import { activityCodeToName } from '@wca/helpers';
 import {
   Competition,
   getEventInfoFromWcif,
   getRoundInfoFromWcif,
 } from 'wcif-helpers';
 
+import { activityName } from '../activityName';
 import { isCumulativeLimit } from '../wcif-helpers';
 
 /** A head-to-head round, run as a bracket of matches (SPEC-001) */
@@ -30,7 +30,7 @@ export const whyNoBracket = (
   const event = getEventInfoFromWcif(eventId, wcif);
   const round = event?.rounds.find((r) => r.id === roundId);
   if (!event || !round) return 'This round is not in the competition';
-  const name = activityCodeToName(roundId);
+  const name = activityName(roundId);
   if (round.format !== 'h') {
     return `${name} isn't a head-to-head round. Change its format on the WCA website and sync the competition.`;
   }

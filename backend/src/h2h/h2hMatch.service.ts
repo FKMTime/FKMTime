@@ -5,7 +5,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { activityCodeToName } from '@wca/helpers';
+import { activityName } from 'src/activityName';
 import { AppGateway } from 'src/app.gateway';
 import { DbService, runInTransaction, Tx } from 'src/db/db.service';
 import { getCountingAttempts, toAttemptResult } from 'src/result/helpers';
@@ -239,7 +239,7 @@ export class H2hMatchService {
       const planned = match.scrambleAssignments[0]?.scrambleSetId ?? null;
       if (planned === null) {
         throw new ConflictException(
-          `${label} has no scramble set for set 1. Import scrambles for ${activityCodeToName(roundId)}, or pick a set in the Scrambles tab.`,
+          `${label} has no scramble set for set 1. Import scrambles for ${activityName(roundId)}, or pick a set in the Scrambles tab.`,
         );
       }
       await tx.db.h2hSet.create({
@@ -521,7 +521,7 @@ export class H2hMatchService {
       const ownText = own ? `Set ${own.set} is used up and t` : 'T';
       throw new H2hRefusal(
         'h2hNoScrambleLeft',
-        `${label}, set ${set.setNumber} has no scramble left for point ${pointNumber}. ${ownText}here is no spare set. Import more scramble sets for ${activityCodeToName(roundId)}.`,
+        `${label}, set ${set.setNumber} has no scramble left for point ${pointNumber}. ${ownText}here is no spare set. Import more scramble sets for ${activityName(roundId)}.`,
       );
     }
     return scramble.id;

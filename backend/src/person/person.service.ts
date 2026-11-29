@@ -1,4 +1,5 @@
 import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
+import { activityName } from 'src/activityName';
 import { WcaService } from 'src/wca/wca.service';
 import { Assignment, Competition } from 'wcif-helpers';
 import { getActivityInfoFromSchedule, getPersonFromWcif } from 'wcif-helpers';
@@ -501,7 +502,7 @@ export class PersonService {
         isAssigned: true,
       },
     });
-    return { message: `Put in ${groupId}` };
+    return { message: `Put in ${activityName(groupId)}` };
   }
 
   async changeCompetingGroup(userId: string, data: ChangeCompetingGroupDto) {

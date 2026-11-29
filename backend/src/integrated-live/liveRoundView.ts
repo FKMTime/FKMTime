@@ -1,3 +1,5 @@
+import { activityName } from 'src/activityName';
+
 import { LiveSyncStatus } from '../generated/prisma/client';
 import { LiveAttempt } from './liveAttempts';
 
@@ -62,15 +64,16 @@ export const waitingReason = (
       : 'Too few competitors to open (regulation 9m)';
   }
   if (round.state !== 'pending' || !previousRoundId) return null;
-  if (previous?.state !== 'open') return `Waiting for ${previousRoundId}`;
+  if (previous?.state !== 'open')
+    return `Waiting for ${activityName(previousRoundId)}`;
   const empty =
     previous.totalCompetitors !== undefined &&
     previous.completedCompetitors !== undefined
       ? previous.totalCompetitors - previous.completedCompetitors
       : 0;
   return empty > 0
-    ? `Waiting for ${previousRoundId}: ${plural(empty, 'empty result')}`
-    : `Waiting for ${previousRoundId}`;
+    ? `Waiting for ${activityName(previousRoundId)}: ${plural(empty, 'empty result')}`
+    : `Waiting for ${activityName(previousRoundId)}`;
 };
 
 /**

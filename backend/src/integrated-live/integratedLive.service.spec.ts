@@ -499,7 +499,8 @@ describe('IntegratedLiveService', () => {
 
       expect(store.syncs.get('r2')).toMatchObject({
         status: LiveSyncStatus.NOT_IN_ROUND,
-        error: "Didn't advance to 333-r2 in WCA Integrated Live Results",
+        error:
+          "Didn't advance to 3x3x3 Cube, Round 2 in WCA Integrated Live Results",
       });
     });
 

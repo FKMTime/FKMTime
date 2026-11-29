@@ -1,4 +1,5 @@
 import { forwardRef, Inject, Injectable, Logger } from '@nestjs/common';
+import { activityName } from 'src/activityName';
 import { AppGateway } from 'src/app.gateway';
 import { IntegratedLiveConnectionService } from 'src/competition/integratedLiveConnection.service';
 import { DbService } from 'src/db/db.service';
@@ -455,12 +456,12 @@ export class IntegratedLiveRoundsService {
     const blockers: string[] = [];
     if (notConfirmed > 0) {
       blockers.push(
-        `${notConfirmed} ${notConfirmed === 1 ? 'result' : 'results'} of ${previousRoundId} not confirmed in WCA Integrated Live Results`,
+        `${notConfirmed} ${notConfirmed === 1 ? 'result' : 'results'} of ${activityName(previousRoundId)} not confirmed in WCA Integrated Live Results`,
       );
     }
     if (waitingForExtra > 0) {
       blockers.push(
-        `${waitingForExtra} ${waitingForExtra === 1 ? 'result' : 'results'} of ${previousRoundId} waiting for an extra`,
+        `${waitingForExtra} ${waitingForExtra === 1 ? 'result' : 'results'} of ${activityName(previousRoundId)} waiting for an extra`,
       );
     }
     return blockers;
@@ -679,7 +680,7 @@ export class IntegratedLiveRoundsService {
     this.appGateway.handleIntegratedLiveRoundsChanged();
     return {
       ok: true,
-      message: `${registrationIds.length} removed from ${roundId}`,
+      message: `${registrationIds.length} removed from ${activityName(roundId)}`,
     };
   }
 
@@ -785,7 +786,7 @@ export class IntegratedLiveRoundsService {
     });
     return {
       ok: true,
-      message: `${person.name} withdrew from ${roundId}`,
+      message: `${person.name} withdrew from ${activityName(roundId)}`,
       replacements: replacements.map((replacement) => ({
         personId: replacement.id,
         name: replacement.name,
@@ -918,7 +919,7 @@ export class IntegratedLiveRoundsService {
       await this.sender.markRoundDirty(roundId);
     }
     this.appGateway.handleIntegratedLiveRoundsChanged();
-    return { ok: true, message: `${roundId} ${done}` };
+    return { ok: true, message: `${activityName(roundId)} ${done}` };
   }
 
   /**
@@ -931,13 +932,13 @@ export class IntegratedLiveRoundsService {
     const state = (body as { state?: string })?.state;
     if (!state || state === 'open') return null;
     if (state !== 'ready') {
-      return `The WCA did not open ${roundId}: the round is ${state}`;
+      return `The WCA did not open ${activityName(roundId)}: the round is ${state}`;
     }
     const nobody =
       roundNumber(roundId) === 1
         ? 'no competitor is registered for this event on the WCA website'
         : 'nobody advances to it from the previous round';
-    return `The WCA did not open ${roundId}: ${nobody}`;
+    return `The WCA did not open ${activityName(roundId)}: ${nobody}`;
   }
 
   private async reason(response: Response | null) {

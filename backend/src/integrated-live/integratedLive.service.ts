@@ -1,5 +1,6 @@
 import { forwardRef, Inject, Injectable, Logger } from '@nestjs/common';
 import { Interval } from '@nestjs/schedule';
+import { activityName } from 'src/activityName';
 import { IntegratedLiveConnectionService } from 'src/competition/integratedLiveConnection.service';
 import { DbService, INCLUDING_REMOVED } from 'src/db/db.service';
 import { isH2hRound } from 'src/h2h/h2hRound';
@@ -406,7 +407,7 @@ export class IntegratedLiveService {
   ): Promise<true | string | null> {
     const registrationId = sync.result.person.wcaRegistrationId;
     if (!isFirstRound && !sync.removedFromRound) {
-      return `Didn't advance to ${roundId} in WCA Integrated Live Results`;
+      return `Didn't advance to ${activityName(roundId)} in WCA Integrated Live Results`;
     }
     if (isFirstRound) {
       const addable = await getAddable();

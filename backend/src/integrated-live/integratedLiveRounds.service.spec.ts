@@ -227,8 +227,8 @@ describe('IntegratedLiveRoundsService', () => {
       expect(calls()).not.toContain('PUT /rounds/333-r2/open');
       const [, blockers] = appGateway.handleRoundShouldBeOpened.mock.calls[0];
       expect(blockers).toEqual([
-        '1 result of 333-r1 not confirmed in WCA Integrated Live Results',
-        '1 result of 333-r1 waiting for an extra',
+        '1 result of 3x3x3 Cube, Round 1 not confirmed in WCA Integrated Live Results',
+        '1 result of 3x3x3 Cube, Round 1 waiting for an extra',
       ]);
     });
 
@@ -301,7 +301,7 @@ describe('IntegratedLiveRoundsService', () => {
       await expect(service.openRound('333-r1')).resolves.toEqual({
         ok: false,
         message:
-          'The WCA did not open 333-r1: no competitor is registered for this event on the WCA website',
+          'The WCA did not open 3x3x3 Cube, Round 1: no competitor is registered for this event on the WCA website',
       });
       expect(sender.markRoundDirty).not.toHaveBeenCalled();
       expect(
@@ -315,7 +315,7 @@ describe('IntegratedLiveRoundsService', () => {
       await expect(service.openRound('333-r2')).resolves.toEqual({
         ok: false,
         message:
-          'The WCA did not open 333-r2: nobody advances to it from the previous round',
+          'The WCA did not open 3x3x3 Cube, Round 2: nobody advances to it from the previous round',
       });
     });
 
@@ -327,7 +327,7 @@ describe('IntegratedLiveRoundsService', () => {
       expect(appGateway.handleRoundShouldBeOpened).toHaveBeenCalledWith(
         '333-r1',
         [
-          'The WCA did not open 333-r1: no competitor is registered for this event on the WCA website',
+          'The WCA did not open 3x3x3 Cube, Round 1: no competitor is registered for this event on the WCA website',
         ],
       );
     });
@@ -340,7 +340,7 @@ describe('IntegratedLiveRoundsService', () => {
 
       await expect(service.openRound('333-r1')).resolves.toEqual({
         ok: true,
-        message: '333-r1 opened',
+        message: '3x3x3 Cube, Round 1 opened',
       });
       expect(sender.markRoundDirty).toHaveBeenCalledWith('333-r1');
     });
@@ -652,7 +652,7 @@ describe('IntegratedLiveRoundsService', () => {
       ];
 
       await expect(service.getRoundDetails('333-r2')).resolves.toMatchObject({
-        waitingReason: 'Waiting for 333-r1: 2 empty results',
+        waitingReason: 'Waiting for 3x3x3 Cube, Round 1: 2 empty results',
       });
     });
 

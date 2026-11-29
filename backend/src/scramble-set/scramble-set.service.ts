@@ -5,7 +5,7 @@ import {
   Inject,
   Injectable,
 } from '@nestjs/common';
-import { activityCodeToName } from '@wca/helpers';
+import { activityName } from 'src/activityName';
 import { AppGateway } from 'src/app.gateway';
 import { DbService } from 'src/db/db.service';
 import { lockBracket, rematchScramblePlan } from 'src/h2h/bracketStore';
@@ -51,7 +51,7 @@ export class ScrambleSetService {
           } catch (e) {
             if (e.code === 'P2002') {
               throw new HttpException(
-                `${activityCodeToName(set.roundId)} set ${set.set} has already been imported`,
+                `${activityName(set.roundId)} set ${set.set} has already been imported`,
                 HttpStatus.BAD_REQUEST,
               );
             }

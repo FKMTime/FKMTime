@@ -79,14 +79,14 @@ describe("WcaLiveResultsCard", () => {
         view.current = {
             ...base,
             status: "NOT_IN_ROUND",
-            error: "Didn't advance to 333-r2 in WCA Integrated Live Results",
+            error: "Didn't advance to 3x3x3 Cube, Round 2 in WCA Integrated Live Results",
             wcaAttempts: null,
         };
         renderCard();
         expect(screen.getByText("Not in round")).toBeTruthy();
         expect(
             screen.getByText(
-                "Didn't advance to 333-r2 in WCA Integrated Live Results"
+                "Didn't advance to 3x3x3 Cube, Round 2 in WCA Integrated Live Results"
             )
         ).toBeTruthy();
     });
