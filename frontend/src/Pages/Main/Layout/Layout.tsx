@@ -27,7 +27,10 @@ import {
     competitionSettingsQuery,
     getCompetitionInfo,
 } from "@/lib/competition";
-import { showNoFreeDelegateNotice } from "@/lib/delegateGrants";
+import {
+    refreshMyDelegateGrants,
+    showNoFreeDelegateNotice,
+} from "@/lib/delegateGrants";
 import { getEvents } from "@/lib/events";
 import { getUnresolvedIncidentsCount } from "@/lib/incidents";
 import {
@@ -46,8 +49,9 @@ import {
     registerServiceWorker,
     showBrowserNotification,
 } from "@/lib/notifications";
-import { isDelegate, isOrganizerOrDelegate } from "@/lib/permissions";
+import { isOrganizerOrDelegate } from "@/lib/permissions";
 import { queryClient } from "@/lib/queryClient";
+import { getQuickEntryPlacement } from "@/lib/quickEntry";
 import { showTutorialNotice, TutorialNoticeSocketData } from "@/lib/tutorial";
 import {
     cn,
@@ -284,10 +288,13 @@ const AppShell = ({ competition, unresolvedIncidentsCount }: AppShellProps) => {
     );
 
     const canAccessSettings = items.some((item) => item.id === "settings");
-    const canEnterAttempts = isDelegate() && competition.useFkmTimeDevices;
     const roundMatch = matchPath("/results/round/:id", pathname);
-    const showFab =
-        canEnterAttempts && (pathname === "/results" || !!roundMatch);
+    const { canEnterAttempts, showFab } = getQuickEntryPlacement({
+        useFkmTimeDevices: competition.useFkmTimeDevices,
+        isDelegate: delegateAccess.isDelegate,
+        canAddAttempts: delegateAccess.can("ADD_ATTEMPT"),
+        pathname,
+    });
 
     const isHome = activeItem?.id === "home";
     const crumbs = pageHeader?.crumbs ?? getDefaultCrumbs(pathname, activeItem);
@@ -315,8 +322,11 @@ const AppShell = ({ competition, unresolvedIncidentsCount }: AppShellProps) => {
             ? pageHeader.backTo
             : getMobileBackTarget(pathname, items, activeItem);
 
-    const openQuickEntry = () =>
+    const openQuickEntry = () => {
+        // Who a grantee covers grows as competitors solve in the group
+        if (!delegateAccess.isDelegate) void refreshMyDelegateGrants();
         setQuickEntry({ isOpen: true, roundId: roundMatch?.params.id });
+    };
 
     return (
         <div className="min-h-dvh md:flex">

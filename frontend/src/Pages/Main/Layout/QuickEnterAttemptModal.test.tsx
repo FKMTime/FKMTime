@@ -1,12 +1,18 @@
-import { screen, waitFor } from "@testing-library/react";
+import { cleanup, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createStore, Provider } from "jotai";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { competitionAtom } from "@/lib/atoms";
 import { createAttempt } from "@/lib/attempt";
-import { AttemptType, Competition, Person } from "@/lib/interfaces";
+import {
+    AttemptStatus,
+    AttemptType,
+    Competition,
+    Person,
+} from "@/lib/interfaces";
 import { clearQueryCache } from "@/lib/queryCache";
+import { QuickEntryScope } from "@/lib/quickEntry";
 import { getResultsByRoundId } from "@/lib/results";
 import { renderWithQueryClient } from "@/test/queryClient";
 
@@ -19,6 +25,12 @@ vi.mock("@/lib/persons", () => {
                 id: "p1",
                 registrantId: 7,
                 name: "Anna Example",
+                canCompete: true,
+            } as Person,
+            {
+                id: "p2",
+                registrantId: 8,
+                name: "Anna Sample",
                 canCompete: true,
             } as Person,
         ]),
@@ -53,11 +65,17 @@ vi.mock("@/hooks/useToast", () => ({
 const competition = {
     wcif: {
         events: [{ id: "333", rounds: [{ id: "333-r1", format: "a" }] }],
-        persons: [{ registrantId: 7, registration: { eventIds: ["333"] } }],
+        persons: [7, 8].map((registrantId) => ({
+            registrantId,
+            registration: { eventIds: ["333"] },
+        })),
     },
 } as unknown as Competition;
 
-const renderModal = (onClose = vi.fn()) => {
+const renderModal = (
+    onClose = vi.fn(),
+    scopes?: Map<string, QuickEntryScope>
+) => {
     const store = createStore();
     store.set(competitionAtom, competition);
     renderWithQueryClient(
@@ -68,6 +86,7 @@ const renderModal = (onClose = vi.fn()) => {
                 roundOptions={[
                     { roundId: "333-r1", meta: "Main room · Group 1" },
                 ]}
+                scopes={scopes}
             />
         </Provider>
     );
@@ -147,5 +166,100 @@ describe("QuickEnterAttemptModal", () => {
             "Choose a competitor."
         );
         expect(createAttempt).not.toHaveBeenCalled();
+    });
+
+    describe("for a user with delegate access", () => {
+        const grantee = (canEnterExtras: boolean) =>
+            new Map([
+                ["333-r1", { personIds: new Set(["p2"]), canEnterExtras }],
+            ]);
+
+        it("offers only the competitors their access covers", async () => {
+            renderModal(vi.fn(), grantee(false));
+            await userEvent.type(
+                screen.getByPlaceholderText("Type a name or registrant ID"),
+                "anna"
+            );
+            const options = await screen.findAllByRole("option");
+            expect(options.map((option) => option.textContent)).toEqual([
+                "Anna Sample#8",
+            ]);
+
+            await userEvent.clear(
+                screen.getByPlaceholderText("Type a name or registrant ID")
+            );
+            await userEvent.type(
+                screen.getByPlaceholderText("Type a name or registrant ID"),
+                "7"
+            );
+            expect(
+                screen.getByText(
+                    /No competitor in your delegate access matches/
+                )
+            ).toBeTruthy();
+        });
+
+        it("lets them enter the redo of an extra a delegate gave", async () => {
+            vi.mocked(createAttempt).mockResolvedValue({
+                status: 201,
+            } as never);
+            vi.mocked(getResultsByRoundId).mockResolvedValue([
+                {
+                    person: { id: "p2" },
+                    attempts: [
+                        {
+                            attemptNumber: 1,
+                            type: AttemptType.STANDARD_ATTEMPT,
+                            status: AttemptStatus.EXTRA_GIVEN,
+                        },
+                    ],
+                },
+            ]);
+            const onClose = renderModal(vi.fn(), grantee(false));
+            await waitFor(() => expect(getResultsByRoundId).toHaveBeenCalled());
+            await userEvent.type(
+                screen.getByPlaceholderText("Type a name or registrant ID"),
+                "sample{Enter}"
+            );
+            expect(
+                screen
+                    .getByRole("radio", { name: "Extra attempt 1" })
+                    .getAttribute("aria-checked")
+            ).toBe("true");
+            expect(
+                screen.queryByRole("radio", { name: "Extra attempt 2" })
+            ).toBeNull();
+
+            await userEvent.type(screen.getByLabelText("Time"), "984{Enter}");
+            await waitFor(() => expect(onClose).toHaveBeenCalled());
+            expect(createAttempt).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    competitorId: "p2",
+                    attemptNumber: 1,
+                    type: AttemptType.EXTRA_ATTEMPT,
+                })
+            );
+        });
+
+        it("hides extra attempts unless their access can give extras", async () => {
+            renderModal(vi.fn(), grantee(false));
+            await userEvent.type(
+                screen.getByPlaceholderText("Type a name or registrant ID"),
+                "sample{Enter}"
+            );
+            expect(
+                screen.queryByRole("radio", { name: /Extra attempt/ })
+            ).toBeNull();
+            cleanup();
+
+            renderModal(vi.fn(), grantee(true));
+            await userEvent.type(
+                screen.getByPlaceholderText("Type a name or registrant ID"),
+                "sample{Enter}"
+            );
+            expect(
+                screen.getByRole("radio", { name: "Extra attempt 1" })
+            ).toBeTruthy();
+        });
     });
 });

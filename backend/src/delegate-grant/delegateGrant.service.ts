@@ -174,9 +174,17 @@ export class DelegateGrantService {
     });
   }
 
-  /** The caller's grants that are active or waiting for their group */
+  /**
+   * The caller's grants that are active or waiting for their group. An
+   * active grant lists the competitors it covers, so quick entry offers only
+   * those the server accepts; a waiting grant covers nobody yet.
+   */
   async getMine(userId: string) {
-    await this.syncWithRooms();
+    // Syncs with the rooms first
+    const activeGrants = await this.getActiveGrants(userId);
+    const coveredBy = new Map(
+      activeGrants.map((grant) => [grant.id, [...grant.personIds]]),
+    );
     const [grants, rooms] = await Promise.all([
       this.prisma.delegateGrant.findMany({
         where: { userId, endedAt: null },
@@ -190,6 +198,7 @@ export class DelegateGrantService {
       groupName: groupName(grant.groupId),
       roundId: groupIdToRoundId(grant.groupId),
       active: isGrantRunning(grant, rooms),
+      personIds: coveredBy.get(grant.id) ?? [],
     }));
   }
 

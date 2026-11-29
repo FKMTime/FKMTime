@@ -217,6 +217,39 @@ describe('DelegateGrantService.authorize', () => {
     expect(message).toMatch(/doesn't cover this competitor/);
   });
 
+  it('adds an attempt for an assigned competitor who has no result yet', async () => {
+    const { service } = setup();
+    await expect(
+      service.authorize(helper, 'ADD_ATTEMPT', {
+        personId: 'assigned',
+        roundId: ROUND,
+      }),
+    ).resolves.toMatchObject({ id: 'grant-1' });
+  });
+
+  it('refuses adding an attempt for a competitor outside the group', async () => {
+    const { service } = setup();
+    const { status, message } = await refusal(
+      service.authorize(helper, 'ADD_ATTEMPT', {
+        personId: 'other',
+        roundId: ROUND,
+      }),
+    );
+    expect(status).toBe(403);
+    expect(message).toMatch(/doesn't cover this competitor/);
+  });
+
+  it('refuses adding an attempt for an assigned competitor in another round', async () => {
+    const { service } = setup();
+    const { message } = await refusal(
+      service.authorize(helper, 'ADD_ATTEMPT', {
+        personId: 'assigned',
+        roundId: '333-r2',
+      }),
+    );
+    expect(message).toMatch(/doesn't cover this competitor/);
+  });
+
   it('refuses an action the delegate did not tick', async () => {
     const { service } = setup();
     const { status, message } = await refusal(
@@ -243,6 +276,23 @@ describe('DelegateGrantService.authorize', () => {
       service.authorize(helper, 'RESOLVE_INCIDENT', { resultId: 'r-assigned' }),
     );
     expect(message).toMatch(/has ended/);
+  });
+});
+
+describe('DelegateGrantService.getMine', () => {
+  it('lists the competitors an active grant covers', async () => {
+    const { service } = setup();
+    const [mine] = await service.getMine('helper');
+    expect(mine).toMatchObject({ id: 'grant-1', active: true });
+    expect(mine.personIds.sort()).toEqual(['assigned', 'walk-in']);
+  });
+
+  it('lists nobody for a grant waiting for its group', async () => {
+    const { service } = setup({
+      rooms: [{ id: 'room-1', currentGroupIds: [] }],
+    });
+    const [mine] = await service.getMine('helper');
+    expect(mine).toMatchObject({ id: 'grant-1', active: false, personIds: [] });
   });
 });
 

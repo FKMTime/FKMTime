@@ -17,6 +17,7 @@ const grant = (fields: Partial<MyDelegateGrant>): MyDelegateGrant => ({
     endedAt: null,
     createdBy: { id: "d", fullName: "Invented Delegate" },
     active: true,
+    personIds: [],
     ...fields,
 });
 
