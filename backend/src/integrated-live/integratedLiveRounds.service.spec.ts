@@ -287,6 +287,65 @@ describe('IntegratedLiveRoundsService', () => {
     expect(sender.markRoundDirty).not.toHaveBeenCalled();
   });
 
+  describe('when the WCA answers ok but leaves the round closed', () => {
+    const leftReady = (roundId: string) => {
+      responses[`PUT /rounds/${roundId}/open`] = {
+        status: 200,
+        body: { status: 'ok', created_rows: 0, locked_rows: 0, state: 'ready' },
+      };
+    };
+
+    it('says a first round has nobody registered', async () => {
+      leftReady('333-r1');
+
+      await expect(service.openRound('333-r1')).resolves.toEqual({
+        ok: false,
+        message:
+          'The WCA did not open 333-r1: no competitor is registered for this event on the WCA website',
+      });
+      expect(sender.markRoundDirty).not.toHaveBeenCalled();
+      expect(
+        appGateway.handleIntegratedLiveRoundsChanged,
+      ).not.toHaveBeenCalled();
+    });
+
+    it('says nobody advances to a later round', async () => {
+      leftReady('333-r2');
+
+      await expect(service.openRound('333-r2')).resolves.toEqual({
+        ok: false,
+        message:
+          'The WCA did not open 333-r2: nobody advances to it from the previous round',
+      });
+    });
+
+    it('tells staff when opening on group start fails', async () => {
+      leftReady('333-r1');
+
+      await service.onRoundStarted('333-r1');
+
+      expect(appGateway.handleRoundShouldBeOpened).toHaveBeenCalledWith(
+        '333-r1',
+        [
+          'The WCA did not open 333-r1: no competitor is registered for this event on the WCA website',
+        ],
+      );
+    });
+
+    it('still counts an open the WCA reports as open', async () => {
+      responses['PUT /rounds/333-r1/open'] = {
+        status: 200,
+        body: { status: 'ok', created_rows: 12, locked_rows: 0, state: 'open' },
+      };
+
+      await expect(service.openRound('333-r1')).resolves.toEqual({
+        ok: true,
+        message: '333-r1 opened',
+      });
+      expect(sender.markRoundDirty).toHaveBeenCalledWith('333-r1');
+    });
+  });
+
   it('refuses to open a head-to-head round', async () => {
     const wcifRounds = (competition.wcif as { events: { rounds: object[] }[] })
       .events[0].rounds;
