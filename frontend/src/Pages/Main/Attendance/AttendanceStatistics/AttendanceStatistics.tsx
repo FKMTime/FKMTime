@@ -16,12 +16,16 @@ import {
 import { useLiveQuery } from "@/hooks/useLiveQuery";
 import { attendanceStatisticsQuery } from "@/lib/attendance";
 import {
+    AttendanceHelper,
     AttendanceSummary,
+    CoveredShare,
+    DayAttendance,
     PersonAttendance,
     RoundAttendance,
     StaffingRole,
 } from "@/lib/interfaces";
 import { LIVE_MAX_AGE } from "@/lib/queryCache";
+import { formatCompetitionDay } from "@/lib/schedule";
 import { cn } from "@/lib/utils";
 
 import AttendanceTabs from "../Components/AttendanceTabs";
@@ -148,39 +152,179 @@ const SummaryTiles = ({ summary }: { summary: AttendanceSummary }) => (
     </dl>
 );
 
-const RoundBreakdown = ({ rounds }: { rounds: RoundAttendance[] }) => (
+const Card = ({
+    id,
+    title,
+    description,
+    children,
+}: {
+    id: string;
+    title: string;
+    description?: string;
+    children: ReactNode;
+}) => (
     <section
-        aria-labelledby="attendance-by-round"
+        aria-labelledby={id}
         className="flex flex-col gap-3 rounded-mobile-card border bg-card p-4 md:rounded-2xl md:p-5"
     >
-        <h2 id="attendance-by-round" className="text-sm font-semibold">
-            By round
-        </h2>
-        <ol className="flex flex-col gap-3 sm:gap-2">
-            {rounds.map((round) => (
-                <li
-                    key={round.roundId}
-                    aria-label={`${round.roundName}: ${formatPct(round.attendancePct)}, ${round.covered} of ${round.expected} covered`}
-                    className="grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1.5 text-sm sm:grid-cols-[10rem_1fr_7rem]"
-                >
-                    <span className="truncate font-medium">
-                        {round.roundName}
-                    </span>
-                    <Meter
-                        percentage={round.attendancePct}
-                        className="col-span-2 row-start-2 sm:col-span-1 sm:col-start-2 sm:row-start-1"
-                    />
-                    <span className="text-right tabular-nums text-muted-foreground">
-                        <b className="font-semibold text-foreground">
-                            {formatPct(round.attendancePct)}
-                        </b>{" "}
-                        {round.covered}/{round.expected}
-                    </span>
-                </li>
-            ))}
-        </ol>
+        <div className="flex flex-col gap-0.5">
+            <h2 id={id} className="text-sm font-semibold">
+                {title}
+            </h2>
+            {description && (
+                <p className="text-xs text-muted-foreground">{description}</p>
+            )}
+        </div>
+        {children}
     </section>
 );
+
+/** One label, a meter and the figures: a round or a day */
+const ShareRow = ({
+    label,
+    share,
+    note,
+}: {
+    label: string;
+    share: CoveredShare;
+    note?: string;
+}) => (
+    <li
+        aria-label={`${label}: ${formatPct(share.attendancePct)}, ${share.covered} of ${share.expected} covered${note ? `. ${note}` : ""}`}
+        className="grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1.5 text-sm sm:grid-cols-[10rem_1fr_7rem]"
+    >
+        <span className="truncate font-medium">{label}</span>
+        <Meter
+            percentage={share.attendancePct}
+            className="col-span-2 row-start-2 sm:col-span-1 sm:col-start-2 sm:row-start-1"
+        />
+        <span className="text-right tabular-nums text-muted-foreground">
+            <b className="font-semibold text-foreground">
+                {formatPct(share.attendancePct)}
+            </b>{" "}
+            {share.covered}/{share.expected}
+        </span>
+        {note && (
+            <span className="col-span-2 text-xs text-muted-foreground sm:col-span-2 sm:col-start-2">
+                {note}
+            </span>
+        )}
+    </li>
+);
+
+const RoundBreakdown = ({ rounds }: { rounds: RoundAttendance[] }) => (
+    <Card id="attendance-by-round" title="By round">
+        <ol className="flex flex-col gap-3 sm:gap-2">
+            {rounds.map((round) => (
+                <ShareRow
+                    key={round.roundId}
+                    label={round.roundName}
+                    share={round}
+                />
+            ))}
+        </ol>
+    </Card>
+);
+
+const DayBreakdown = ({ days }: { days: DayAttendance[] }) => (
+    <Card
+        id="attendance-by-day"
+        title="By day"
+        description="The first group of the day is each room's first staffed group."
+    >
+        <ol className="flex flex-col gap-3">
+            {days.map((day) => (
+                <ShareRow
+                    key={day.date}
+                    label={formatCompetitionDay(day.date)}
+                    share={day}
+                    note={`First group of the day: ${formatPct(day.firstGroups.attendancePct)} (${day.firstGroups.covered}/${day.firstGroups.expected})`}
+                />
+            ))}
+        </ol>
+    </Card>
+);
+
+const HELPERS_SHOWN = 5;
+
+const people = (count: number) =>
+    `${count} ${count === 1 ? "person" : "people"}`;
+
+/** "Cy: stepped in 3 times for 2 people, 2 extra help" */
+const describeHelper = (helper: AttendanceHelper) => {
+    const times = helper.steppedIn === 1 ? "once" : `${helper.steppedIn} times`;
+    const steppedIn =
+        helper.steppedIn > 0
+            ? `stepped in ${times} for ${people(helper.steppedInFor)}, `
+            : "";
+    return `${helper.personName}: ${steppedIn}${helper.extraHelp} extra help`;
+};
+
+const Helpers = ({ helpers }: { helpers: AttendanceHelper[] }) => {
+    const [showAll, setShowAll] = useState(false);
+    const shown = showAll ? helpers : helpers.slice(0, HELPERS_SHOWN);
+    return (
+        <Card
+            id="attendance-helpers"
+            title="Helping out"
+            description="Stepped in for someone assigned, or helped without an assignment. Stepping in usually counts as extra help too."
+        >
+            <ol className="flex flex-col divide-y text-sm">
+                <li
+                    aria-hidden
+                    className="grid grid-cols-[1fr_5rem_5rem] gap-3 pb-1.5 text-xs text-muted-foreground"
+                >
+                    <span>Name</span>
+                    <span className="text-right">Stepped in</span>
+                    <span className="text-right">Extra help</span>
+                </li>
+                {shown.map((helper) => (
+                    <li
+                        key={helper.personId}
+                        aria-label={describeHelper(helper)}
+                        className="grid grid-cols-[1fr_5rem_5rem] items-center gap-3 py-1.5"
+                    >
+                        <span className="min-w-0">
+                            <span className="block truncate font-medium">
+                                {helper.personName}
+                            </span>
+                            {helper.steppedInFor > 0 && (
+                                <span className="block text-xs text-muted-foreground">
+                                    For {people(helper.steppedInFor)}
+                                </span>
+                            )}
+                        </span>
+                        <span
+                            className={cn(
+                                "text-right font-semibold tabular-nums",
+                                helper.steppedIn === 0 && "text-faint"
+                            )}
+                        >
+                            {helper.steppedIn}
+                        </span>
+                        <span
+                            className={cn(
+                                "text-right tabular-nums",
+                                helper.extraHelp === 0 && "text-faint"
+                            )}
+                        >
+                            {helper.extraHelp}
+                        </span>
+                    </li>
+                ))}
+            </ol>
+            {helpers.length > HELPERS_SHOWN && (
+                <button
+                    type="button"
+                    onClick={() => setShowAll((current) => !current)}
+                    className="min-h-11 self-start text-sm font-medium text-muted-foreground hover:text-foreground md:min-h-0"
+                >
+                    {showAll ? "Show fewer" : `Show all ${helpers.length}`}
+                </button>
+            )}
+        </Card>
+    );
+};
 
 const comparePersons = (
     a: PersonAttendance,
@@ -272,6 +416,14 @@ const AttendanceStatistics = () => {
                 />
             )}
             <SummaryTiles summary={view.summary} />
+            {(view.days.length > 0 || view.helpers.length > 0) && (
+                <div className="grid items-start gap-4 lg:grid-cols-2">
+                    {view.days.length > 0 && <DayBreakdown days={view.days} />}
+                    {view.helpers.length > 0 && (
+                        <Helpers helpers={view.helpers} />
+                    )}
+                </div>
+            )}
             {view.rounds.length > 0 && <RoundBreakdown rounds={view.rounds} />}
 
             <SearchInput

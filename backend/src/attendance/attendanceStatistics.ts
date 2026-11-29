@@ -1,6 +1,7 @@
 import { getEventShortName } from 'src/events';
 
 import { StaffActivityStatus, StaffRole } from '../generated/prisma/client';
+import { localDate } from '../wcif-helpers';
 
 export type StaffingRole = Exclude<StaffRole, 'COMPETITOR'>;
 
@@ -49,12 +50,41 @@ export interface RoundAttendance {
   attendancePct: number | null;
 }
 
+export interface CoveredShare {
+  expected: number;
+  covered: number;
+  attendancePct: number | null;
+}
+
+export interface DayAttendance extends CoveredShare {
+  /** "2026-11-14", the venue's local date */
+  date: string;
+  /** Only each room's first group that day */
+  firstGroups: CoveredShare;
+}
+
+/** Someone who did more than their own assignments */
+export interface Helper {
+  personId: string;
+  personName: string;
+  /** Assigned slots they did for the person assigned */
+  steppedIn: number;
+  /** How many different people those slots were for */
+  steppedInFor: number;
+  /** Present without an assignment; a replacement usually counts here too */
+  extraHelp: number;
+}
+
 export interface AttendanceStatisticsView {
   summary: AttendanceSummary;
   /** Only people with an assignment or extra help in a group that happened */
   persons: PersonAttendance[];
   /** Rounds with assigned staffing that happened, in schedule order */
   rounds: RoundAttendance[];
+  /** Days with assigned staffing that happened, in order; scheduled groups only */
+  days: DayAttendance[];
+  /** Most stepped in first, then most extra help */
+  helpers: Helper[];
 }
 
 export interface AttendanceStatistics extends AttendanceStatisticsView {
@@ -71,14 +101,31 @@ export interface StatisticsActivity {
   isAssigned: boolean;
   leftEarly: boolean;
   noShow: boolean;
+  replacedById?: string | null;
+  replacedBy?: { name: string } | null;
+}
+
+interface ScheduleActivity {
+  activityCode: string;
+  startTime: string;
+  childActivities?: ScheduleActivity[];
 }
 
 export interface ScheduleWcif {
   schedule?: {
     venues?: {
-      rooms?: { activities?: { activityCode: string; startTime: string }[] }[];
+      timezone?: string;
+      rooms?: { id?: number; name?: string; activities?: ScheduleActivity[] }[];
     }[];
   };
+}
+
+/** When and where a group was scheduled */
+interface GroupSlot {
+  start: number;
+  /** The venue's local date */
+  date: string;
+  room: string;
 }
 
 const STAFFING_ROLES: StaffingRole[] = [
@@ -149,6 +196,85 @@ export const happenedGroups = (
     ...attendedGroupIds,
   ]);
 
+/**
+ * Each group's scheduled slot. A group listed in several rooms takes the
+ * earliest; one missing from the schedule has none.
+ */
+export const groupSlots = (wcif: ScheduleWcif | null | undefined) => {
+  const slots = new Map<string, GroupSlot>();
+  (wcif?.schedule?.venues ?? []).forEach((venue, venueIndex) => {
+    for (const room of venue.rooms ?? []) {
+      const roomKey = `${venueIndex}/${room.id ?? room.name}`;
+      for (const round of room.activities ?? []) {
+        for (const group of round.childActivities ?? []) {
+          const start = new Date(group.startTime).getTime();
+          if (Number.isNaN(start)) continue;
+          const known = slots.get(group.activityCode);
+          if (known && known.start <= start) continue;
+          slots.set(group.activityCode, {
+            start,
+            date: localDate(start, venue.timezone ?? 'UTC'),
+            room: roomKey,
+          });
+        }
+      }
+    }
+  });
+  return slots;
+};
+
+const share = (expected: number, covered: number): CoveredShare => ({
+  expected,
+  covered,
+  attendancePct: percentage(covered, expected),
+});
+
+/**
+ * Attendance per day, and apart in each room's first group of the day, where
+ * staff who arrive late show up as missing. Only groups that had assigned
+ * staffing count, so a room's first group is its first staffed one.
+ */
+const buildDays = (
+  assigned: StatisticsActivity[],
+  slots: Map<string, GroupSlot>,
+): DayAttendance[] => {
+  const scheduled = assigned.flatMap((activity) => {
+    const slot = slots.get(activity.groupId);
+    return slot ? [{ activity, slot }] : [];
+  });
+  const firstStart = new Map<string, number>();
+  for (const { slot } of scheduled) {
+    const key = `${slot.date}|${slot.room}`;
+    firstStart.set(key, Math.min(firstStart.get(key) ?? Infinity, slot.start));
+  }
+  const days = new Map<
+    string,
+    { expected: number; covered: number; first: [number, number] }
+  >();
+  for (const { activity, slot } of scheduled) {
+    const day = days.get(slot.date) ?? {
+      expected: 0,
+      covered: 0,
+      first: [0, 0],
+    };
+    days.set(slot.date, day);
+    const covered = isCovered(activity.status) ? 1 : 0;
+    day.expected++;
+    day.covered += covered;
+    if (firstStart.get(`${slot.date}|${slot.room}`) === slot.start) {
+      day.first[0]++;
+      day.first[1] += covered;
+    }
+  }
+  return [...days.entries()]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([date, day]) => ({
+      date,
+      ...share(day.expected, day.covered),
+      firstGroups: share(...day.first),
+    }));
+};
+
 const emptySummary = (): AttendanceSummary => ({
   attendancePct: null,
   covered: 0,
@@ -164,6 +290,7 @@ const emptySummary = (): AttendanceSummary => ({
 const buildView = (
   activities: StatisticsActivity[],
   compareRounds: (a: string, b: string) => number,
+  slots: Map<string, GroupSlot>,
 ): AttendanceStatisticsView => {
   const summary = emptySummary();
   const persons = new Map<
@@ -171,6 +298,10 @@ const buildView = (
     PersonAttendance & { roleSet: Set<StaffingRole> }
   >();
   const rounds = new Map<string, { expected: number; covered: number }>();
+  const steppedIn = new Map<
+    string,
+    { personName: string; slots: number; for: Set<string> }
+  >();
 
   for (const activity of activities) {
     const role = activity.role as StaffingRole;
@@ -226,6 +357,16 @@ const buildView = (
       summary.replaced++;
       person.replaced++;
     }
+    if (activity.replacedById && activity.replacedBy) {
+      const replacement = steppedIn.get(activity.replacedById) ?? {
+        personName: activity.replacedBy.name,
+        slots: 0,
+        for: new Set<string>(),
+      };
+      steppedIn.set(activity.replacedById, replacement);
+      replacement.slots++;
+      replacement.for.add(activity.personId);
+    }
     if (activity.status === StaffActivityStatus.ABSENT) {
       summary.absent++;
       person.absent++;
@@ -237,6 +378,30 @@ const buildView = (
   }
 
   summary.attendancePct = percentage(summary.covered, summary.expected);
+  const helperIds = new Set([
+    ...steppedIn.keys(),
+    ...[...persons.values()]
+      .filter((person) => person.extraHelp > 0)
+      .map((person) => person.personId),
+  ]);
+  const helpers = [...helperIds]
+    .map((personId): Helper => {
+      const replacement = steppedIn.get(personId);
+      const person = persons.get(personId);
+      return {
+        personId,
+        personName: replacement?.personName ?? person?.personName ?? '',
+        steppedIn: replacement?.slots ?? 0,
+        steppedInFor: replacement?.for.size ?? 0,
+        extraHelp: person?.extraHelp ?? 0,
+      };
+    })
+    .sort(
+      (a, b) =>
+        b.steppedIn - a.steppedIn ||
+        b.extraHelp - a.extraHelp ||
+        a.personName.localeCompare(b.personName),
+    );
   return {
     summary,
     persons: [...persons.values()]
@@ -256,6 +421,11 @@ const buildView = (
         covered: round.covered,
         attendancePct: percentage(round.covered, round.expected),
       })),
+    days: buildDays(
+      activities.filter((activity) => activity.isAssigned),
+      slots,
+    ),
+    helpers,
   };
 };
 
@@ -270,6 +440,7 @@ export const computeAttendanceStatistics = (
   wcif?: ScheduleWcif | null,
 ): AttendanceStatistics => {
   const compareRounds = scheduleOrder(wcif);
+  const slots = groupSlots(wcif);
   const counted = activities.filter(
     (activity) =>
       activity.role !== StaffRole.COMPETITOR && happened.has(activity.groupId),
@@ -278,9 +449,9 @@ export const computeAttendanceStatistics = (
   for (const role of STAFFING_ROLES) {
     const ofRole = counted.filter((activity) => activity.role === role);
     if (ofRole.length > 0) {
-      const view = buildView(ofRole, compareRounds);
+      const view = buildView(ofRole, compareRounds, slots);
       if (view.persons.length > 0) byRole[role] = view;
     }
   }
-  return { ...buildView(counted, compareRounds), byRole };
+  return { ...buildView(counted, compareRounds, slots), byRole };
 };

@@ -321,7 +321,10 @@ export class AttendanceService {
     const [activities, happened, competition] = await Promise.all([
       this.prisma.staffActivity.findMany({
         where: { role: { not: StaffRole.COMPETITOR } },
-        include: { person: { select: { name: true } } },
+        include: {
+          person: { select: { name: true } },
+          replacedBy: { select: { name: true } },
+        },
       }),
       this.happenedGroupIds(),
       this.prisma.competition.findFirst({ select: { wcif: true } }),
