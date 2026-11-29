@@ -374,6 +374,22 @@ export interface PersonAttendance {
     noShow: number;
     extraHelp: number;
     attendancePct: number | null;
+    /** From the attempts entered: first solve's start to last entry, per group */
+    judgingMinutes: number;
+    scramblingMinutes: number;
+}
+
+/** Attendance that disagrees with the attempts entered */
+export interface WorkMismatch {
+    kind: "absentButWorked" | "presentWithoutEntries" | "notOnList";
+    personId: string;
+    personName: string;
+    groupId: string;
+    role: "JUDGE" | "SCRAMBLER";
+    /** Only for absentButWorked */
+    status: StaffActivityStatus | null;
+    entries: number;
+    minutes: number;
 }
 
 export interface RoundAttendance {
@@ -418,6 +434,7 @@ export interface AttendanceStatisticsView {
     days: DayAttendance[];
     /** Most stepped in first, then most extra help */
     helpers: AttendanceHelper[];
+    mismatches: WorkMismatch[];
 }
 
 export interface AttendanceStatistics extends AttendanceStatisticsView {

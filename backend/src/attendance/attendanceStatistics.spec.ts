@@ -368,8 +368,11 @@ describe('AttendanceService.getAttendanceStatistics', () => {
             activity({ personId: 'ada', groupId: '333-r1-g3', status: ABSENT }),
           ])
           // Groups anyone was present or late in
-          .mockResolvedValueOnce([{ groupId: '333-r1-g1' }]),
+          .mockResolvedValueOnce([{ groupId: '333-r1-g1' }])
+          // Competitors present, to place attempts in groups
+          .mockResolvedValueOnce([]),
       },
+      attempt: { findMany: jest.fn().mockResolvedValue([]) },
       room: {
         findMany: jest
           .fn()
@@ -397,5 +400,44 @@ describe('AttendanceService.getAttendanceStatistics', () => {
         where: { role: { not: StaffRole.COMPETITOR } },
       }),
     );
+  });
+});
+
+describe('computeAttendanceStatistics with attempts', () => {
+  it('adds time judged to each person and splits mismatches by role', () => {
+    const mismatch = {
+      kind: 'notOnList' as const,
+      personId: 'ben',
+      personName: 'BEN',
+      groupId: '333-r1-g1',
+      role: 'SCRAMBLER' as const,
+      status: null,
+      entries: 3,
+      minutes: 2,
+    };
+    const stats = computeAttendanceStatistics(
+      [activity({ personId: 'ada' })],
+      new Set(['333-r1-g1']),
+      undefined,
+      {
+        items: [
+          {
+            personId: 'ada',
+            groupId: '333-r1-g1',
+            role: 'JUDGE',
+            entries: 6,
+            ms: 18 * 60_000,
+          },
+        ],
+        mismatches: [mismatch],
+      },
+    );
+    expect(stats.persons[0]).toMatchObject({
+      judgingMinutes: 18,
+      scramblingMinutes: 0,
+    });
+    expect(stats.mismatches).toEqual([mismatch]);
+    expect(stats.byRole.JUDGE?.mismatches).toEqual([]);
+    expect(stats.byRole.JUDGE?.persons[0].judgingMinutes).toBe(18);
   });
 });

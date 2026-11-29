@@ -28,6 +28,8 @@ const { activities, statistics } = vi.hoisted(() => {
         noShow: 0,
         extraHelp: 0,
         attendancePct: null,
+        judgingMinutes: 0,
+        scramblingMinutes: 0,
         ...counts,
     });
     const summary = (counts: Record<string, number | null>) => ({
@@ -53,6 +55,7 @@ const { activities, statistics } = vi.hoisted(() => {
         present: 3,
         late: 1,
         attendancePct: 100,
+        judgingMinutes: 40,
     });
     const cy = person("p3", "Cy Helper", ["RUNNER"], { extraHelp: 2 });
     const helper = (personName: string, steppedIn: number, extraHelp = 1) => ({
@@ -124,6 +127,28 @@ const { activities, statistics } = vi.hoisted(() => {
                 helper("Gus Helper", 0),
                 helper("Hal Helper", 0),
             ],
+            mismatches: [
+                {
+                    kind: "absentButWorked",
+                    personId: "p2",
+                    personName: "Ben Test",
+                    groupId: "333-r1-g1",
+                    role: "JUDGE",
+                    status: "ABSENT",
+                    entries: 4,
+                    minutes: 12,
+                },
+                {
+                    kind: "notOnList",
+                    personId: "p9",
+                    personName: "Eve Scrambler",
+                    groupId: "333-r1-g1",
+                    role: "SCRAMBLER",
+                    status: null,
+                    entries: 1,
+                    minutes: 0,
+                },
+            ],
             byRole: {
                 JUDGE: {
                     summary: summary({
@@ -139,6 +164,7 @@ const { activities, statistics } = vi.hoisted(() => {
                     rounds: [],
                     days: [],
                     helpers: [],
+                    mismatches: [],
                 },
                 RUNNER: {
                     summary: summary({
@@ -160,6 +186,7 @@ const { activities, statistics } = vi.hoisted(() => {
                     rounds: [],
                     days: [],
                     helpers: [helper("Cy Helper", 0, 2)],
+                    mismatches: [],
                 },
             },
         },
@@ -271,6 +298,26 @@ describe("AttendanceStatistics", () => {
         expect(
             within(helping).getByLabelText("Hal Helper: 1 extra help")
         ).toBeTruthy();
+    });
+
+    it("shows time judged, and attendance that disagrees with the attempts", async () => {
+        renderPage();
+        await screen.findByText("4 of 5 assignments covered");
+        expect(screen.getByRole("button", { name: "Judging" })).toBeTruthy();
+        expect(screen.getByText("40 min")).toBeTruthy();
+        // Nobody scrambled in this view: no column for it
+        expect(screen.queryByRole("button", { name: "Scrambling" })).toBeNull();
+        const card = screen.getByRole("region", {
+            name: "Attendance vs attempts",
+        });
+        expect(
+            within(card)
+                .getAllByRole("listitem")
+                .map((item) => item.getAttribute("aria-label"))
+        ).toEqual([
+            "Ben Test, 3x3x3 Cube, R1, G1: Marked absent, but judged 4 attempts over 12 min",
+            "Eve Scrambler, 3x3x3 Cube, R1, G1: Scrambled 1 attempt, but isn't on the attendance list",
+        ]);
     });
 
     it("sorts by column, keeps extra-help-only people last, and searches", async () => {

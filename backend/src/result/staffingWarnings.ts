@@ -23,10 +23,15 @@ export interface StaffingWarning {
   staffedAttemptType: AttemptType;
 }
 
-export function getStaffingWarnings(
-  attempts: AttemptWithPerson[],
+/**
+ * The group an attempt took place in. Attempts do not store their group, so
+ * it is inferred only when attendance identifies exactly one attended
+ * competitor group in the round; assignments alone and current device/room
+ * groups cannot establish where an attempt took place.
+ */
+export const attemptGroupResolver = (
   attendance: Pick<StaffActivity, 'personId' | 'groupId' | 'role' | 'status'>[],
-): Map<string, StaffingWarning[]> {
+) => {
   const groupsByPersonAndRound = new Map<string, Set<string>>();
   const key = (personId: string, roundId: string) => `${personId}/${roundId}`;
   for (const activity of attendance) {
@@ -41,16 +46,20 @@ export function getStaffingWarnings(
     groups.add(activity.groupId);
     groupsByPersonAndRound.set(personRound, groups);
   }
-
-  // Attempts do not store their group. Only infer it when attendance identifies
-  // exactly one attended competitor group in the round; assignments alone and
-  // current device/room groups cannot establish where an attempt took place.
-  const groupFor = (attempt: AttemptWithPerson) => {
+  return (attempt: { result: { personId: string; roundId: string } }) => {
     const groups = groupsByPersonAndRound.get(
       key(attempt.result.personId, attempt.result.roundId),
     );
     return groups?.size === 1 ? [...groups][0] : undefined;
   };
+};
+
+export function getStaffingWarnings(
+  attempts: AttemptWithPerson[],
+  attendance: Pick<StaffActivity, 'personId' | 'groupId' | 'role' | 'status'>[],
+): Map<string, StaffingWarning[]> {
+  const key = (personId: string, groupId: string) => `${personId}/${groupId}`;
+  const groupFor = attemptGroupResolver(attendance);
   const competingAttempts = new Map<string, AttemptWithPerson[]>();
   for (const attempt of attempts) {
     if (

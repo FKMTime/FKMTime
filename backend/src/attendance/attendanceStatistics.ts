@@ -2,6 +2,7 @@ import { getEventShortName } from 'src/events';
 
 import { StaffActivityStatus, StaffRole } from '../generated/prisma/client';
 import { localDate } from '../wcif-helpers';
+import { GroupWork, WorkMismatch } from './attendanceWork';
 
 export type StaffingRole = Exclude<StaffRole, 'COMPETITOR'>;
 
@@ -40,6 +41,9 @@ export interface PersonAttendance {
   noShow: number;
   extraHelp: number;
   attendancePct: number | null;
+  /** Time spent judging, from the attempts entered; see groupWork */
+  judgingMinutes: number;
+  scramblingMinutes: number;
 }
 
 export interface RoundAttendance {
@@ -85,6 +89,8 @@ export interface AttendanceStatisticsView {
   days: DayAttendance[];
   /** Most stepped in first, then most extra help */
   helpers: Helper[];
+  /** Attendance that disagrees with the attempts entered */
+  mismatches: WorkMismatch[];
 }
 
 export interface AttendanceStatistics extends AttendanceStatisticsView {
@@ -319,6 +325,8 @@ const buildView = (
       noShow: 0,
       extraHelp: 0,
       attendancePct: null,
+      judgingMinutes: 0,
+      scramblingMinutes: 0,
     };
     persons.set(activity.personId, person);
 
@@ -426,6 +434,37 @@ const buildView = (
       slots,
     ),
     helpers,
+    mismatches: [],
+  };
+};
+
+/** Adds what the attempts say, to one role's view or all of them */
+const withWork = (
+  view: AttendanceStatisticsView,
+  work: GroupWork[],
+  mismatches: WorkMismatch[],
+  role?: StaffingRole,
+): AttendanceStatisticsView => {
+  const ms = new Map<string, { JUDGE: number; SCRAMBLER: number }>();
+  for (const item of work) {
+    const person = ms.get(item.personId) ?? { JUDGE: 0, SCRAMBLER: 0 };
+    person[item.role] += item.ms;
+    ms.set(item.personId, person);
+  }
+  return {
+    ...view,
+    persons: view.persons.map((person) => ({
+      ...person,
+      judgingMinutes: Math.round(
+        (ms.get(person.personId)?.JUDGE ?? 0) / 60_000,
+      ),
+      scramblingMinutes: Math.round(
+        (ms.get(person.personId)?.SCRAMBLER ?? 0) / 60_000,
+      ),
+    })),
+    mismatches: role
+      ? mismatches.filter((mismatch) => mismatch.role === role)
+      : mismatches,
   };
 };
 
@@ -438,6 +477,10 @@ export const computeAttendanceStatistics = (
   activities: StatisticsActivity[],
   happened: Set<string>,
   wcif?: ScheduleWcif | null,
+  work: { items: GroupWork[]; mismatches: WorkMismatch[] } = {
+    items: [],
+    mismatches: [],
+  },
 ): AttendanceStatistics => {
   const compareRounds = scheduleOrder(wcif);
   const slots = groupSlots(wcif);
@@ -450,8 +493,16 @@ export const computeAttendanceStatistics = (
     const ofRole = counted.filter((activity) => activity.role === role);
     if (ofRole.length > 0) {
       const view = buildView(ofRole, compareRounds, slots);
-      if (view.persons.length > 0) byRole[role] = view;
+      if (view.persons.length > 0)
+        byRole[role] = withWork(view, work.items, work.mismatches, role);
     }
   }
-  return { ...buildView(counted, compareRounds, slots), byRole };
+  return {
+    ...withWork(
+      buildView(counted, compareRounds, slots),
+      work.items,
+      work.mismatches,
+    ),
+    byRole,
+  };
 };
