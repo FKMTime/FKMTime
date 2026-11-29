@@ -1,4 +1,8 @@
-import { activityCodeToName as wcifActivityCodeToName } from "@wca/helpers";
+import {
+    EventId,
+    getEventName as getWcaEventName,
+    parseActivityCode,
+} from "@wca/helpers";
 import { Activity, Competition, Room as WCIFRoom } from "wcif-helpers";
 
 import { getEventName, getEventShortName, isUnofficialEvent } from "./events";
@@ -59,6 +63,31 @@ export const getActivityName = (activity: Activity) => {
         : activityCodeToName(activity.activityCode);
 };
 
+/**
+ * The WCA's name for an official event. @wca/helpers throws for official
+ * events newer than its own list (FTO), so those take FKMTime's name.
+ */
+const officialEventName = (eventId: string) => {
+    try {
+        return getWcaEventName(eventId as EventId);
+    } catch {
+        return getEventName(eventId) || eventId;
+    }
+};
+
+const officialActivityCodeToName = (activityCode: string) => {
+    const { eventId, roundNumber, groupNumber, attemptNumber } =
+        parseActivityCode(activityCode);
+    return [
+        officialEventName(eventId),
+        roundNumber && `Round ${roundNumber}`,
+        groupNumber && `Group ${groupNumber}`,
+        attemptNumber && `Attempt ${attemptNumber}`,
+    ]
+        .filter(Boolean)
+        .join(", ");
+};
+
 export const activityCodeToName = (
     activityCode: string,
     shortEvent?: boolean,
@@ -72,7 +101,7 @@ export const activityCodeToName = (
 
     let finalName = isUnofficialEvent(eventId)
         ? `${eventName}, Round ${roundAndGroup?.split("-g")[0]}`
-        : wcifActivityCodeToName(activityCode);
+        : officialActivityCodeToName(activityCode);
 
     if (shortEvent) {
         finalName = finalName.replace(
