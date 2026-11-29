@@ -177,6 +177,16 @@ iterating; leave the full run to CI.
   data: add the new column instead and copy across in code.
 - **UI copy uses the user's task language**, not internal names — "Extra
   granted", not a status enum.
+- **Name things the way people know them, never by id.** Rounds, groups and
+  events read "Skewb, Round 1" or "3x3x3 Cube, Round 2, Group 3", never the
+  WCA activity code (`skewb-r1`, `333-r2-g3`); people by name, never a
+  database id or registration id. This covers every string a person reads:
+  labels, toasts, errors, hints and the messages the backend returns. Use
+  `activityName()` in the backend and `activityCodeToName()` from
+  `src/lib/activities.ts` in the frontend. Don't call `activityCodeToName`
+  from `@wca/helpers` directly: it throws for events it doesn't know (FTO,
+  unofficial events). A code is fine only where the person has to type or
+  match it, like typing the round code to confirm clearing a round.
 - **The brand is "FKMTime"** — one word, exactly that capitalisation — in UI
   copy, docs, comments, test names, commits and PRs. Never "FKM", "FKM Time" or
   "Fkmtime". New code names follow it too (`CreateFKMTimeAccountForm`,
