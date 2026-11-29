@@ -55,6 +55,13 @@ const { activities, statistics } = vi.hoisted(() => {
         attendancePct: 100,
     });
     const cy = person("p3", "Cy Helper", ["RUNNER"], { extraHelp: 2 });
+    const helper = (personName: string, steppedIn: number, extraHelp = 1) => ({
+        personId: personName,
+        personName,
+        steppedIn,
+        steppedInFor: Math.min(steppedIn, 2),
+        extraHelp,
+    });
     return {
         activities: (n: number) =>
             Array.from({ length: n }, (_, i) => ({
@@ -89,6 +96,34 @@ const { activities, statistics } = vi.hoisted(() => {
                     attendancePct: 66.7,
                 },
             ],
+            days: [
+                {
+                    date: "2026-11-14",
+                    expected: 3,
+                    covered: 3,
+                    attendancePct: 100,
+                    firstGroups: {
+                        expected: 1,
+                        covered: 1,
+                        attendancePct: 100,
+                    },
+                },
+                {
+                    date: "2026-11-15",
+                    expected: 2,
+                    covered: 1,
+                    attendancePct: 50,
+                    firstGroups: { expected: 2, covered: 1, attendancePct: 50 },
+                },
+            ],
+            helpers: [
+                helper("Cy Helper", 3, 2),
+                helper("Dee Helper", 1),
+                helper("Eve Helper", 0),
+                helper("Fay Helper", 0),
+                helper("Gus Helper", 0),
+                helper("Hal Helper", 0),
+            ],
             byRole: {
                 JUDGE: {
                     summary: summary({
@@ -102,6 +137,8 @@ const { activities, statistics } = vi.hoisted(() => {
                         ben,
                     ],
                     rounds: [],
+                    days: [],
+                    helpers: [],
                 },
                 RUNNER: {
                     summary: summary({
@@ -121,6 +158,8 @@ const { activities, statistics } = vi.hoisted(() => {
                         cy,
                     ],
                     rounds: [],
+                    days: [],
+                    helpers: [helper("Cy Helper", 0, 2)],
                 },
             },
         },
@@ -204,6 +243,36 @@ describe("AttendanceStatistics", () => {
         );
     });
 
+    it("shows each day with its first group, and who helped out", async () => {
+        renderPage();
+        const days = within(
+            await screen.findByRole("region", { name: "By day" })
+        ).getAllByRole("listitem");
+        expect(days.map((day) => day.getAttribute("aria-label"))).toEqual([
+            "Sat 14 Nov: 100%, 3 of 3 covered. First group of the day: 100% (1/1)",
+            "Sun 15 Nov: 50%, 1 of 2 covered. First group of the day: 50% (1/2)",
+        ]);
+        const helping = screen.getByRole("region", { name: "Helping out" });
+        expect(
+            within(helping).getByLabelText(
+                "Cy Helper: stepped in 3 times for 2 people, 2 extra help"
+            )
+        ).toBeTruthy();
+        expect(
+            within(helping).getByLabelText(
+                "Dee Helper: stepped in once for 1 person, 1 extra help"
+            )
+        ).toBeTruthy();
+        // The sixth waits behind "Show all"
+        expect(within(helping).queryByText("Hal Helper")).toBeNull();
+        await userEvent.click(
+            within(helping).getByRole("button", { name: "Show all 6" })
+        );
+        expect(
+            within(helping).getByLabelText("Hal Helper: 1 extra help")
+        ).toBeTruthy();
+    });
+
     it("sorts by column, keeps extra-help-only people last, and searches", async () => {
         renderPage();
         await screen.findByText("4 of 5 assignments covered");
@@ -227,8 +296,14 @@ describe("AttendanceStatistics", () => {
         await userEvent.click(screen.getByRole("radio", { name: "Runner" }));
         expect(screen.getByText("1 of 1 assignments covered")).toBeTruthy();
         expect(names()).toEqual(["Ada Demo", "Cy Helper"]);
-        // The per-round breakdown has nothing for this role
+        // The per-round and per-day breakdowns have nothing for this role
         expect(screen.queryByRole("region", { name: "By round" })).toBeNull();
+        expect(screen.queryByRole("region", { name: "By day" })).toBeNull();
+        expect(
+            within(
+                screen.getByRole("region", { name: "Helping out" })
+            ).getAllByRole("listitem")
+        ).toHaveLength(1);
         await userEvent.click(screen.getByRole("radio", { name: "All roles" }));
         expect(names()).toHaveLength(3);
     });

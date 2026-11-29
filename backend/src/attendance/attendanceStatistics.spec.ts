@@ -174,6 +174,162 @@ describe('computeAttendanceStatistics', () => {
     expect(stats.byRole.JUDGE?.persons.map((p) => p.personId)).toEqual(['ada']);
   });
 
+  it('credits whoever stepped in, next to extra help', () => {
+    const stats = computeAttendanceStatistics(
+      [
+        activity({
+          personId: 'ada',
+          groupId: '333-r1-g1',
+          status: ABSENT,
+          replacedById: 'cy',
+          replacedBy: { name: 'CY' },
+        }),
+        activity({
+          personId: 'ben',
+          groupId: '333-r1-g2',
+          status: REPLACED,
+          replacedById: 'cy',
+          replacedBy: { name: 'CY' },
+        }),
+        activity({
+          personId: 'ada',
+          groupId: '333-r1-g2',
+          status: ABSENT,
+          replacedById: 'cy',
+          replacedBy: { name: 'CY' },
+        }),
+        // The rows replacing someone adds for the replacement
+        activity({ personId: 'cy', groupId: '333-r1-g1', isAssigned: false }),
+        activity({ personId: 'cy', groupId: '333-r1-g2', isAssigned: false }),
+        activity({ personId: 'dee', groupId: '333-r1-g1', isAssigned: false }),
+        // Not happened yet: doesn't count
+        activity({
+          personId: 'ben',
+          groupId: '333-r1-g3',
+          status: ABSENT,
+          replacedById: 'dee',
+          replacedBy: { name: 'DEE' },
+        }),
+      ],
+      new Set(['333-r1-g1', '333-r1-g2']),
+    );
+
+    expect(stats.helpers).toEqual([
+      {
+        personId: 'cy',
+        personName: 'CY',
+        steppedIn: 3,
+        steppedInFor: 2,
+        extraHelp: 2,
+      },
+      {
+        personId: 'dee',
+        personName: 'DEE',
+        steppedIn: 0,
+        steppedInFor: 0,
+        extraHelp: 1,
+      },
+    ]);
+  });
+
+  it('breaks down by day at the venue and by each room first group', () => {
+    const twoDays = {
+      schedule: {
+        venues: [
+          {
+            timezone: 'Europe/Warsaw',
+            rooms: [
+              {
+                id: 1,
+                activities: [
+                  {
+                    activityCode: '333-r1',
+                    startTime: '2026-11-13T23:30:00Z',
+                    childActivities: [
+                      // 00:30 on the 14th in Warsaw, the 13th in UTC
+                      {
+                        activityCode: '333-r1-g1',
+                        startTime: '2026-11-13T23:30:00Z',
+                      },
+                      {
+                        activityCode: '333-r1-g2',
+                        startTime: '2026-11-14T00:00:00Z',
+                      },
+                    ],
+                  },
+                  {
+                    activityCode: '222-r1',
+                    startTime: '2026-11-15T08:00:00Z',
+                    childActivities: [
+                      {
+                        activityCode: '222-r1-g1',
+                        startTime: '2026-11-15T08:00:00Z',
+                      },
+                    ],
+                  },
+                ],
+              },
+              {
+                id: 2,
+                activities: [
+                  {
+                    activityCode: 'pyram-r1',
+                    startTime: '2026-11-14T09:00:00Z',
+                    childActivities: [
+                      {
+                        activityCode: 'pyram-r1-g1',
+                        startTime: '2026-11-14T09:00:00Z',
+                      },
+                    ],
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    };
+    const stats = computeAttendanceStatistics(
+      [
+        activity({ personId: 'ada', groupId: '333-r1-g1', status: ABSENT }),
+        activity({ personId: 'ben', groupId: '333-r1-g1' }),
+        activity({ personId: 'ada', groupId: '333-r1-g2' }),
+        activity({ personId: 'ada', groupId: 'pyram-r1-g1' }),
+        activity({ personId: 'ben', groupId: '222-r1-g1', status: ABSENT }),
+        // Not in the schedule: left out of the days
+        activity({ personId: 'ben', groupId: 'sq1-r1-g1' }),
+        // Unassigned: not part of attendance
+        activity({ personId: 'cy', groupId: '333-r1-g2', isAssigned: false }),
+      ],
+      new Set([
+        '333-r1-g1',
+        '333-r1-g2',
+        'pyram-r1-g1',
+        '222-r1-g1',
+        'sq1-r1-g1',
+      ]),
+      twoDays,
+    );
+
+    expect(stats.days).toEqual([
+      {
+        date: '2026-11-14',
+        expected: 4,
+        covered: 3,
+        attendancePct: 75,
+        // 333-r1-g1 in room 1, pyram-r1-g1 in room 2
+        firstGroups: { expected: 3, covered: 2, attendancePct: (2 / 3) * 100 },
+      },
+      {
+        date: '2026-11-15',
+        expected: 1,
+        covered: 0,
+        attendancePct: 0,
+        firstGroups: { expected: 1, covered: 0, attendancePct: 0 },
+      },
+    ]);
+  });
+
   it('has no percentage while nothing assigned has happened', () => {
     const stats = computeAttendanceStatistics(
       [activity({ personId: 'ada', isAssigned: false })],

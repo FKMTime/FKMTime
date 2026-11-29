@@ -1,5 +1,7 @@
 import { Activity, Competition as WCIF } from 'wcif-helpers';
 
+import { localDate } from '../wcif-helpers';
+
 /**
  * The group a station in tutorial mode gives at the card scan, and sends
  * back with the solve. Every attempt with it is a tutorial solve and is never
@@ -24,15 +26,6 @@ export const isInTutorial = (
   device: { tutorialEndsAt: Date | null } | null | undefined,
   now = Date.now(),
 ) => !!device?.tutorialEndsAt && device.tutorialEndsAt.getTime() > now;
-
-/** "2026-11-17" for the moment in the given timezone */
-const localDate = (time: number, timeZone: string) =>
-  new Intl.DateTimeFormat('en-CA', {
-    timeZone,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(new Date(time));
 
 const scheduledGroupStarts = (wcif: WCIF, groupId: string) =>
   wcif.schedule.venues.flatMap((venue) =>

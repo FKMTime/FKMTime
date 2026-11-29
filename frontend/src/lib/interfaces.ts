@@ -384,11 +384,40 @@ export interface RoundAttendance {
     attendancePct: number | null;
 }
 
+export interface CoveredShare {
+    expected: number;
+    covered: number;
+    attendancePct: number | null;
+}
+
+export interface DayAttendance extends CoveredShare {
+    /** "2026-11-14", the venue's local date */
+    date: string;
+    /** Only each room's first group that day */
+    firstGroups: CoveredShare;
+}
+
+/** Someone who did more than their own assignments */
+export interface AttendanceHelper {
+    personId: string;
+    personName: string;
+    /** Assigned slots they did for the person assigned */
+    steppedIn: number;
+    /** How many different people those slots were for */
+    steppedInFor: number;
+    /** Present without an assignment; a replacement usually counts here too */
+    extraHelp: number;
+}
+
 export interface AttendanceStatisticsView {
     summary: AttendanceSummary;
     persons: PersonAttendance[];
     /** In schedule order */
     rounds: RoundAttendance[];
+    /** In order; groups missing from the schedule are left out */
+    days: DayAttendance[];
+    /** Most stepped in first, then most extra help */
+    helpers: AttendanceHelper[];
 }
 
 export interface AttendanceStatistics extends AttendanceStatisticsView {
