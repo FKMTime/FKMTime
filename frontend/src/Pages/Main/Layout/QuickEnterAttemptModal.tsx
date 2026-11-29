@@ -163,8 +163,9 @@ const QuickEnterAttemptModal = ({
         : null;
     // Every attempt offered here is taken: saving could only clash
     const noAttemptLeft = !!competitor && freeAttempt === null;
-    // The choice holds while it is an option here; after a round change or a
-    // live update it moves to the next free attempt
+    // The choice holds while it is one of the options here; when it isn't
+    // (none was free when the competitor was picked, or this round has fewer
+    // attempts) the next free attempt is selected
     const selectedAttempt = attemptOptions.some(
         (option) => option.value === attempt
     )
