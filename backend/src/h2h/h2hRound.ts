@@ -1,10 +1,10 @@
-import { activityName } from 'src/activityName';
 import {
   Competition,
   getEventInfoFromWcif,
   getRoundInfoFromWcif,
 } from 'wcif-helpers';
 
+import { activityName } from '../activityName';
 import { isCumulativeLimit } from '../wcif-helpers';
 
 /** A head-to-head round, run as a bracket of matches (SPEC-001) */

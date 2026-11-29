@@ -1,4 +1,3 @@
-import { activityName } from 'src/activityName';
 import {
   Competition,
   getEventInfoFromWcif,
@@ -7,6 +6,7 @@ import {
   Round,
 } from 'wcif-helpers';
 
+import { activityName } from '../activityName';
 import { BracketSize, isBracketSize } from './bracket';
 
 /** A competitor's place in the bracket, by WCIF registrant id */
