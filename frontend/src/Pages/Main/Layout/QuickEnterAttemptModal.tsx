@@ -32,7 +32,7 @@ import { Attempt, AttemptStatus, Person, Result } from "@/lib/interfaces";
 import { allPersonsQuery } from "@/lib/persons";
 import {
     getAttemptOptions,
-    getNextAttemptValue,
+    getFreeAttemptValue,
     getNumberOfAttempts,
     isRegisteredFor,
     limitExtrasToWaiting,
@@ -155,6 +155,13 @@ const QuickEnterAttemptModal = ({
             ? matchCompetitors(candidates, wcif, eventId, query)
             : [];
     const isTimeless = penalty === DNF_VALUE || penalty === DNS_VALUE;
+    // Every attempt the round allows is in: saving could only clash
+    const noAttemptLeft =
+        !!competitor &&
+        getFreeAttemptValue(
+            attemptOptions,
+            roundAttempts.get(competitor.id) ?? []
+        ) === null;
 
     const reset = () => {
         setQuery("");
@@ -173,10 +180,10 @@ const QuickEnterAttemptModal = ({
     const pick = (person: Person) => {
         setCompetitor(person);
         setAttempt(
-            getNextAttemptValue(
+            getFreeAttemptValue(
                 optionsFor(person.id),
                 roundAttempts.get(person.id) ?? []
-            )
+            ) ?? ""
         );
         setQuery("");
         setError("");
@@ -197,7 +204,7 @@ const QuickEnterAttemptModal = ({
 
     const handleSubmit = async (event?: FormEvent) => {
         event?.preventDefault();
-        if (!roundId || isSaving) return;
+        if (!roundId || isSaving || noAttemptLeft) return;
         if (!competitor) {
             if (matches.length) return pick(matches[highlighted] ?? matches[0]);
             return setError("Choose a competitor.");
@@ -410,6 +417,11 @@ const QuickEnterAttemptModal = ({
                             </>
                         )}
                     </div>
+                    {noAttemptLeft && (
+                        <p className="rounded-xl bg-secondary px-3.5 py-3 text-sm text-muted-foreground">
+                            No attempt left to enter for {competitor.name}.
+                        </p>
+                    )}
                     <div className="grid grid-cols-1 items-end gap-4 sm:grid-cols-[auto_minmax(0,1fr)]">
                         <div className="flex flex-col gap-2">
                             <span className={LABEL}>Attempt</span>
@@ -489,7 +501,7 @@ const QuickEnterAttemptModal = ({
                             <Button
                                 type="submit"
                                 className="max-md:flex-1"
-                                disabled={isSaving || !roundId}
+                                disabled={isSaving || !roundId || noAttemptLeft}
                             >
                                 Save attempt
                             </Button>

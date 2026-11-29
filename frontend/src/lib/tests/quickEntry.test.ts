@@ -5,6 +5,7 @@ import { AttemptType, Person } from "@/lib/interfaces";
 import { AttemptStatus } from "@/lib/interfaces";
 import {
     getAttemptOptions,
+    getFreeAttemptValue,
     getGrantScopes,
     getNextAttemptValue,
     getNumberOfAttempts,
@@ -164,6 +165,31 @@ describe("getNextAttemptValue", () => {
     it("falls back to attempt 1 when everything is taken", () => {
         const all = [...[1, 2, 3, 4, 5].map(standard), extra(1), extra(2)];
         expect(getNextAttemptValue(options, all)).toBe("1");
+    });
+});
+
+describe("getFreeAttemptValue", () => {
+    const options = getAttemptOptions(5);
+    const taken = (type: AttemptType) => (attemptNumber: number) => ({
+        attemptNumber,
+        type,
+    });
+
+    it("picks the next free attempt like getNextAttemptValue", () => {
+        expect(
+            getFreeAttemptValue(
+                options,
+                [1, 2].map(taken(AttemptType.STANDARD_ATTEMPT))
+            )
+        ).toBe("3");
+    });
+
+    it("has none when every attempt is taken", () => {
+        const all = [
+            ...[1, 2, 3, 4, 5].map(taken(AttemptType.STANDARD_ATTEMPT)),
+            ...[1, 2].map(taken(AttemptType.EXTRA_ATTEMPT)),
+        ];
+        expect(getFreeAttemptValue(options, all)).toBeNull();
     });
 });
 

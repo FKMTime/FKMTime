@@ -95,13 +95,13 @@ export const limitExtrasToWaiting = (
 
 /**
  * The first standard attempt the competitor doesn't have yet, otherwise the
- * first unused extra, otherwise attempt 1. An attempt waiting for a redo comes
- * first, as it does at a station.
+ * first unused extra, or null when every attempt offered is taken. An
+ * attempt waiting for a redo comes first, as it does at a station.
  */
-export const getNextAttemptValue = (
+export const getFreeAttemptValue = (
     options: AttemptOption[],
     existing: ExistingAttempt[]
-) => {
+): string | null => {
     const taken = new Set(
         existing.map((attempt) => `${attempt.type}:${attempt.attemptNumber}`)
     );
@@ -111,8 +111,14 @@ export const getNextAttemptValue = (
             (option.type === AttemptType.EXTRA_ATTEMPT ||
                 !existing.some(isWaitingForExtra))
     );
-    return (next ?? options[0])?.value ?? "1";
+    return next?.value ?? null;
 };
+
+/** getFreeAttemptValue, falling back to attempt 1 when every one is taken */
+export const getNextAttemptValue = (
+    options: AttemptOption[],
+    existing: ExistingAttempt[]
+) => getFreeAttemptValue(options, existing) ?? options[0]?.value ?? "1";
 
 /**
  * Competitors registered for the event who can compete, matching the query
