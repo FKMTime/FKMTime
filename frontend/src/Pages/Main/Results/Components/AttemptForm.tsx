@@ -33,6 +33,7 @@ import {
     getNextAttemptValue,
     getNumberOfAttempts,
 } from "@/lib/quickEntry";
+import { isOverTimeLimit } from "@/lib/timeLimit";
 import { cn } from "@/lib/utils";
 
 interface AttemptFormProps {
@@ -182,11 +183,7 @@ const AttemptForm = ({
             deviceId: deviceId || undefined,
             comment,
         };
-        if (
-            timeLimit &&
-            !isTimeless &&
-            data.value + data.penalty * 100 > timeLimit.centiseconds
-        ) {
+        if (isOverTimeLimit(data.value, data.penalty, timeLimit)) {
             data.penalty = DNF_VALUE;
             toast({ title: "Over the time limit, saved as DNF" });
         }

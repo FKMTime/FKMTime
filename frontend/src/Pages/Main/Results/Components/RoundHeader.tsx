@@ -31,7 +31,8 @@ interface RoundHeaderProps {
     /** The round in WCA Integrated Live Results, when results go there */
     live?: IntegratedLiveRoundDetails;
     hasResults: boolean;
-    onEnterAttempt: () => void;
+    /** Unset when the header's quick entry already covers this round */
+    onEnterAttempt?: () => void;
     onRestartGroup: () => void;
 }
 
@@ -122,7 +123,7 @@ const RoundHeader = ({
                 )}
                 <div className="flex w-full flex-wrap gap-2 md:justify-end lg:w-auto lg:flex-nowrap">
                     {/* Phones use the floating Enter attempt button instead */}
-                    {!isMobile && (
+                    {!isMobile && onEnterAttempt && (
                         <Button onClick={onEnterAttempt}>
                             <Plus />
                             Enter attempt
