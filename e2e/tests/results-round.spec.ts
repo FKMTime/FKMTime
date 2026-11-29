@@ -21,15 +21,26 @@ const resultsTable = (page: Page) => page.getByRole("main").getByRole("table");
 const resultRow = (page: Page, name: string) =>
     resultsTable(page).getByRole("row").filter({ hasText: name });
 
-/** Pick a competitor in the "Select person..." autocomplete of a dialog */
-const pickPerson = async (page: Page, name: string) => {
+/** Open the header's quick entry; on a round page it is set to that round */
+const openQuickEntry = async (page: Page) => {
     await page
-        .getByRole("dialog")
-        .getByRole("combobox")
-        .filter({ hasText: "Select person..." })
+        .getByRole("banner")
+        .getByRole("button", { name: "Enter attempt" })
         .click();
-    await page.getByPlaceholder("Search for a person...").fill(name);
-    await page.getByRole("option", { name }).click();
+    return page.getByRole("dialog", { name: "Enter attempt" });
+};
+
+/** Pick a competitor in quick entry by their registrant ID */
+const pickQuickEntryPerson = async (
+    page: Page,
+    person: { name: string; registrantId: number | null }
+) => {
+    const dialog = page.getByRole("dialog", { name: "Enter attempt" });
+    await dialog.getByRole("combobox").fill(String(person.registrantId));
+    await dialog
+        .getByRole("listbox")
+        .getByRole("button", { name: new RegExp(person.name) })
+        .click();
 };
 
 test.describe("round results", () => {
@@ -58,21 +69,20 @@ test.describe("round results", () => {
     test("enters an attempt from the round page", async ({ page, api }) => {
         const person = await getPersonByRegistrantId(api, 1);
         await page.goto("/results/round/333-r1");
-        await page
-            .getByRole("main")
-            .getByRole("button", { name: "Enter attempt" })
-            .click();
-        const dialog = page.getByRole("dialog", { name: "Enter attempt" });
+        // The header's Enter attempt covers the round; the round has no
+        // second button of its own
+        await expect(
+            page
+                .getByRole("main")
+                .getByRole("button", { name: "Enter attempt" })
+        ).toHaveCount(0);
+        const dialog = await openQuickEntry(page);
 
         // Nothing chosen yet
         await dialog.getByRole("button", { name: "Save" }).click();
         await expect(dialog.getByText("Choose a competitor.")).toBeVisible();
 
-        await pickPerson(page, person.name);
-        await dialog.getByRole("button", { name: "Save" }).click();
-        await expect(
-            dialog.getByText("Enter the time, or choose DNF or DNS.")
-        ).toBeVisible();
+        await pickQuickEntryPerson(page, person);
 
         await expect(
             dialog.getByRole("radio", { name: "Attempt 1", exact: true })
@@ -81,7 +91,7 @@ test.describe("round results", () => {
         await dialog.getByRole("radio", { name: "+2" }).click();
         await dialog.getByRole("button", { name: "Save" }).click();
 
-        await expectToast(page, "Attempt saved");
+        await expectToast(page, new RegExp(`^Saved ${person.name} · `));
         await expect(dialog).toBeHidden();
         const row = resultRow(page, person.name);
         await expect(row).toContainText("14.34");
@@ -91,16 +101,12 @@ test.describe("round results", () => {
     test("saves a time over the limit as DNF", async ({ page, api }) => {
         const person = await getPersonByRegistrantId(api, 2);
         await page.goto("/results/round/333-r1");
-        await page
-            .getByRole("main")
-            .getByRole("button", { name: "Enter attempt" })
-            .click();
-        const dialog = page.getByRole("dialog", { name: "Enter attempt" });
-        await pickPerson(page, person.name);
+        const dialog = await openQuickEntry(page);
+        await pickQuickEntryPerson(page, person);
         // 11:00.00 is over the 10 minute limit of the seeded round
         await dialog.getByLabel("Time").fill("110000");
         await dialog.getByRole("button", { name: "Save" }).click();
-        // The "saved as DNF" notice is replaced at once by "Attempt saved"
+        await expectToast(page, /· DNF$/);
         await expect(dialog).toBeHidden();
         await expect(resultRow(page, person.name)).toContainText("DNF");
         const result = await getResult(api, "333-r1", person.id);
@@ -110,16 +116,12 @@ test.describe("round results", () => {
     test("enters DNS without a time", async ({ page, api }) => {
         const person = await getPersonByRegistrantId(api, 3);
         await page.goto("/results/round/333-r1");
-        await page
-            .getByRole("main")
-            .getByRole("button", { name: "Enter attempt" })
-            .click();
-        const dialog = page.getByRole("dialog", { name: "Enter attempt" });
-        await pickPerson(page, person.name);
+        const dialog = await openQuickEntry(page);
+        await pickQuickEntryPerson(page, person);
         await dialog.getByRole("radio", { name: "DNS" }).click();
         await expect(dialog.getByLabel(/Time/)).toBeDisabled();
         await dialog.getByRole("button", { name: "Save" }).click();
-        await expectToast(page, "Attempt saved");
+        await expectToast(page, /· DNS$/);
         await expect(resultRow(page, person.name)).toContainText("DNS");
     });
 

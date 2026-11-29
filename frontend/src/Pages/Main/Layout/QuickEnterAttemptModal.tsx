@@ -8,6 +8,7 @@ import {
     useRef,
     useState,
 } from "react";
+import { getLimitByRoundId } from "wcif-helpers";
 
 import InlineError from "@/Components/shared/InlineError";
 import SegmentedControl from "@/Components/shared/SegmentedControl";
@@ -42,6 +43,7 @@ import {
 } from "@/lib/quickEntry";
 import { reformatInput, resultToString } from "@/lib/resultFormatters";
 import { roundResultsQuery } from "@/lib/results";
+import { isOverTimeLimit } from "@/lib/timeLimit";
 import { cn } from "@/lib/utils";
 
 export interface QuickEntryRound {
@@ -224,6 +226,14 @@ const QuickEnterAttemptModal = ({
         const option = attemptOptions.find((o) => o.value === selectedAttempt);
         if (!option) return setError("Choose an attempt.");
 
+        // Over the round's time limit the attempt counts as a DNF
+        const isOverLimit = isOverTimeLimit(
+            value,
+            penalty,
+            wcif && getLimitByRoundId(roundId, wcif)
+        );
+        const savedPenalty = isOverLimit ? DNF_VALUE : penalty;
+
         setIsSaving(true);
         const { status, message } = await createAttempt({
             roundId,
@@ -232,7 +242,7 @@ const QuickEnterAttemptModal = ({
             type: option.type,
             status: AttemptStatus.STANDARD,
             value,
-            penalty,
+            penalty: savedPenalty,
             comment: "",
         });
         setIsSaving(false);
@@ -240,13 +250,20 @@ const QuickEnterAttemptModal = ({
             setError(message ?? "Something went wrong");
             return;
         }
-        const result = isTimeless
-            ? resultToString(penalty)
-            : `${resultToString(value)}${penalty ? ` (+${penalty})` : ""}`;
+        const result =
+            isTimeless || isOverLimit
+                ? resultToString(savedPenalty)
+                : `${resultToString(value)}${penalty ? ` (+${penalty})` : ""}`;
         const platform = platformName(eventId);
+        const description = [
+            isOverLimit && "Over the time limit, saved as DNF.",
+            platform && `Submitted to ${platform}`,
+        ]
+            .filter(Boolean)
+            .join(" ");
         toast({
             title: `Saved ${competitor.name} · ${shortRoundName(roundId)} · ${option.title} · ${result}`,
-            description: platform ? `Submitted to ${platform}` : undefined,
+            description: description || undefined,
             variant: "success",
         });
         close();

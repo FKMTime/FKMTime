@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { competitionAtom } from "@/lib/atoms";
 import { createAttempt } from "@/lib/attempt";
+import { DNF_VALUE } from "@/lib/constants";
 import {
     AttemptStatus,
     AttemptType,
@@ -87,12 +88,34 @@ const twoRounds = {
     },
 } as unknown as Competition;
 
+const withTimeLimit = {
+    wcif: {
+        ...competition.wcif,
+        events: [
+            {
+                id: "333",
+                rounds: [
+                    {
+                        id: "333-r1",
+                        format: "a",
+                        timeLimit: {
+                            centiseconds: 1000,
+                            cumulativeRoundIds: [],
+                        },
+                    },
+                ],
+            },
+        ],
+    },
+} as unknown as Competition;
+
 const renderModal = (
     onClose = vi.fn(),
-    scopes?: Map<string, QuickEntryScope>
+    scopes?: Map<string, QuickEntryScope>,
+    competitionValue: Competition = competition
 ) => {
     const store = createStore();
-    store.set(competitionAtom, competition);
+    store.set(competitionAtom, competitionValue);
     renderWithQueryClient(
         <Provider store={store}>
             <QuickEnterAttemptModal
@@ -145,6 +168,22 @@ describe("QuickEnterAttemptModal", () => {
                 value: 984,
                 penalty: 0,
             })
+        );
+    });
+
+    it("saves a time over the round's time limit as a DNF", async () => {
+        vi.mocked(createAttempt).mockResolvedValue({ status: 201 } as never);
+        const onClose = renderModal(vi.fn(), undefined, withTimeLimit);
+
+        await userEvent.type(
+            screen.getByPlaceholderText("Type a name or registrant ID"),
+            "anna{Enter}"
+        );
+        await userEvent.type(screen.getByLabelText("Time"), "1234{Enter}");
+
+        await waitFor(() => expect(onClose).toHaveBeenCalled());
+        expect(createAttempt).toHaveBeenCalledWith(
+            expect.objectContaining({ value: 1234, penalty: DNF_VALUE })
         );
     });
 

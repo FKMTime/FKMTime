@@ -294,7 +294,14 @@ const Results = () => {
                         advancement={getAdvancementText(roundId, event)}
                         live={live}
                         hasResults={results.length > 0}
-                        onEnterAttempt={() => setIsCreateOpen(true)}
+                        // With FKMTime devices the header's Enter attempt
+                        // opens quick entry for this round; without them
+                        // there is no header button, so the round offers one
+                        onEnterAttempt={
+                            competition?.useFkmTimeDevices
+                                ? undefined
+                                : () => setIsCreateOpen(true)
+                        }
                         onRestartGroup={() => setIsRestartOpen(true)}
                     />
                 )}
