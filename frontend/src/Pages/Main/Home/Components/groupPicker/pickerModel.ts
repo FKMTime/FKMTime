@@ -214,9 +214,22 @@ export interface UsePickerStepsOptions {
 }
 
 /**
- * The step a picker is on. A step with a single choice is skipped: an event
- * with one round goes straight to its groups, and a round with one group
- * is picked at once. Back undoes the last step the user took.
+ * The round a room is running, when it runs groups of a single round: the
+ * picker opens on its groups, since a change mostly stays in that round
+ */
+export const getRunningRoundId = (room: PickerRoom) => {
+    const rounds = new Set(
+        room.currentGroupIds.map((groupId) => groupId.split("-g")[0])
+    );
+    return rounds.size === 1 ? [...rounds][0] : undefined;
+};
+
+/**
+ * The step a picker is on. It opens on the groups of the round the room is
+ * running, if it runs one; otherwise on the events. A step with a single
+ * choice is skipped: an event with one round goes straight to its groups,
+ * and a round with one group is picked at once. Back undoes the last step
+ * the user took.
  */
 export const usePickerSteps = ({
     wcif,
@@ -226,8 +239,8 @@ export const usePickerSteps = ({
     onPick,
     onCancel,
 }: UsePickerStepsOptions) => {
-    const [eventId, setEventId] = useState<string>();
-    const [roundId, setRoundId] = useState<string>();
+    const [roundId, setRoundId] = useState(() => getRunningRoundId(room));
+    const [eventId, setEventId] = useState(() => roundId?.split("-")[0]);
     const [search, setSearch] = useState("");
 
     const rounds = eventId ? getPickerRounds(wcif, eventId, rooms) : [];

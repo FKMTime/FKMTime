@@ -1,3 +1,4 @@
+import { ArrowLeftRight } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Competition as WCIF } from "wcif-helpers";
@@ -172,9 +173,20 @@ const RoomCard = ({
                         </StatusBadge>
                     )}
                     {groupControls && (
+                        <Button
+                            variant="ghost"
+                            size="sm"
+                            aria-label={`Change group in ${room.name}`}
+                            onClick={() => setIsChangingGroup(true)}
+                            className="-my-1"
+                        >
+                            <ArrowLeftRight />
+                            Change group
+                        </Button>
+                    )}
+                    {groupControls && (
                         <RoomGroupMenu
                             room={room}
-                            onChangeGroup={() => setIsChangingGroup(true)}
                             onSetGroups={groupControls.onSetGroups}
                             onGiveDelegateAccess={
                                 isDelegate() && accessGroupIds.length > 0
