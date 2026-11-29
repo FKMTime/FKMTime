@@ -1,3 +1,4 @@
+import { matchPath } from "react-router-dom";
 import { Competition as WCIF, getRoundInfoFromWcif } from "wcif-helpers";
 
 import { roundFormats } from "./constants";
@@ -150,4 +151,65 @@ export const getQuickEntryRounds = (
         roundId,
         meta: list.join(", "),
     }));
+};
+
+/** What a grantee may enter in one round; a delegate has no limits */
+export interface QuickEntryScope {
+    personIds: Set<string>;
+    /** Extra attempts too: a grant that can give extras */
+    canEnterExtras: boolean;
+}
+
+/**
+ * Per round, the competitors a grantee may enter attempts for: those the
+ * active grants with "Add an attempt" cover (SPEC-013). The server refuses
+ * anyone else.
+ */
+export const getGrantScopes = (
+    grants: {
+        roundId: string;
+        active: boolean;
+        permissions: string[];
+        personIds: string[];
+    }[]
+): Map<string, QuickEntryScope> => {
+    const scopes = new Map<string, QuickEntryScope>();
+    for (const grant of grants) {
+        if (!grant.active || !grant.permissions.includes("ADD_ATTEMPT"))
+            continue;
+        const scope = scopes.get(grant.roundId) ?? {
+            personIds: new Set<string>(),
+            canEnterExtras: false,
+        };
+        grant.personIds.forEach((id) => scope.personIds.add(id));
+        scope.canEnterExtras ||= grant.permissions.includes("GIVE_EXTRA");
+        scopes.set(grant.roundId, scope);
+    }
+    return scopes;
+};
+
+/**
+ * Where "Enter attempt" shows: the header button for delegates and users
+ * whose delegate access can add attempts, the phone button on the results
+ * pages. A grantee's Results tab is the public one, so theirs is on
+ * Incidents.
+ */
+export const getQuickEntryPlacement = ({
+    useFkmTimeDevices,
+    isDelegate,
+    canAddAttempts,
+    pathname,
+}: {
+    useFkmTimeDevices: boolean;
+    isDelegate: boolean;
+    /** True for a delegate too */
+    canAddAttempts: boolean;
+    pathname: string;
+}) => {
+    const canEnterAttempts = useFkmTimeDevices && canAddAttempts;
+    const onFabPage =
+        pathname === "/results" ||
+        !!matchPath("/results/round/:id", pathname) ||
+        (!isDelegate && !!matchPath("/incidents/*", pathname));
+    return { canEnterAttempts, showFab: canEnterAttempts && onFabPage };
 };

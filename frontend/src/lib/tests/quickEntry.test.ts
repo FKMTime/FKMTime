@@ -5,8 +5,10 @@ import { AttemptType, Person } from "@/lib/interfaces";
 import { AttemptStatus } from "@/lib/interfaces";
 import {
     getAttemptOptions,
+    getGrantScopes,
     getNextAttemptValue,
     getNumberOfAttempts,
+    getQuickEntryPlacement,
     getQuickEntryRounds,
     matchCompetitors,
     parseQuickTime,
@@ -161,5 +163,94 @@ describe("getNextAttemptValue", () => {
     it("falls back to attempt 1 when everything is taken", () => {
         const all = [...[1, 2, 3, 4, 5].map(standard), extra(1), extra(2)];
         expect(getNextAttemptValue(options, all)).toBe("1");
+    });
+});
+
+describe("getGrantScopes", () => {
+    const grant = (fields: object) => ({
+        roundId: "333-r1",
+        active: true,
+        permissions: ["ADD_ATTEMPT"],
+        personIds: ["p1"],
+        ...fields,
+    });
+
+    it("covers the competitors of active grants that can add attempts", () => {
+        const scopes = getGrantScopes([
+            grant({}),
+            grant({ personIds: ["p2"], permissions: ["GIVE_EXTRA"] }),
+            grant({ personIds: ["p3"], active: false }),
+        ]);
+        expect([...scopes.keys()]).toEqual(["333-r1"]);
+        expect([...(scopes.get("333-r1")?.personIds ?? [])]).toEqual(["p1"]);
+    });
+
+    it("allows extras only with a grant that can give them", () => {
+        expect(getGrantScopes([grant({})]).get("333-r1")?.canEnterExtras).toBe(
+            false
+        );
+        expect(
+            getGrantScopes([
+                grant({ permissions: ["ADD_ATTEMPT", "GIVE_EXTRA"] }),
+            ]).get("333-r1")?.canEnterExtras
+        ).toBe(true);
+    });
+
+    it("has no round for a user without such a grant", () => {
+        expect(getGrantScopes([grant({ permissions: [] })]).size).toBe(0);
+    });
+});
+
+describe("getQuickEntryPlacement", () => {
+    const delegate = {
+        useFkmTimeDevices: true,
+        isDelegate: true,
+        canAddAttempts: true,
+    };
+    const grantee = { ...delegate, isDelegate: false };
+
+    it("shows the phone button to delegates on the results pages only", () => {
+        expect(
+            getQuickEntryPlacement({ ...delegate, pathname: "/results" })
+        ).toEqual({ canEnterAttempts: true, showFab: true });
+        expect(
+            getQuickEntryPlacement({
+                ...delegate,
+                pathname: "/results/round/333-r1",
+            }).showFab
+        ).toBe(true);
+        expect(
+            getQuickEntryPlacement({ ...delegate, pathname: "/incidents" })
+                .showFab
+        ).toBe(false);
+    });
+
+    it("lets a grantee who can add attempts enter them from Incidents", () => {
+        expect(
+            getQuickEntryPlacement({ ...grantee, pathname: "/incidents" })
+        ).toEqual({ canEnterAttempts: true, showFab: true });
+        expect(
+            getQuickEntryPlacement({ ...grantee, pathname: "/" }).showFab
+        ).toBe(false);
+    });
+
+    it("shows nothing to a grantee whose access can't add attempts", () => {
+        expect(
+            getQuickEntryPlacement({
+                ...grantee,
+                canAddAttempts: false,
+                pathname: "/incidents",
+            })
+        ).toEqual({ canEnterAttempts: false, showFab: false });
+    });
+
+    it("shows nothing without FKMTime devices", () => {
+        expect(
+            getQuickEntryPlacement({
+                ...delegate,
+                useFkmTimeDevices: false,
+                pathname: "/results",
+            })
+        ).toEqual({ canEnterAttempts: false, showFab: false });
     });
 });

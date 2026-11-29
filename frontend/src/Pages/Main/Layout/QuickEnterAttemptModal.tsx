@@ -28,7 +28,13 @@ import { competitionAtom } from "@/lib/atoms";
 import { createAttempt } from "@/lib/attempt";
 import { DNF_VALUE, DNS_VALUE } from "@/lib/constants";
 import { getEventIconClass } from "@/lib/events";
-import { Attempt, AttemptStatus, Person, Result } from "@/lib/interfaces";
+import {
+    Attempt,
+    AttemptStatus,
+    AttemptType,
+    Person,
+    Result,
+} from "@/lib/interfaces";
 import { allPersonsQuery } from "@/lib/persons";
 import {
     getAttemptOptions,
@@ -37,6 +43,7 @@ import {
     isRegisteredFor,
     matchCompetitors,
     parseQuickTime,
+    QuickEntryScope,
 } from "@/lib/quickEntry";
 import { reformatInput, resultToString } from "@/lib/resultFormatters";
 import { roundResultsQuery } from "@/lib/results";
@@ -54,6 +61,11 @@ interface QuickEnterAttemptModalProps {
     /** Fixed round; when omitted the user picks one of roundOptions */
     roundId?: string;
     roundOptions?: QuickEntryRound[];
+    /**
+     * For a grantee: per round, who they may enter attempts for. Unset for a
+     * delegate, who may enter anything.
+     */
+    scopes?: Map<string, QuickEntryScope>;
 }
 
 const PENALTIES = [
@@ -75,6 +87,7 @@ const QuickEnterAttemptModal = ({
     onClose,
     roundId: fixedRoundId,
     roundOptions = [],
+    scopes,
 }: QuickEnterAttemptModalProps) => {
     const { toast } = useToast();
     const platformName = useSubmissionPlatformName();
@@ -101,6 +114,7 @@ const QuickEnterAttemptModal = ({
             : roundOptions[0]?.roundId);
     const eventId = roundId?.split("-r")[0] ?? "";
     const wcif = competition?.wcif;
+    const scope = scopes && roundId ? scopes.get(roundId) : undefined;
 
     // Existing attempts per competitor, to preselect their next attempt
     const { data: roundResults } = useLiveQuery(
@@ -118,23 +132,32 @@ const QuickEnterAttemptModal = ({
         [roundResults]
     );
 
+    const canEnterExtras = !scopes || !!scope?.canEnterExtras;
     const optionsFor = useCallback(
         (personId?: string) =>
             roundId
                 ? getAttemptOptions(
                       getNumberOfAttempts(roundId, wcif),
                       (personId && roundAttempts.get(personId)) || []
+                  ).filter(
+                      (option) =>
+                          canEnterExtras ||
+                          option.type !== AttemptType.EXTRA_ATTEMPT
                   )
                 : [],
-        [roundAttempts, roundId, wcif]
+        [canEnterExtras, roundAttempts, roundId, wcif]
     );
     const attemptOptions = useMemo(
         () => optionsFor(competitor?.id),
         [competitor?.id, optionsFor]
     );
+    // A grantee sees only the competitors their access covers
+    const candidates = scopes
+        ? persons.filter((person) => scope?.personIds.has(person.id))
+        : persons;
     const matches =
         wcif && !competitor
-            ? matchCompetitors(persons, wcif, eventId, query)
+            ? matchCompetitors(candidates, wcif, eventId, query)
             : [];
     const isTimeless = penalty === DNF_VALUE || penalty === DNS_VALUE;
 
@@ -383,8 +406,10 @@ const QuickEnterAttemptModal = ({
                                 )}
                                 {query.trim() && matches.length === 0 && (
                                     <span className="text-[13px] text-muted-foreground">
-                                        No competitor in this event matches "
-                                        {query.trim()}"
+                                        {scopes
+                                            ? "No competitor in your delegate access matches"
+                                            : "No competitor in this event matches"}{" "}
+                                        "{query.trim()}"
                                     </span>
                                 )}
                             </>

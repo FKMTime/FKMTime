@@ -69,6 +69,8 @@ export interface MyDelegateGrant extends GrantBase {
     roundId: string;
     /** Its group is running */
     active: boolean;
+    /** Competitors it covers while active; none while waiting */
+    personIds: string[];
 }
 
 /** A grant as delegates see it */
@@ -92,6 +94,10 @@ export interface DelegateGrantAction {
 export const myDelegateGrantsQuery = backendQuery<MyDelegateGrant[]>(
     "delegate-grant/mine"
 );
+
+/** Refetches the user's own grants, e.g. for who they cover right now */
+export const refreshMyDelegateGrants = () =>
+    queryClient.invalidateQueries({ queryKey: [myDelegateGrantsQuery.key] });
 
 export const delegateGrantsQuery = queryFamily((groupId) =>
     backendQuery<DelegateGrant[]>(
