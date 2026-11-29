@@ -255,7 +255,7 @@ effect, and ends, on the next request.
 | `POST` | `/delegate-grant/:id/end` | delegate | End a grant early |
 | `GET` | `/delegate-grant?groupId=` | delegate | Grants for a group (or all), with grantee, giver, state, action count |
 | `GET` | `/delegate-grant/:id/actions` | delegate | The grantee's actions under that grant, newest first |
-| `GET` | `/delegate-grant/mine` | any user | The caller's grants that are active or waiting, with group name, permissions and who gave them |
+| `GET` | `/delegate-grant/mine` | any user | The caller's grants that are active or waiting, with group name, permissions and who gave them; an active grant also lists the competitors it covers (`personIds`) |
 
 ### Socket.io
 
@@ -309,6 +309,12 @@ effect, and ends, on the next request.
   doesn't include are hidden, not disabled; so are the result-wide actions a
   grant never allows (resubmit, assign DNS, delete, remove). A result outside
   the grant's scope doesn't open (403): the grantee has no reason to be there.
+- With "Add an attempt" the grantee gets "Enter attempt" (the header button,
+  and on phones the button on Incidents, since their Results tab is the
+  public one). It offers only the grant's round and the competitors it covers,
+  refreshed when it opens, and extra attempts only when the grant can also
+  give an extra. This is how they add an attempt for a competitor whose
+  station recorded nothing, who has no incident and maybe no result.
 
 ### Edge cases
 
