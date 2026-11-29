@@ -2,10 +2,10 @@ import { LayoutGrid, List, Plus, Radio, SlidersHorizontal } from "lucide-react";
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 
-import LoadingPage from "@/Components/LoadingPage";
 import EmptyState from "@/Components/shared/EmptyState";
 import PageTabs from "@/Components/shared/PageTabs";
 import RequestError from "@/Components/shared/RequestError";
+import SectionLoading from "@/Components/shared/SectionLoading";
 import SegmentedControl from "@/Components/shared/SegmentedControl";
 import { Button } from "@/Components/ui/button";
 import {
@@ -201,7 +201,11 @@ const Devices = () => {
     });
 
     if (!fetchedDevices) {
-        return isError ? <RequestError onRetry={fetchData} /> : <LoadingPage />;
+        return isError ? (
+            <RequestError onRetry={fetchData} />
+        ) : (
+            <SectionLoading label="Loading devices" />
+        );
     }
 
     const handleChangeTab = (value: DevicesTab) => {

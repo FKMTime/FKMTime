@@ -3,7 +3,7 @@ import { RefreshCw, TriangleAlert } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 
-import LoadingPage from "@/Components/LoadingPage";
+import SectionLoading from "@/Components/shared/SectionLoading";
 import { Alert, AlertTitle } from "@/Components/ui/alert";
 import { Button } from "@/Components/ui/button";
 import { useLiveQuery } from "@/hooks/useLiveQuery";
@@ -131,7 +131,7 @@ const Competition = () => {
         return saved;
     };
 
-    if (!competition) return <LoadingPage />;
+    if (!competition) return <SectionLoading label="Loading competition" />;
 
     // The token only matters when official results go to WCA Live
     const usesWcaLiveToken =

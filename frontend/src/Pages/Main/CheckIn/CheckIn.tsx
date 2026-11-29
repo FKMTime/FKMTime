@@ -1,12 +1,12 @@
 import { Check, Nfc } from "lucide-react";
 import { FormEvent, useRef, useState } from "react";
 
-import LoadingPage from "@/Components/LoadingPage";
 import EmptyState from "@/Components/shared/EmptyState";
 import InlineError from "@/Components/shared/InlineError";
 import ProgressBar from "@/Components/shared/ProgressBar";
 import RequestError from "@/Components/shared/RequestError";
 import SearchInput from "@/Components/shared/SearchInput";
+import SectionLoading from "@/Components/shared/SectionLoading";
 import { Input } from "@/Components/ui/input";
 import { Label } from "@/Components/ui/label";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
@@ -196,7 +196,7 @@ const CheckIn = () => {
         return isCountsError ? (
             <RequestError onRetry={fetchCounts} />
         ) : (
-            <LoadingPage />
+            <SectionLoading label="Loading check-in" />
         );
     }
 

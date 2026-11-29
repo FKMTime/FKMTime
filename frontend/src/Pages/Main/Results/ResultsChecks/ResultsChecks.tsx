@@ -4,12 +4,12 @@ import { useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 
 import AttemptWarnings from "@/Components/AttemptWarnings";
-import LoadingPage from "@/Components/LoadingPage";
 import EmptyState from "@/Components/shared/EmptyState";
 import RefreshingRegion from "@/Components/shared/RefreshingRegion";
 import RequestError from "@/Components/shared/RequestError";
 import RoundPicker from "@/Components/shared/RoundPicker";
 import RowActions from "@/Components/shared/RowActions";
+import SectionLoading from "@/Components/shared/SectionLoading";
 import SegmentedControl from "@/Components/shared/SegmentedControl";
 import {
     Table,
@@ -72,12 +72,12 @@ const ResultsChecks = () => {
 
     const liveRoundIds = useMemo(() => getLiveRoundIds(rooms), [rooms]);
 
-    if (!competition) return <LoadingPage />;
+    if (!competition) return <SectionLoading label="Loading checks" />;
     if (!checks) {
         return isError ? (
             <RequestError onRetry={() => void refetch()} />
         ) : (
-            <LoadingPage />
+            <SectionLoading label="Loading checks" />
         );
     }
 

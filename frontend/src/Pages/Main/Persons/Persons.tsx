@@ -2,7 +2,6 @@ import { useAtomValue } from "jotai";
 import { SlidersHorizontal, UserPlus } from "lucide-react";
 import { useState } from "react";
 
-import LoadingPage from "@/Components/LoadingPage";
 import Pagination from "@/Components/Pagination";
 import EmptyState from "@/Components/shared/EmptyState";
 import RequestError from "@/Components/shared/RequestError";
@@ -100,7 +99,7 @@ const Persons = () => {
     const persons = data?.data ?? null;
     const count = data?.count ?? 0;
 
-    if (!competition) return <LoadingPage />;
+    if (!competition) return <SectionLoading label="Loading persons" />;
 
     const refresh = () => {
         setRefreshKey((key) => key + 1);

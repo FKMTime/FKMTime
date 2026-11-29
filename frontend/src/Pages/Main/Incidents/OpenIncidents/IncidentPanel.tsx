@@ -3,8 +3,8 @@ import { X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { getLimitByRoundId } from "wcif-helpers";
 
-import LoadingPage from "@/Components/LoadingPage";
 import QuickActions from "@/Components/QuickActions";
+import SectionLoading from "@/Components/shared/SectionLoading";
 import { Button } from "@/Components/ui/button";
 import { useConfirm } from "@/hooks/useConfirm";
 import { useDelegateAccess } from "@/hooks/useDelegateAccess";
@@ -189,7 +189,7 @@ const IncidentPanel = ({ id, onClose, onDone }: IncidentPanelProps) => {
         }).catch(() => undefined);
     };
 
-    if (!incident) return <LoadingPage />;
+    if (!incident) return <SectionLoading label="Loading incident" />;
     // A head-to-head point's extra covers both competitors, which stays
     // with delegates
     const canGiveExtra =

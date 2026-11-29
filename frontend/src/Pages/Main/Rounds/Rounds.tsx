@@ -1,8 +1,8 @@
 import { ListChecks } from "lucide-react";
 
-import LoadingPage from "@/Components/LoadingPage";
 import EmptyState from "@/Components/shared/EmptyState";
 import RequestError from "@/Components/shared/RequestError";
+import SectionLoading from "@/Components/shared/SectionLoading";
 import { useIntegratedLiveEnabled } from "@/hooks/useIntegratedLiveRound";
 import { useLiveQuery } from "@/hooks/useLiveQuery";
 import {
@@ -42,7 +42,7 @@ const Rounds = () => {
     if (isError && !rounds) {
         return <RequestError onRetry={() => void refetch()} />;
     }
-    if (!rounds) return <LoadingPage />;
+    if (!rounds) return <SectionLoading label="Loading rounds" />;
     if (rounds.length === 0) {
         return (
             <EmptyState icon={<ListChecks />}>

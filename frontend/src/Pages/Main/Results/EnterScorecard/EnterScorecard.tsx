@@ -4,9 +4,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { getNumberOfAttemptsForRound } from "wcif-helpers";
 
-import LoadingPage from "@/Components/LoadingPage";
 import EmptyState from "@/Components/shared/EmptyState";
 import InlineError from "@/Components/shared/InlineError";
+import SectionLoading from "@/Components/shared/SectionLoading";
 import { useLiveQuery } from "@/hooks/useLiveQuery";
 import { competitionAtom } from "@/lib/atoms";
 import {
@@ -168,7 +168,7 @@ const EnterScorecard = () => {
         setTimeout(() => idInputRef.current?.focus());
     };
 
-    if (!id) return <LoadingPage />;
+    if (!id) return <SectionLoading label="Loading scorecard" />;
 
     const isWaitingForRedo = result?.attempts.some(
         (a) => a.status === AttemptStatus.EXTRA_GIVEN && !a.replacedBy

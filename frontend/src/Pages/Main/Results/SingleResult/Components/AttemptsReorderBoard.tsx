@@ -271,6 +271,7 @@ const ArrowLayer = ({ arrows, cardNodes, containerRef }: ArrowLayerProps) => {
 
     return (
         <svg
+            aria-hidden
             className="pointer-events-none absolute inset-0 overflow-visible"
             style={{ zIndex: 0 }}
         >
@@ -459,7 +460,7 @@ const AttemptsReorderBoard = ({
             <div ref={containerRef} className="relative flex gap-8">
                 {/* Standard attempts — sortable */}
                 <div className="flex flex-col gap-2 flex-1 min-w-0">
-                    <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide mb-1">
+                    <p className="text-xs font-medium text-muted-foreground mb-1">
                         Standard attempts
                     </p>
                     <SortableContext
@@ -484,9 +485,9 @@ const AttemptsReorderBoard = ({
                 {/* Extra attempts — draggable onto standard */}
                 {extraAttempts.length > 0 && (
                     <div className="flex flex-col gap-2 w-56 shrink-0">
-                        <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide mb-1">
+                        <p className="text-xs font-medium text-muted-foreground mb-1">
                             Extra attempts
-                            <span className="ml-1 font-normal normal-case">
+                            <span className="ml-1 font-normal">
                                 (drag to assign)
                             </span>
                         </p>

@@ -1,8 +1,8 @@
 import { Plus } from "lucide-react";
 import { useState } from "react";
 
-import LoadingPage from "@/Components/LoadingPage";
 import EmptyState from "@/Components/shared/EmptyState";
+import SectionLoading from "@/Components/shared/SectionLoading";
 import { Button } from "@/Components/ui/button";
 import { useLiveQuery } from "@/hooks/useLiveQuery";
 import { useIsMobile } from "@/hooks/useMobile";
@@ -25,7 +25,7 @@ const ScramblingDevices = () => {
         fetchData();
     };
 
-    if (!devices) return <LoadingPage />;
+    if (!devices) return <SectionLoading label="Loading scrambling devices" />;
 
     return (
         <>

@@ -2,8 +2,8 @@ import { useQueries } from "@tanstack/react-query";
 import { useAtomValue, useSetAtom } from "jotai";
 import { useEffect, useMemo, useState } from "react";
 
-import LoadingPage from "@/Components/LoadingPage";
 import EmptyState from "@/Components/shared/EmptyState";
+import SectionLoading from "@/Components/shared/SectionLoading";
 import SegmentedControl from "@/Components/shared/SegmentedControl";
 import { useAttendanceScope } from "@/hooks/useAttendanceScope";
 import { useLiveQuery } from "@/hooks/useLiveQuery";
@@ -216,7 +216,7 @@ const Home = () => {
         return () => clearInterval(interval);
     }, []);
 
-    if (!competition || !rooms) return <LoadingPage />;
+    if (!competition || !rooms) return <SectionLoading label="Loading rooms" />;
 
     const incidentsByRoom = (roomId: string) =>
         incidents.filter((incident) => incident.device?.roomId === roomId);

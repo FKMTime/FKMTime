@@ -244,7 +244,9 @@ describe("small components", () => {
             name: "Results entered",
         });
         expect(bar.getAttribute("aria-valuenow")).toBe("90");
-        expect((bar.firstChild as HTMLElement).style.width).toBe("100%");
+        expect((bar.firstChild as HTMLElement).style.transform).toBe(
+            "translateX(0%)"
+        );
     });
 
     it("EmptyState renders its message and action", () => {

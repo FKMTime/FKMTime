@@ -301,7 +301,7 @@ const WideBracket = ({
                 {layout.columns.map((column) => (
                     <h2
                         key={column.stage}
-                        className="shrink-0 text-xs font-semibold uppercase tracking-wide text-muted-foreground"
+                        className="shrink-0 text-xs font-semibold text-muted-foreground"
                         style={{ width: COLUMN_WIDTH, height: HEADER_HEIGHT }}
                     >
                         {column.label}

@@ -88,7 +88,7 @@ const BracketPreview = ({ bracket }: BracketPreviewProps) => {
                     key={column.stage}
                     className="flex w-56 shrink-0 flex-col gap-2"
                 >
-                    <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                    <h3 className="text-xs font-semibold text-muted-foreground">
                         {column.label}
                     </h3>
                     <div className="flex flex-1 flex-col justify-around gap-2">

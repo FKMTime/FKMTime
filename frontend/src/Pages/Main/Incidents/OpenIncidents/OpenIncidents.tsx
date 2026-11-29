@@ -1,9 +1,9 @@
 import { useMemo } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 
-import LoadingPage from "@/Components/LoadingPage";
 import EmptyState from "@/Components/shared/EmptyState";
 import RequestError from "@/Components/shared/RequestError";
+import SectionLoading from "@/Components/shared/SectionLoading";
 import { useDelegateAccess } from "@/hooks/useDelegateAccess";
 import { useLiveQuery } from "@/hooks/useLiveQuery";
 import { unresolvedIncidentsQuery } from "@/lib/incidents";
@@ -49,7 +49,11 @@ const OpenIncidents = () => {
     };
 
     if (!incidents) {
-        return isError ? <RequestError onRetry={retry} /> : <LoadingPage />;
+        return isError ? (
+            <RequestError onRetry={retry} />
+        ) : (
+            <SectionLoading label="Loading incidents" />
+        );
     }
 
     const roomName = (roomId?: string) =>
@@ -95,7 +99,7 @@ const OpenIncidents = () => {
                     />
                 ) : id?.startsWith("tutorial-") ? (
                     !tutorialData ? (
-                        <LoadingPage />
+                        <SectionLoading label="Loading incidents" />
                     ) : (
                         <EmptyState>
                             The station stopped waiting for this tutorial

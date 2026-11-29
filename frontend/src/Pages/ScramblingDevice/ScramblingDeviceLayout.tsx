@@ -2,7 +2,7 @@ import { useSetAtom } from "jotai";
 import { Suspense, useCallback, useEffect } from "react";
 import { Outlet, useLocation, useNavigate } from "react-router-dom";
 
-import LoadingPage from "@/Components/LoadingPage";
+import SectionLoading from "@/Components/shared/SectionLoading";
 import { useLiveQuery } from "@/hooks/useLiveQuery";
 import { competitionAtom } from "@/lib/atoms";
 import { getCompetitionInfo } from "@/lib/competition";
@@ -53,7 +53,7 @@ const ScramblingDeviceLayout = () => {
 
     return (
         <div className="flex min-h-dvh flex-col">
-            <Suspense fallback={<LoadingPage />}>
+            <Suspense fallback={<SectionLoading label="Loading page" />}>
                 <Outlet context={context} />
             </Suspense>
         </div>

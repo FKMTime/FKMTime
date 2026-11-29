@@ -3,10 +3,10 @@ import { Footprints, Gavel, Shuffle, Users } from "lucide-react";
 import { useCallback, useEffect } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 
-import LoadingPage from "@/Components/LoadingPage";
 import EmptyState from "@/Components/shared/EmptyState";
 import RefreshingRegion from "@/Components/shared/RefreshingRegion";
 import RequestError from "@/Components/shared/RequestError";
+import SectionLoading from "@/Components/shared/SectionLoading";
 import ToggleChip from "@/Components/shared/ToggleChip";
 import { useAttendanceScope } from "@/hooks/useAttendanceScope";
 import { useConfirm } from "@/hooks/useConfirm";
@@ -163,7 +163,7 @@ const Attendance = () => {
         });
     };
 
-    if (!competition) return <LoadingPage />;
+    if (!competition) return <SectionLoading label="Loading attendance" />;
 
     const staff = attendance.filter((a) => a.role !== "COMPETITOR");
     const presentCount = attendance.filter(

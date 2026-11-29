@@ -233,7 +233,7 @@ const MostMissedAssignments = () => {
                                     <div className="grid gap-4 border-t bg-background/50 px-4 py-3 sm:grid-cols-2 md:px-14">
                                         {sections.map((section) => (
                                             <div key={section.title}>
-                                                <p className="mb-1 text-2xs font-bold uppercase text-muted-foreground">
+                                                <p className="mb-1 text-xs font-semibold text-muted-foreground">
                                                     {section.title}
                                                 </p>
                                                 <ul className="flex flex-col gap-0.5 text-sm">

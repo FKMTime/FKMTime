@@ -1,8 +1,8 @@
 import { useAtomValue } from "jotai";
 import { useState } from "react";
 
-import LoadingPage from "@/Components/LoadingPage";
 import EventChips from "@/Components/shared/EventChips";
+import SectionLoading from "@/Components/shared/SectionLoading";
 import SegmentedControl from "@/Components/shared/SegmentedControl";
 import { StatusDot } from "@/Components/shared/StatusBadge";
 import { useLiveQuery } from "@/hooks/useLiveQuery";
@@ -69,7 +69,7 @@ const ScramblingDeviceHome = () => {
         setSelectedRoundId((live ?? rounds[0])?.id ?? "");
     };
 
-    if (!competition || !room) return <LoadingPage />;
+    if (!competition || !room) return <SectionLoading label="Loading room" />;
 
     return (
         <DevicePage title="Scramble sets" isHome>

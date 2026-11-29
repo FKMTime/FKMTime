@@ -29,8 +29,8 @@ const EventCard = ({ eventData }: EventCardProps) => {
                     <ul className="flex flex-col gap-0.5 text-sm">
                         {round.scrambleSets?.map((set, i: number) => (
                             <li key={set.id}>
-                                Set {numberToLetter(i + 1)} ·{" "}
-                                {set.scrambles.length} scrambles ·{" "}
+                                Set {numberToLetter(i + 1)}:{" "}
+                                {set.scrambles.length} scrambles,{" "}
                                 {set.extraScrambles.length} extra
                             </li>
                         ))}

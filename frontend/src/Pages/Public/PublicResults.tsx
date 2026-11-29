@@ -2,8 +2,8 @@ import { useAtomValue } from "jotai";
 import { useEffect } from "react";
 import { useNavigate, useOutletContext, useParams } from "react-router-dom";
 
-import LoadingPage from "@/Components/LoadingPage";
 import PublicResultsBoard from "@/Components/results/PublicResultsBoard";
+import SectionLoading from "@/Components/shared/SectionLoading";
 import { useLiveQuery } from "@/hooks/useLiveQuery";
 import { useSocketRoom } from "@/hooks/useSocketRoom";
 import { competitionAtom } from "@/lib/atoms";
@@ -52,7 +52,7 @@ const PublicResults = () => {
         if (first) navigate(`/public/results/${first}`, { replace: true });
     }, [roundId, competition, liveRoundIds, navigate]);
 
-    if (!competition) return <LoadingPage />;
+    if (!competition) return <SectionLoading label="Loading results" />;
 
     return (
         <PublicResultsBoard
