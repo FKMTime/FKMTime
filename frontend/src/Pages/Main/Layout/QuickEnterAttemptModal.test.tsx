@@ -72,6 +72,21 @@ const competition = {
     },
 } as unknown as Competition;
 
+const twoRounds = {
+    wcif: {
+        ...competition.wcif,
+        events: [
+            {
+                id: "333",
+                rounds: [
+                    { id: "333-r1", format: "a" },
+                    { id: "333-r2", format: "a" },
+                ],
+            },
+        ],
+    },
+} as unknown as Competition;
+
 const renderModal = (
     onClose = vi.fn(),
     scopes?: Map<string, QuickEntryScope>
@@ -155,6 +170,100 @@ describe("QuickEnterAttemptModal", () => {
                 .getByRole("radio", { name: "Attempt 3" })
                 .getAttribute("aria-checked")
         ).toBe("true");
+    });
+
+    it("says when the competitor has no attempt left to enter", async () => {
+        vi.mocked(getResultsByRoundId).mockResolvedValue([
+            {
+                person: { id: "p1" },
+                attempts: [
+                    ...[1, 2, 3, 4, 5].map((attemptNumber) => ({
+                        attemptNumber,
+                        type: AttemptType.STANDARD_ATTEMPT,
+                    })),
+                    ...[1, 2].map((attemptNumber) => ({
+                        attemptNumber,
+                        type: AttemptType.EXTRA_ATTEMPT,
+                    })),
+                ],
+            },
+        ]);
+        renderModal();
+        await waitFor(() => expect(getResultsByRoundId).toHaveBeenCalled());
+
+        await userEvent.type(
+            screen.getByPlaceholderText("Type a name or registrant ID"),
+            "example{Enter}"
+        );
+        expect(
+            screen.getByText("No attempt left to enter for Anna Example.")
+        ).toBeTruthy();
+        expect(
+            screen.queryByRole("radio", { checked: true, name: /attempt/i })
+        ).toBeNull();
+        const save = screen.getByRole("button", { name: "Save attempt" });
+        expect((save as HTMLButtonElement).disabled).toBe(true);
+
+        await userEvent.type(screen.getByLabelText("Time"), "984{Enter}");
+        expect(createAttempt).not.toHaveBeenCalled();
+    });
+
+    it("picks a free attempt again after moving to a round with one", async () => {
+        vi.mocked(createAttempt).mockResolvedValue({ status: 201 } as never);
+        vi.mocked(getResultsByRoundId).mockImplementation(async (roundId) =>
+            roundId === "333-r1"
+                ? [
+                      {
+                          person: { id: "p1" },
+                          attempts: [
+                              ...[1, 2, 3, 4, 5].map((attemptNumber) => ({
+                                  attemptNumber,
+                                  type: AttemptType.STANDARD_ATTEMPT,
+                              })),
+                              ...[1, 2].map((attemptNumber) => ({
+                                  attemptNumber,
+                                  type: AttemptType.EXTRA_ATTEMPT,
+                              })),
+                          ],
+                      },
+                  ]
+                : []
+        );
+        const onClose = vi.fn();
+        const store = createStore();
+        store.set(competitionAtom, twoRounds);
+        renderWithQueryClient(
+            <Provider store={store}>
+                <QuickEnterAttemptModal
+                    isOpen
+                    onClose={onClose}
+                    roundOptions={[
+                        { roundId: "333-r1", meta: "Main room · Group 1" },
+                        { roundId: "333-r2", meta: "Side room · Group 1" },
+                    ]}
+                />
+            </Provider>
+        );
+        await waitFor(() => expect(getResultsByRoundId).toHaveBeenCalled());
+        await userEvent.type(
+            screen.getByPlaceholderText("Type a name or registrant ID"),
+            "example{Enter}"
+        );
+        expect(screen.getByText(/No attempt left to enter/)).toBeTruthy();
+
+        await userEvent.click(screen.getByRole("button", { name: /Round 2/ }));
+        await waitFor(() =>
+            expect(
+                screen
+                    .getByRole("radio", { name: "Attempt 1" })
+                    .getAttribute("aria-checked")
+            ).toBe("true")
+        );
+        await userEvent.type(screen.getByLabelText("Time"), "984{Enter}");
+        await waitFor(() => expect(onClose).toHaveBeenCalled());
+        expect(createAttempt).toHaveBeenCalledWith(
+            expect.objectContaining({ roundId: "333-r2", attemptNumber: 1 })
+        );
     });
 
     it("explains what is missing instead of saving", async () => {

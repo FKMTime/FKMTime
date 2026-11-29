@@ -32,7 +32,7 @@ import { Attempt, AttemptStatus, Person, Result } from "@/lib/interfaces";
 import { allPersonsQuery } from "@/lib/persons";
 import {
     getAttemptOptions,
-    getNextAttemptValue,
+    getFreeAttemptValue,
     getNumberOfAttempts,
     isRegisteredFor,
     limitExtrasToWaiting,
@@ -155,6 +155,22 @@ const QuickEnterAttemptModal = ({
             ? matchCompetitors(candidates, wcif, eventId, query)
             : [];
     const isTimeless = penalty === DNF_VALUE || penalty === DNS_VALUE;
+    const freeAttempt = competitor
+        ? getFreeAttemptValue(
+              attemptOptions,
+              roundAttempts.get(competitor.id) ?? []
+          )
+        : null;
+    // Every attempt offered here is taken: saving could only clash
+    const noAttemptLeft = !!competitor && freeAttempt === null;
+    // The choice holds while it is one of the options here; when it isn't
+    // (none was free when the competitor was picked, or this round has fewer
+    // attempts) the next free attempt is selected
+    const selectedAttempt = attemptOptions.some(
+        (option) => option.value === attempt
+    )
+        ? attempt
+        : freeAttempt ?? "";
 
     const reset = () => {
         setQuery("");
@@ -173,10 +189,10 @@ const QuickEnterAttemptModal = ({
     const pick = (person: Person) => {
         setCompetitor(person);
         setAttempt(
-            getNextAttemptValue(
+            getFreeAttemptValue(
                 optionsFor(person.id),
                 roundAttempts.get(person.id) ?? []
-            )
+            ) ?? ""
         );
         setQuery("");
         setError("");
@@ -197,7 +213,7 @@ const QuickEnterAttemptModal = ({
 
     const handleSubmit = async (event?: FormEvent) => {
         event?.preventDefault();
-        if (!roundId || isSaving) return;
+        if (!roundId || isSaving || noAttemptLeft) return;
         if (!competitor) {
             if (matches.length) return pick(matches[highlighted] ?? matches[0]);
             return setError("Choose a competitor.");
@@ -205,8 +221,8 @@ const QuickEnterAttemptModal = ({
         const value = isTimeless ? 0 : parseQuickTime(time);
         if (value === null)
             return setError("Enter a time like 9.84 or 1:02.31.");
-        const option = attemptOptions.find((o) => o.value === attempt);
-        if (!option) return;
+        const option = attemptOptions.find((o) => o.value === selectedAttempt);
+        if (!option) return setError("Choose an attempt.");
 
         setIsSaving(true);
         const { status, message } = await createAttempt({
@@ -410,12 +426,17 @@ const QuickEnterAttemptModal = ({
                             </>
                         )}
                     </div>
+                    {noAttemptLeft && (
+                        <p className="rounded-xl bg-secondary px-3.5 py-3 text-sm text-muted-foreground">
+                            No attempt left to enter for {competitor.name}.
+                        </p>
+                    )}
                     <div className="grid grid-cols-1 items-end gap-4 sm:grid-cols-[auto_minmax(0,1fr)]">
                         <div className="flex flex-col gap-2">
                             <span className={LABEL}>Attempt</span>
                             <SegmentedControl
                                 label="Attempt"
-                                value={attempt}
+                                value={selectedAttempt}
                                 onValueChange={setAttempt}
                                 className="[&>button]:min-w-8 [&>button]:px-1.5 [&>button]:font-bold"
                                 options={attemptOptions.map((option) => ({
@@ -489,7 +510,7 @@ const QuickEnterAttemptModal = ({
                             <Button
                                 type="submit"
                                 className="max-md:flex-1"
-                                disabled={isSaving || !roundId}
+                                disabled={isSaving || !roundId || noAttemptLeft}
                             >
                                 Save attempt
                             </Button>
