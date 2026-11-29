@@ -412,6 +412,14 @@ export class IntegratedLiveRoundsService {
     return this.changeRound(roundId, 'PUT', 'open', 'opened');
   }
 
+  /** Nobody asked for this opening, so staff hear when it fails */
+  private async openAutomatically(roundId: string) {
+    const opened = await this.openRound(roundId);
+    if (!opened.ok) {
+      this.appGateway.handleRoundShouldBeOpened(roundId, [opened.message]);
+    }
+  }
+
   private async isH2h(roundId: string) {
     const competition = await this.prisma.competition.findFirst();
     return (
@@ -489,12 +497,12 @@ export class IntegratedLiveRoundsService {
       return;
     }
     if (roundNumber(roundId) === 1) {
-      await this.openRound(roundId);
+      await this.openAutomatically(roundId);
       return;
     }
     const blockers = await this.getOpeningBlockers(roundId);
     if (competition.openRoundsAutomatically && blockers.length === 0) {
-      await this.openRound(roundId);
+      await this.openAutomatically(roundId);
       return;
     }
     this.appGateway.handleRoundShouldBeOpened(roundId, blockers);
@@ -896,6 +904,13 @@ export class IntegratedLiveRoundsService {
       this.logger.warn(`Could not ${action} ${roundId}: ${message}`);
       return { ok: false, message };
     }
+    if (action === 'open') {
+      const message = await this.notOpenedReason(roundId, response);
+      if (message) {
+        this.logger.warn(`Could not open ${roundId}: ${message}`);
+        return { ok: false, message };
+      }
+    }
     this.logger.log(`${roundId} ${done} in WCA Integrated Live Results`);
     if (action === 'open' || action === 'clear') {
       // Results that waited for the round go now; after a clear, FKMTime's
@@ -904,6 +919,25 @@ export class IntegratedLiveRoundsService {
     }
     this.appGateway.handleIntegratedLiveRoundsChanged();
     return { ok: true, message: `${roundId} ${done}` };
+  }
+
+  /**
+   * The WCA answers "ok" to opening a round it has nobody to put in, and
+   * leaves the round closed: it counts a round as open only once it holds
+   * results. The state it reports after opening tells the two apart.
+   */
+  private async notOpenedReason(roundId: string, response: Response) {
+    const body = await response.json().catch(() => ({}));
+    const state = (body as { state?: string })?.state;
+    if (!state || state === 'open') return null;
+    if (state !== 'ready') {
+      return `The WCA did not open ${roundId}: the round is ${state}`;
+    }
+    const nobody =
+      roundNumber(roundId) === 1
+        ? 'no competitor is registered for this event on the WCA website'
+        : 'nobody advances to it from the previous round';
+    return `The WCA did not open ${roundId}: ${nobody}`;
   }
 
   private async reason(response: Response | null) {
