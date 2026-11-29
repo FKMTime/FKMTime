@@ -1,7 +1,7 @@
 import { TriangleAlert } from "lucide-react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 
-import LoadingPage from "@/Components/LoadingPage";
+import SectionLoading from "@/Components/shared/SectionLoading";
 import { useLiveQuery } from "@/hooks/useLiveQuery";
 import {
     DecryptedScramble,
@@ -51,7 +51,7 @@ const H2hScrambling = ({
                 Trying again…
             </p>
         ) : (
-            <LoadingPage />
+            <SectionLoading label="Loading scramble set" />
         );
     }
     return (
@@ -81,7 +81,8 @@ const ScrambleSet = () => {
         isUnlocking,
     } = useUnlockableScrambleSet(id);
 
-    if (!scrambleSet || !room) return <LoadingPage />;
+    if (!scrambleSet || !room)
+        return <SectionLoading label="Loading scramble set" />;
 
     const setName = scrambleSetName(scrambleSet);
     const groupId = currentGroupIdForRound(room, scrambleSet.roundId);

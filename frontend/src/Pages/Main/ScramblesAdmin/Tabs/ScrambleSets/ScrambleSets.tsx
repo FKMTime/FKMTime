@@ -3,9 +3,9 @@ import { EllipsisVertical, Plus, Trash2 } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 
-import LoadingPage from "@/Components/LoadingPage";
 import EmptyState from "@/Components/shared/EmptyState";
 import RefreshingRegion from "@/Components/shared/RefreshingRegion";
+import SectionLoading from "@/Components/shared/SectionLoading";
 import { Button } from "@/Components/ui/button";
 import {
     DropdownMenu,
@@ -121,7 +121,7 @@ const ScrambleSets = () => {
             deleteAllScrambleSets
         );
 
-    if (!competition) return <LoadingPage />;
+    if (!competition) return <SectionLoading label="Loading scramble sets" />;
 
     return (
         <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-[minmax(240px,320px)_minmax(0,1fr)] md:gap-5">

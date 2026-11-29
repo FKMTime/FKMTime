@@ -1,6 +1,6 @@
 import { useParams } from "react-router-dom";
 
-import LoadingPage from "@/Components/LoadingPage";
+import SectionLoading from "@/Components/shared/SectionLoading";
 
 import DevicePage from "../Components/DevicePage";
 import UnlockCard from "../Components/UnlockCard";
@@ -19,7 +19,7 @@ const AllScrambles = () => {
         isUnlocking,
     } = useUnlockableScrambleSet(id);
 
-    if (!scrambleSet) return <LoadingPage />;
+    if (!scrambleSet) return <SectionLoading label="Loading scrambles" />;
 
     const setName = scrambleSetName(scrambleSet);
 

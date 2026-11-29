@@ -87,7 +87,7 @@ const ScheduleTimeline = ({
                 className
             )}
         >
-            <span className="shrink-0 px-2 text-[11px] font-bold uppercase tracking-wide text-faint">
+            <span className="shrink-0 px-2 text-xs font-semibold text-faint">
                 {dayOf(dayRounds[0]?.startTime, timezone)}
             </span>
             {dayRounds.map((round) => {

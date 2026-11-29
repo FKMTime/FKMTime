@@ -2,8 +2,8 @@ import { useAtomValue } from "jotai";
 import { RefreshCw } from "lucide-react";
 import { useMemo, useState } from "react";
 
-import LoadingPage from "@/Components/LoadingPage";
 import PageTabs from "@/Components/shared/PageTabs";
+import SectionLoading from "@/Components/shared/SectionLoading";
 import { Button } from "@/Components/ui/button";
 import { Card, CardContent } from "@/Components/ui/card";
 import { useLiveQuery } from "@/hooks/useLiveQuery";
@@ -89,7 +89,7 @@ const StationTester = () => {
         setIsSending(false);
     };
 
-    if (isLoading) return <LoadingPage />;
+    if (isLoading) return <SectionLoading label="Loading station tester" />;
 
     const deviceOptions = devices.map((device) => ({
         value: device.espId.toString(),

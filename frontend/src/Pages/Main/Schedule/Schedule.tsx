@@ -4,7 +4,6 @@ import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { Competition as WCIF } from "wcif-helpers";
 
-import LoadingPage from "@/Components/LoadingPage";
 import EmptyState from "@/Components/shared/EmptyState";
 import InlineError from "@/Components/shared/InlineError";
 import SectionLoading from "@/Components/shared/SectionLoading";
@@ -157,7 +156,8 @@ const Schedule = () => {
     // A stage lead opens attendance for their rooms' groups only (SPEC-016)
     const attendanceScope = useAttendanceScope();
 
-    if (!competition || !wcif) return <LoadingPage />;
+    if (!competition || !wcif)
+        return <SectionLoading label="Loading schedule" />;
 
     const showResults = competition.useFkmTimeDevices && isDelegate();
     const showAttendance = isStageLeaderOrOrganizerOrDelegate();

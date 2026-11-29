@@ -3,8 +3,8 @@ import { ChevronRight } from "lucide-react";
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { Outlet, useLocation } from "react-router-dom";
 
-import LoadingPage from "@/Components/LoadingPage";
 import ModeToggle from "@/Components/ModeToggle";
+import SectionLoading from "@/Components/shared/SectionLoading";
 import { StatusDot } from "@/Components/shared/StatusBadge";
 import { useDocumentTitle } from "@/hooks/useDocumentTitle";
 import { useLiveQuery } from "@/hooks/useLiveQuery";
@@ -133,7 +133,9 @@ const PublicLayout = () => {
                         isResults ? "max-w-[1100px]" : "max-w-[1440px]"
                     )}
                 >
-                    <Suspense fallback={<LoadingPage />}>
+                    <Suspense
+                        fallback={<SectionLoading label="Loading page" />}
+                    >
                         <Outlet context={outletContext} />
                     </Suspense>
                 </main>

@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 
-import LoadingPage from "@/Components/LoadingPage";
 import EmptyState from "@/Components/shared/EmptyState";
+import SectionLoading from "@/Components/shared/SectionLoading";
 import { Button } from "@/Components/ui/button";
 import { useToast } from "@/hooks/useToast";
 import {
@@ -56,7 +56,7 @@ const WcaLiveConnect = () => {
             .catch(() => setError("The connection failed."));
     }, [code, state, navigate, toast]);
 
-    if (!error) return <LoadingPage />;
+    if (!error) return <SectionLoading label="Connecting to WCA Live" />;
 
     return (
         <EmptyState

@@ -9,9 +9,9 @@ import {
     User,
 } from "lucide-react";
 
-import LoadingPage from "@/Components/LoadingPage";
 import EmptyState from "@/Components/shared/EmptyState";
 import RequestError from "@/Components/shared/RequestError";
+import SectionLoading from "@/Components/shared/SectionLoading";
 import { useLiveQuery } from "@/hooks/useLiveQuery";
 import { useSocketRoom } from "@/hooks/useSocketRoom";
 import { activityCodeToName } from "@/lib/activities";
@@ -72,7 +72,7 @@ const CompetitionStatistics = () => {
         );
     if (!statistics) {
         if (isError) return <RequestError onRetry={() => void refetch()} />;
-        return <LoadingPage />;
+        return <SectionLoading label="Loading statistics" />;
     }
 
     const tiles: { label: string; value: number; icon: LucideIcon }[] = [
@@ -154,8 +154,8 @@ const CompetitionStatistics = () => {
                                 </div>
                                 <Bar value={round.solves} max={maxSolves} />
                                 <span className="text-xs text-muted-foreground">
-                                    {round.manual} manual · {round.extras}{" "}
-                                    extras · {round.dnf} DNF
+                                    {round.manual} manual, {round.extras}{" "}
+                                    extras, {round.dnf} DNF
                                 </span>
                             </li>
                         ))}

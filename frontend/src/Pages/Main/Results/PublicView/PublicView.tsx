@@ -2,8 +2,8 @@ import { useAtomValue } from "jotai";
 import { useEffect, useMemo } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 
-import LoadingPage from "@/Components/LoadingPage";
 import PublicResultsBoard from "@/Components/results/PublicResultsBoard";
+import SectionLoading from "@/Components/shared/SectionLoading";
 import { Button } from "@/Components/ui/button";
 import { useLiveQuery } from "@/hooks/useLiveQuery";
 import { usePageHeader } from "@/hooks/usePageHeader";
@@ -85,7 +85,7 @@ const PublicView = () => {
         if (first) navigate(`/results/public/${first}`, { replace: true });
     }, [roundId, competition, liveRoundIds, navigate]);
 
-    if (!competition) return <LoadingPage />;
+    if (!competition) return <SectionLoading label="Loading results" />;
 
     return (
         <>

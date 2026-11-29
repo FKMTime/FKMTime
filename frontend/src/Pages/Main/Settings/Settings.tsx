@@ -2,8 +2,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { KeyRound } from "lucide-react";
 import { useState } from "react";
 
-import LoadingPage from "@/Components/LoadingPage";
 import RequestError from "@/Components/shared/RequestError";
+import SectionLoading from "@/Components/shared/SectionLoading";
 import SwitchRow from "@/Components/shared/SwitchRow";
 import { Button } from "@/Components/ui/button";
 import { useToast } from "@/hooks/useToast";
@@ -52,7 +52,11 @@ const Settings = () => {
     const retry = () => void refetch();
 
     if (!settings) {
-        return isError ? <RequestError onRetry={retry} /> : <LoadingPage />;
+        return isError ? (
+            <RequestError onRetry={retry} />
+        ) : (
+            <SectionLoading label="Loading settings" />
+        );
     }
 
     return (

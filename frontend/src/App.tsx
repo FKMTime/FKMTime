@@ -15,7 +15,12 @@ import { ThemeProvider } from "@/providers/ThemeProvider";
 
 import { THEME_STORAGE_KEY } from "./lib/constants";
 import { queryClient } from "./lib/queryClient";
+// The page shells load eagerly so a hard load paints the sidebar and header
+// at once; only the page inside them waits for its chunk.
+import Layout from "./Pages/Main/Layout/Layout";
 import EnterScorecard from "./Pages/Main/Results/EnterScorecard/EnterScorecard";
+import PublicLayout from "./Pages/Public/PublicLayout";
+import ScramblingDeviceLayout from "./Pages/ScramblingDevice/ScramblingDeviceLayout";
 const CompetitionStatistics = lazy(
     () => import("./Components/CompetitionStatistics/CompetitionStatistics")
 );
@@ -64,7 +69,6 @@ const Warnings = lazy(() => import("./Pages/Main/Incidents/Warnings/Warnings"));
 const DelegateAccess = lazy(
     () => import("./Pages/Main/Incidents/DelegateAccess/DelegateAccess")
 );
-const Layout = lazy(() => import("./Pages/Main/Layout/Layout"));
 const NotFound = lazy(() => import("./Pages/Main/NotFound/NotFound"));
 const ServerLogs = lazy(() => import("./Pages/Main/ServerLogs/ServerLogs"));
 const DoubleCheck = lazy(
@@ -91,9 +95,6 @@ const ScramblingDeviceHome = lazy(
 const ScrambleSet = lazy(
     () => import("./Pages/ScramblingDevice/ScrambleSet/ScrambleSet")
 );
-const ScramblingDeviceLayout = lazy(
-    () => import("./Pages/ScramblingDevice/ScramblingDeviceLayout")
-);
 const More = lazy(() => import("./Pages/Main/More/More"));
 const Persons = lazy(() => import("./Pages/Main/Persons/Persons"));
 const Results = lazy(() => import("./Pages/Main/Results/Results"));
@@ -111,7 +112,6 @@ const Person = lazy(() => import("./Pages/Main/Persons/Person/Person"));
 const ManualIncidents = lazy(
     () => import("./Pages/Main/Incidents/ManualIncidents/ManualIncidents")
 );
-const PublicLayout = lazy(() => import("./Pages/Public/PublicLayout"));
 const PublicTv = lazy(() => import("./Pages/Public/Tv/PublicTv"));
 const PublicResults = lazy(() => import("./Pages/Public/PublicResults"));
 const PublicH2hBracket = lazy(

@@ -36,9 +36,10 @@ const JudgeRankingCard = ({ data }: JudgeRankingCardProps) => {
                                 </div>
                                 <div className="h-1.5 w-full rounded-full bg-muted overflow-hidden">
                                     <div
-                                        className="h-full rounded-full bg-primary transition-all"
+                                        className="h-full w-full rounded-full bg-primary transition-transform"
                                         style={{
-                                            width: `${(entry.count / max) * 100}%`,
+                                            // Slide a full-width bar in from the left: animates on the GPU and keeps the rounded end
+                                            transform: `translateX(${(entry.count / max) * 100 - 100}%)`,
                                         }}
                                     />
                                 </div>

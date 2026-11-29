@@ -22,6 +22,8 @@
 
     --shadow-popover: 0 8px 24px rgba(0, 0, 0, 0.12);
     --shadow-segment: 0 1px 2px rgba(0, 0, 0, 0.08);
+    --shadow-toast: 0 10px 30px rgba(0, 0, 0, 0.25);
+    --shadow-fab: 0 8px 24px rgba(20, 40, 120, 0.3);
 
     --color-background: hsl(var(--background));
     --color-foreground: hsl(var(--foreground));
@@ -227,6 +229,12 @@ body,
     input::placeholder,
     textarea::placeholder {
         @apply text-faint;
+    }
+    ::selection {
+        background-color: hsl(var(--primary) / 0.3);
+    }
+    html {
+        scrollbar-color: hsl(var(--border-strong)) transparent;
     }
 }
 

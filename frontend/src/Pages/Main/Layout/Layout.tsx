@@ -2,8 +2,8 @@ import { useAtom, useAtomValue, useSetAtom } from "jotai";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { matchPath, Outlet, useNavigate } from "react-router-dom";
 
-import LoadingPage from "@/Components/LoadingPage";
 import RequestError from "@/Components/shared/RequestError";
+import SectionLoading from "@/Components/shared/SectionLoading";
 import {
     NewIncidentSocketData,
     useCompetitionSocketEvents,
@@ -363,7 +363,9 @@ const AppShell = ({ competition, unresolvedIncidentsCount }: AppShellProps) => {
                             "pb-[calc(max(env(safe-area-inset-bottom),0.375rem)+9rem)]"
                     )}
                 >
-                    <Suspense fallback={<LoadingPage />}>
+                    <Suspense
+                        fallback={<SectionLoading label="Loading page" />}
+                    >
                         <Outlet />
                     </Suspense>
                 </main>

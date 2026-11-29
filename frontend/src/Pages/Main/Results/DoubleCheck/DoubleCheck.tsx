@@ -4,9 +4,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 
 import AttemptWarnings from "@/Components/AttemptWarnings";
-import LoadingPage from "@/Components/LoadingPage";
 import EmptyState from "@/Components/shared/EmptyState";
 import ProgressBar from "@/Components/shared/ProgressBar";
+import SectionLoading from "@/Components/shared/SectionLoading";
 import { StatusDot } from "@/Components/shared/StatusBadge";
 import { Button } from "@/Components/ui/button";
 import { useConfirm } from "@/hooks/useConfirm";
@@ -227,7 +227,8 @@ const DoubleCheck = () => {
         return () => window.removeEventListener("keydown", handleKeyDown);
     }, [handleSubmit, justSelected]);
 
-    if (!resultsToDoubleCheck || !id) return <LoadingPage />;
+    if (!resultsToDoubleCheck || !id)
+        return <SectionLoading label="Loading results to double-check" />;
 
     const isFinished =
         doubleCheckedResults === totalResults &&

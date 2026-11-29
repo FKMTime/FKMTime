@@ -6,13 +6,13 @@ import { getLimitByRoundId, getNumberOfAttemptsForRound } from "wcif-helpers";
 
 import { LiveRoundDot } from "@/Components/IntegratedLive/LiveResultBadges";
 import WithdrawFromRoundModal from "@/Components/IntegratedLive/WithdrawFromRoundModal";
-import LoadingPage from "@/Components/LoadingPage";
 import EmptyState from "@/Components/shared/EmptyState";
 import PageTabs from "@/Components/shared/PageTabs";
 import RefreshingRegion from "@/Components/shared/RefreshingRegion";
 import RequestError from "@/Components/shared/RequestError";
 import RoundPicker from "@/Components/shared/RoundPicker";
 import SearchInput from "@/Components/shared/SearchInput";
+import SectionLoading from "@/Components/shared/SectionLoading";
 import SegmentedControl from "@/Components/shared/SegmentedControl";
 import { useConfirm } from "@/hooks/useConfirm";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
@@ -229,7 +229,8 @@ const Results = () => {
         ],
     };
 
-    if (!competition || !rooms) return <LoadingPage />;
+    if (!competition || !rooms)
+        return <SectionLoading label="Loading results" />;
 
     const wcif = competition.wcif;
     const maxAttempts = roundId

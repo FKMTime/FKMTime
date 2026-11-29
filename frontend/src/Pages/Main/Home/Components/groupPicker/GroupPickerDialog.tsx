@@ -43,9 +43,7 @@ const Column = ({
         data-picker-column
         className="flex min-h-0 min-w-0 flex-col gap-2 border-l pl-4 first:border-l-0 first:pl-0"
     >
-        <h3 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-            {title}
-        </h3>
+        <h3 className="text-xs font-medium text-muted-foreground">{title}</h3>
         <div className="-mx-1 flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-1 pb-1">
             {children ?? (
                 <p className="rounded-lg border border-dashed px-3 py-6 text-center text-[13px] text-muted-foreground">

@@ -4,7 +4,6 @@ import { Navigate, useParams } from "react-router-dom";
 import { getPersonFromWcif } from "wcif-helpers";
 
 import Avatar from "@/Components/Avatar/Avatar";
-import LoadingPage from "@/Components/LoadingPage";
 import PageTabs, { PageTab } from "@/Components/shared/PageTabs";
 import SectionLoading from "@/Components/shared/SectionLoading";
 import { useAttendanceScope } from "@/hooks/useAttendanceScope";
@@ -134,7 +133,8 @@ const Person = () => {
         backTo: "/persons",
     });
 
-    if (!person || !competition) return <LoadingPage />;
+    if (!person || !competition)
+        return <SectionLoading label="Loading person" />;
     if (!activeTab) return <Navigate to={`/persons/${id}`} replace />;
 
     const wcifPerson = person.registrantId

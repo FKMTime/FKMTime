@@ -7,9 +7,9 @@ import {
     getRoundInfoFromWcif,
 } from "wcif-helpers";
 
-import LoadingPage from "@/Components/LoadingPage";
 import EmptyState from "@/Components/shared/EmptyState";
 import PageTabs from "@/Components/shared/PageTabs";
+import SectionLoading from "@/Components/shared/SectionLoading";
 import { Button } from "@/Components/ui/button";
 import { useDelegateAccess } from "@/hooks/useDelegateAccess";
 import { useLiveQuery } from "@/hooks/useLiveQuery";
@@ -200,7 +200,8 @@ const SingleResult = () => {
             </EmptyState>
         );
     }
-    if (!result || !competition) return <LoadingPage />;
+    if (!result || !competition)
+        return <SectionLoading label="Loading result" />;
 
     const isHeadToHead =
         getRoundInfoFromWcif(result.roundId, competition.wcif)?.format === "h";
