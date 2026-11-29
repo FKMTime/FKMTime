@@ -33,7 +33,7 @@ const openQuickEntry = async (page: Page) => {
 /** Pick a competitor in quick entry by their registrant ID */
 const pickQuickEntryPerson = async (
     page: Page,
-    person: { name: string; registrantId: number }
+    person: { name: string; registrantId: number | null }
 ) => {
     const dialog = page.getByRole("dialog", { name: "Enter attempt" });
     await dialog.getByRole("combobox").fill(String(person.registrantId));
