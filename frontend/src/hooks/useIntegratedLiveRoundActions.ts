@@ -122,6 +122,12 @@ export const useIntegratedLiveRoundActions = (roundId: string) => {
               ];
 
     return {
+        /** The round as the WCA has it, once loaded */
+        round,
+        /** Asks first, then opens it */
+        open,
+        /** Asks first, then closes it */
+        close,
         items,
         isAddOpen,
         closeAdd: () => setIsAddOpen(false),

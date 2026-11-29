@@ -5,6 +5,7 @@ import {
     Cpu,
     FlaskConical,
     House,
+    ListChecks,
     LucideIcon,
     Radio,
     Settings,
@@ -26,6 +27,7 @@ export type NavId =
     | "attendance"
     | "results"
     | "live"
+    | "rounds"
     | "devices"
     | "setup"
     | "scrambles"
@@ -53,6 +55,8 @@ export interface NavContext {
     isOrganizerOrDelegate: boolean;
     isStageLeaderOrAbove: boolean;
     canAccessSettings: boolean;
+    /** Results go to WCA Integrated Live Results and the user runs rounds */
+    integratedLive?: boolean;
     /** Only the dev build and PR previews have the station tester */
     showStationTester?: boolean;
 }
@@ -148,6 +152,14 @@ export const getNavItems = (ctx: NavContext): NavItem[] => {
             to: "/results/live",
             group: "Competition day",
             paths: ["/results/live"],
+        },
+        !!ctx.integratedLive && {
+            id: "rounds",
+            label: "Rounds",
+            icon: ListChecks,
+            to: "/rounds",
+            group: "Competition day",
+            paths: ["/rounds"],
         },
         ctx.isOrganizerOrDelegate &&
             ctx.useFkmTimeDevices && {

@@ -68,6 +68,15 @@ describe("getNavItems", () => {
         ]);
     });
 
+    it("lists Rounds only while WCA Integrated Live Results is in use", () => {
+        expect(ids(delegate)).not.toContain("rounds");
+        const item = getNavItems({ ...delegate, integratedLive: true }).find(
+            (navItem) => navItem.id === "rounds"
+        );
+        expect(item?.group).toBe("Competition day");
+        expect(item?.to).toBe("/rounds");
+    });
+
     it("shows incidents to staff holding delegate access for a group", () => {
         expect(ids(staff)).not.toContain("incidents");
         const item = getNavItems({

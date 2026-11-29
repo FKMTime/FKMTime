@@ -3,6 +3,7 @@ import { useMemo } from "react";
 import { useLocation } from "react-router-dom";
 
 import { useDelegateAccess } from "@/hooks/useDelegateAccess";
+import { useIntegratedLiveEnabled } from "@/hooks/useIntegratedLiveRound";
 import { competitionAtom } from "@/lib/atoms";
 import { findActiveNavItem, getNavItems } from "@/lib/navigation";
 import {
@@ -19,6 +20,7 @@ export const useNavItems = () => {
     const { pathname } = useLocation();
     const useFkmTimeDevices = !!competition?.useFkmTimeDevices;
     const hasDelegateAccess = useDelegateAccess().canSeeIncidents;
+    const integratedLive = useIntegratedLiveEnabled();
 
     const items = useMemo(
         () =>
@@ -29,9 +31,10 @@ export const useNavItems = () => {
                 isOrganizerOrDelegate: isOrganizerOrDelegate(),
                 isStageLeaderOrAbove: isStageLeaderOrOrganizerOrDelegate(),
                 canAccessSettings: isDelegate() || !loggedInWithWca(),
+                integratedLive,
                 showStationTester: STATION_TESTER_ENABLED,
             }),
-        [useFkmTimeDevices, hasDelegateAccess]
+        [useFkmTimeDevices, hasDelegateAccess, integratedLive]
     );
 
     return {
