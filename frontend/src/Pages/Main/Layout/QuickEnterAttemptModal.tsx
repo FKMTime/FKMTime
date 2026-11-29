@@ -155,13 +155,21 @@ const QuickEnterAttemptModal = ({
             ? matchCompetitors(candidates, wcif, eventId, query)
             : [];
     const isTimeless = penalty === DNF_VALUE || penalty === DNS_VALUE;
-    // Every attempt the round allows is in: saving could only clash
-    const noAttemptLeft =
-        !!competitor &&
-        getFreeAttemptValue(
-            attemptOptions,
-            roundAttempts.get(competitor.id) ?? []
-        ) === null;
+    const freeAttempt = competitor
+        ? getFreeAttemptValue(
+              attemptOptions,
+              roundAttempts.get(competitor.id) ?? []
+          )
+        : null;
+    // Every attempt offered here is taken: saving could only clash
+    const noAttemptLeft = !!competitor && freeAttempt === null;
+    // The choice holds while it is an option here; after a round change or a
+    // live update it moves to the next free attempt
+    const selectedAttempt = attemptOptions.some(
+        (option) => option.value === attempt
+    )
+        ? attempt
+        : freeAttempt ?? "";
 
     const reset = () => {
         setQuery("");
@@ -212,8 +220,8 @@ const QuickEnterAttemptModal = ({
         const value = isTimeless ? 0 : parseQuickTime(time);
         if (value === null)
             return setError("Enter a time like 9.84 or 1:02.31.");
-        const option = attemptOptions.find((o) => o.value === attempt);
-        if (!option) return;
+        const option = attemptOptions.find((o) => o.value === selectedAttempt);
+        if (!option) return setError("Choose an attempt.");
 
         setIsSaving(true);
         const { status, message } = await createAttempt({
@@ -427,7 +435,7 @@ const QuickEnterAttemptModal = ({
                             <span className={LABEL}>Attempt</span>
                             <SegmentedControl
                                 label="Attempt"
-                                value={attempt}
+                                value={selectedAttempt}
                                 onValueChange={setAttempt}
                                 className="[&>button]:min-w-8 [&>button]:px-1.5 [&>button]:font-bold"
                                 options={attemptOptions.map((option) => ({
