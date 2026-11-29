@@ -21,7 +21,10 @@ vi.mock("@/lib/activities", () => ({
 
 describe("GroupPlacement", () => {
     it("puts the person in the suggested group with one click", async () => {
-        place.mockResolvedValue({ ok: true, message: "Put in 333-r2-g3" });
+        place.mockResolvedValue({
+            ok: true,
+            message: "Put in 3x3x3 Cube, Round 2, Group 3",
+        });
         const store = createStore();
         store.set(competitionAtom, { wcif: {} } as Competition);
         render(

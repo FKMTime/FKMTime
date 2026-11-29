@@ -6,7 +6,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { activityCodeToName } from '@wca/helpers';
+import { activityName } from 'src/activityName';
 import { AppGateway } from 'src/app.gateway';
 import { DbService, runInTransaction } from 'src/db/db.service';
 import { bySetLetter } from 'src/scramble-set/setLetters';
@@ -374,7 +374,7 @@ export class H2hService {
       },
       scramblePlan: {
         plannedSets,
-        instruction: `Set the scramble set count for ${activityCodeToName(roundId)} to ${plannedSets} on the WCA website, then generate scrambles in TNoodle. A couple of spare sets on top are recommended.`,
+        instruction: `Set the scramble set count for ${activityName(roundId)} to ${plannedSets} on the WCA website, then generate scrambles in TNoodle. A couple of spare sets on top are recommended.`,
         rows,
         scrambleSets: [...scrambleSets].sort(bySetLetter).map((set) => ({
           id: set.id,
@@ -926,7 +926,7 @@ export class H2hService {
           const set = sets.find((s) => s.id === edit.scrambleSetId);
           if (!set) {
             throw new BadRequestException(
-              `That scramble set is not one of ${activityCodeToName(roundId)}'s`,
+              `That scramble set is not one of ${activityName(roundId)}'s`,
             );
           }
           const raced =

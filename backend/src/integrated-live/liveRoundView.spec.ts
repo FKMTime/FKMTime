@@ -35,14 +35,14 @@ describe('liveRoundView', () => {
           open(40, 38),
           '333-r1',
         ),
-      ).toBe('Waiting for 333-r1: 2 empty results');
+      ).toBe('Waiting for 3x3x3 Cube, Round 1: 2 empty results');
       expect(
         waitingReason(
           { roundId: '333-r2', state: 'pending' },
           open(40, 39),
           '333-r1',
         ),
-      ).toBe('Waiting for 333-r1: 1 empty result');
+      ).toBe('Waiting for 3x3x3 Cube, Round 1: 1 empty result');
     });
 
     it('waits for a round before that is not open yet', () => {
@@ -52,7 +52,7 @@ describe('liveRoundView', () => {
           { roundId: '333-r1', state: 'ready' },
           '333-r1',
         ),
-      ).toBe('Waiting for 333-r1');
+      ).toBe('Waiting for 3x3x3 Cube, Round 1');
     });
 
     it('gives regulation 9m when too few competitors are left', () => {

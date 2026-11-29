@@ -1,4 +1,4 @@
-import { activityCodeToName } from '@wca/helpers';
+import { activityName } from 'src/activityName';
 import {
   Competition,
   getEventInfoFromWcif,
@@ -30,7 +30,7 @@ export const whyNoBracket = (
   const event = getEventInfoFromWcif(eventId, wcif);
   const round = event?.rounds.find((r) => r.id === roundId);
   if (!event || !round) return 'This round is not in the competition';
-  const name = activityCodeToName(roundId);
+  const name = activityName(roundId);
   if (round.format !== 'h') {
     return `${name} isn't a head-to-head round. Change its format on the WCA website and sync the competition.`;
   }

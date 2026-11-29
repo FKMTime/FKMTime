@@ -1,4 +1,4 @@
-import { activityCodeToName } from '@wca/helpers';
+import { activityName } from 'src/activityName';
 import {
   Competition,
   getEventInfoFromWcif,
@@ -144,7 +144,7 @@ export const seedFromPreviousRound = (
         'This round has no previous round to seed from. Add the competitors in seed order.',
     };
   }
-  const previousName = activityCodeToName(source.round.id);
+  const previousName = activityName(source.round.id);
   const ranked = (source.round.results ?? []).filter(
     (result): result is Ranked =>
       result.ranking !== null && result.ranking !== undefined,

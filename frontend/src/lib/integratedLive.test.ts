@@ -36,10 +36,11 @@ describe("liveStatusLine", () => {
             liveStatusLine(
                 details({
                     state: "pending",
-                    waitingReason: "Waiting for 333-r1: 2 empty results",
+                    waitingReason:
+                        "Waiting for 3x3x3 Cube, Round 1: 2 empty results",
                 })
             )
-        ).toBe("Waiting for 333-r1: 2 empty results");
+        ).toBe("Waiting for 3x3x3 Cube, Round 1: 2 empty results");
     });
 
     it("names the other states plainly", () => {

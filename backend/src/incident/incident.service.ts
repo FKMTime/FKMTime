@@ -1,5 +1,5 @@
 import { HttpException, Injectable } from '@nestjs/common';
-import { activityCodeToName } from '@wca/helpers';
+import { activityName } from 'src/activityName';
 import { publicPersonSelect } from 'src/constants';
 import { DbService } from 'src/db/db.service';
 
@@ -28,7 +28,7 @@ export class IncidentService {
       throw new HttpException('Attempt not found', 404);
     }
 
-    const title = `${attempt.result.person.name} - ${activityCodeToName(attempt.result.roundId)}`;
+    const title = `${attempt.result.person.name} - ${activityName(attempt.result.roundId)}`;
 
     try {
       await this.prisma.noteworthyIncident.create({

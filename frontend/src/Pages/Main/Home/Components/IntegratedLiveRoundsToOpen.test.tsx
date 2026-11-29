@@ -38,15 +38,20 @@ describe("IntegratedLiveRoundsToOpen", () => {
     it("offers to open a later round, with what argues against it", async () => {
         fetchRounds.mockResolvedValue([{ roundId: "333-r2", state: "ready" }]);
         fetchBlockers.mockResolvedValue([
-            "2 results of 333-r1 waiting for an extra",
+            "2 results of 3x3x3 Cube, Round 1 waiting for an extra",
         ]);
-        openRound.mockResolvedValue({ ok: true, message: "333-r2 opened" });
+        openRound.mockResolvedValue({
+            ok: true,
+            message: "3x3x3 Cube, Round 2 opened",
+        });
         renderWithQueryClient(
             <IntegratedLiveRoundsToOpen roundIds={["333-r2"]} />
         );
 
         expect(
-            await screen.findByText("2 results of 333-r1 waiting for an extra")
+            await screen.findByText(
+                "2 results of 3x3x3 Cube, Round 1 waiting for an extra"
+            )
         ).toBeTruthy();
         expect(screen.getByText(/Opening it locks 333-r1/)).toBeTruthy();
         await userEvent.click(

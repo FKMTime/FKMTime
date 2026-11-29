@@ -247,7 +247,7 @@ test("removes the no-shows from Home once every group has run", async ({
             name: "Remove from 3x3x3 Cube, Round 1 in WCA Integrated Live Results",
         })
         .click();
-    await expectToast(page, /2 removed from 333-r1/);
+    await expectToast(page, /2 removed from 3x3x3 Cube, Round 1/);
     await expectRoundState(api, "333-r2", "ready");
 });
 
@@ -299,7 +299,7 @@ test("withdraws a competitor from round 2 and lets the next in line advance", as
         .getByRole("button", { name: /^Withdraw, (?!nobody).* advances?$/ })
         .click();
     await expect(dialog).toContainText(
-        `${withdrawing.name} withdrew from 333-r2`
+        `${withdrawing.name} withdrew from 3x3x3 Cube, Round 2`
     );
 });
 

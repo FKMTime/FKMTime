@@ -49,7 +49,7 @@ describe("WithdrawFromRoundModal", () => {
         });
         withdraw.mockResolvedValue({
             ok: true,
-            message: "Anna Example withdrew from 333-r2",
+            message: "Anna Example withdrew from 3x3x3 Cube, Round 2",
             replacements: [
                 {
                     personId: "p-jan",
