@@ -1,10 +1,18 @@
 import { useAtomValue } from "jotai";
-import { Lock, LockOpen, Timer, TriangleAlert, UserMinus } from "lucide-react";
+import {
+    Lock,
+    LockOpen,
+    Timer,
+    TriangleAlert,
+    UserMinus,
+    UserX,
+} from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 
 import ClearRoundModal from "@/Components/IntegratedLive/ClearRoundModal";
 import NoShowsChecklist from "@/Components/IntegratedLive/NoShowsChecklist";
+import WithdrawFromRoundModal from "@/Components/IntegratedLive/WithdrawFromRoundModal";
 import { Modal } from "@/Components/Modal";
 import RowActions from "@/Components/shared/RowActions";
 import { StatusTone } from "@/Components/shared/status";
@@ -21,6 +29,8 @@ import { IntegratedLiveNoShows, IntegratedLiveRound } from "@/lib/interfaces";
 import { isDelegate } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
 import AddCompetitorToRoundModal from "@/Pages/Main/Results/Components/AddCompetitorToRoundModal";
+
+import ChooseWithdrawingModal from "./ChooseWithdrawingModal";
 
 const STATES: Record<string, { label: string; tone: StatusTone }> = {
     pending: { label: "Not open yet", tone: "neutral" },
@@ -43,6 +53,8 @@ const RoundCard = ({ round, noShows }: RoundCardProps) => {
     const competition = useAtomValue(competitionAtom);
     const actions = useIntegratedLiveRoundActions(round.roundId);
     const [isNoShowsOpen, setIsNoShowsOpen] = useState(false);
+    const [isChoosingWithdrawing, setIsChoosingWithdrawing] = useState(false);
+    const [withdrawingId, setWithdrawingId] = useState<string | null>(null);
     const { roundId, state } = round;
     const name = activityCodeToName(roundId);
     const eventId = roundId.split("-")[0];
@@ -65,6 +77,9 @@ const RoundCard = ({ round, noShows }: RoundCardProps) => {
                 ? blockers ?? []
                 : [];
     const noShowCount = noShows?.competitors.length ?? 0;
+    // A later round's competitor gives up their place (Regulation 9p3)
+    const canWithdraw =
+        !isFirstRound(roundId) && (state === "ready" || state === "open");
     const showResultsLink = !!competition?.useFkmTimeDevices && isDelegate();
     // Open and close have their own buttons
     const menuItems = actions.items.filter(
@@ -144,6 +159,16 @@ const RoundCard = ({ round, noShows }: RoundCardProps) => {
                         Remove no-shows ({noShowCount})
                     </Button>
                 )}
+                {canWithdraw && (
+                    <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => setIsChoosingWithdrawing(true)}
+                    >
+                        <UserX />
+                        Withdraw competitor
+                    </Button>
+                )}
                 {showResultsLink && (
                     <Button size="sm" variant="ghost" asChild>
                         <Link to={`/results/round/${roundId}`}>
@@ -175,6 +200,24 @@ const RoundCard = ({ round, noShows }: RoundCardProps) => {
                         />
                     </div>
                 </Modal>
+            )}
+            <ChooseWithdrawingModal
+                isOpen={isChoosingWithdrawing}
+                onClose={() => setIsChoosingWithdrawing(false)}
+                roundId={roundId}
+                onChosen={(personId) => {
+                    setIsChoosingWithdrawing(false);
+                    setWithdrawingId(personId);
+                }}
+            />
+            {withdrawingId && (
+                <WithdrawFromRoundModal
+                    key={withdrawingId}
+                    isOpen
+                    onClose={() => setWithdrawingId(null)}
+                    roundId={roundId}
+                    personId={withdrawingId}
+                />
             )}
             <AddCompetitorToRoundModal
                 isOpen={actions.isAddOpen}

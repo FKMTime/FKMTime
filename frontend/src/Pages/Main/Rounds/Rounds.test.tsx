@@ -14,6 +14,9 @@ const fetchBlockers = vi.hoisted(() => vi.fn());
 const openRound = vi.hoisted(() => vi.fn());
 const closeRound = vi.hoisted(() => vi.fn());
 const removeNoShows = vi.hoisted(() => vi.fn());
+const previewWithdrawal = vi.hoisted(() => vi.fn());
+const withdrawFromRound = vi.hoisted(() => vi.fn());
+const searchPersons = vi.hoisted(() => vi.fn());
 const enabled = vi.hoisted(() => ({ value: true }));
 
 vi.mock("@/lib/integratedLive", () => ({
@@ -37,7 +40,13 @@ vi.mock("@/lib/integratedLive", () => ({
     openIntegratedLiveRound: openRound,
     closeIntegratedLiveRound: closeRound,
     removeNoShows,
+    previewWithdrawal,
+    withdrawFromRound,
     invalidateIntegratedLiveRounds: vi.fn(),
+}));
+vi.mock("@/lib/persons", () => ({
+    allPersonsQuery: { key: "person/all?", fetch: vi.fn(async () => []) },
+    getAllPersons: searchPersons,
 }));
 vi.mock("@/hooks/useIntegratedLiveRound", async (importOriginal) => ({
     ...(await importOriginal<object>()),
@@ -182,6 +191,69 @@ describe("Rounds", () => {
         );
 
         expect(removeNoShows).toHaveBeenCalledWith("333-r1", [1]);
+    });
+
+    it("withdraws a competitor from a later round, the next in line advancing", async () => {
+        fetchRounds.mockResolvedValue([
+            {
+                roundId: "333-r2",
+                state: "open",
+                totalCompetitors: 12,
+                completedCompetitors: 0,
+            },
+        ]);
+        searchPersons.mockResolvedValue([
+            { id: "p2", name: "Leaving Example", registrantId: 2 },
+        ]);
+        previewWithdrawal.mockResolvedValue({
+            ok: true,
+            name: "Leaving Example",
+            roundOpen: true,
+            next: [{ registrationId: 7, name: "Next Example", personId: "p7" }],
+        });
+        withdrawFromRound.mockResolvedValue({
+            ok: true,
+            message: "Leaving Example withdrew",
+        });
+        renderPage();
+
+        await userEvent.click(
+            await screen.findByRole("button", { name: "Withdraw competitor" })
+        );
+        await userEvent.click(screen.getByRole("combobox"));
+        await userEvent.type(
+            screen.getByPlaceholderText("Search for a person..."),
+            "Leav"
+        );
+        await userEvent.click(
+            await screen.findByRole("option", { name: /Leaving Example/ })
+        );
+        await userEvent.click(screen.getByRole("button", { name: "Continue" }));
+        await userEvent.click(
+            await screen.findByRole("button", {
+                name: "Withdraw, Next Example advances",
+            })
+        );
+
+        expect(previewWithdrawal).toHaveBeenCalledWith("333-r2", "p2");
+        expect(withdrawFromRound).toHaveBeenCalledWith("333-r2", "p2", [7]);
+    });
+
+    it("offers no withdrawal in a first round", async () => {
+        fetchRounds.mockResolvedValue([
+            {
+                roundId: "333-r1",
+                state: "open",
+                totalCompetitors: 12,
+                completedCompetitors: 3,
+            },
+        ]);
+        renderPage();
+
+        await card("333-r1");
+        expect(
+            screen.queryByRole("button", { name: "Withdraw competitor" })
+        ).toBe(null);
     });
 
     it("explains the page when results don't go to WCA Integrated Live Results", () => {
