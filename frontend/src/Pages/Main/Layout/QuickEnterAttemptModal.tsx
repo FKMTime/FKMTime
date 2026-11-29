@@ -28,19 +28,14 @@ import { competitionAtom } from "@/lib/atoms";
 import { createAttempt } from "@/lib/attempt";
 import { DNF_VALUE, DNS_VALUE } from "@/lib/constants";
 import { getEventIconClass } from "@/lib/events";
-import {
-    Attempt,
-    AttemptStatus,
-    AttemptType,
-    Person,
-    Result,
-} from "@/lib/interfaces";
+import { Attempt, AttemptStatus, Person, Result } from "@/lib/interfaces";
 import { allPersonsQuery } from "@/lib/persons";
 import {
     getAttemptOptions,
     getNextAttemptValue,
     getNumberOfAttempts,
     isRegisteredFor,
+    limitExtrasToWaiting,
     matchCompetitors,
     parseQuickTime,
     QuickEntryScope,
@@ -134,17 +129,17 @@ const QuickEnterAttemptModal = ({
 
     const canEnterExtras = !scopes || !!scope?.canEnterExtras;
     const optionsFor = useCallback(
-        (personId?: string) =>
-            roundId
-                ? getAttemptOptions(
-                      getNumberOfAttempts(roundId, wcif),
-                      (personId && roundAttempts.get(personId)) || []
-                  ).filter(
-                      (option) =>
-                          canEnterExtras ||
-                          option.type !== AttemptType.EXTRA_ATTEMPT
-                  )
-                : [],
+        (personId?: string) => {
+            if (!roundId) return [];
+            const existing = (personId && roundAttempts.get(personId)) || [];
+            const options = getAttemptOptions(
+                getNumberOfAttempts(roundId, wcif),
+                existing
+            );
+            return canEnterExtras
+                ? options
+                : limitExtrasToWaiting(options, existing);
+        },
         [canEnterExtras, roundAttempts, roundId, wcif]
     );
     const attemptOptions = useMemo(

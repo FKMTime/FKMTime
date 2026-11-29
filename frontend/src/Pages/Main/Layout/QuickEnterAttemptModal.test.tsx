@@ -5,7 +5,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { competitionAtom } from "@/lib/atoms";
 import { createAttempt } from "@/lib/attempt";
-import { AttemptType, Competition, Person } from "@/lib/interfaces";
+import {
+    AttemptStatus,
+    AttemptType,
+    Competition,
+    Person,
+} from "@/lib/interfaces";
 import { clearQueryCache } from "@/lib/queryCache";
 import { QuickEntryScope } from "@/lib/quickEntry";
 import { getResultsByRoundId } from "@/lib/results";
@@ -192,6 +197,48 @@ describe("QuickEnterAttemptModal", () => {
                     /No competitor in your delegate access matches/
                 )
             ).toBeTruthy();
+        });
+
+        it("lets them enter the redo of an extra a delegate gave", async () => {
+            vi.mocked(createAttempt).mockResolvedValue({
+                status: 201,
+            } as never);
+            vi.mocked(getResultsByRoundId).mockResolvedValue([
+                {
+                    person: { id: "p2" },
+                    attempts: [
+                        {
+                            attemptNumber: 1,
+                            type: AttemptType.STANDARD_ATTEMPT,
+                            status: AttemptStatus.EXTRA_GIVEN,
+                        },
+                    ],
+                },
+            ]);
+            const onClose = renderModal(vi.fn(), grantee(false));
+            await waitFor(() => expect(getResultsByRoundId).toHaveBeenCalled());
+            await userEvent.type(
+                screen.getByPlaceholderText("Type a name or registrant ID"),
+                "sample{Enter}"
+            );
+            expect(
+                screen
+                    .getByRole("radio", { name: "Extra attempt 1" })
+                    .getAttribute("aria-checked")
+            ).toBe("true");
+            expect(
+                screen.queryByRole("radio", { name: "Extra attempt 2" })
+            ).toBeNull();
+
+            await userEvent.type(screen.getByLabelText("Time"), "984{Enter}");
+            await waitFor(() => expect(onClose).toHaveBeenCalled());
+            expect(createAttempt).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    competitorId: "p2",
+                    attemptNumber: 1,
+                    type: AttemptType.EXTRA_ATTEMPT,
+                })
+            );
         });
 
         it("hides extra attempts unless their access can give extras", async () => {

@@ -312,9 +312,11 @@ effect, and ends, on the next request.
 - With "Add an attempt" the grantee gets "Enter attempt" (the header button,
   and on phones the button on Incidents, since their Results tab is the
   public one). It offers only the grant's round and the competitors it covers,
-  refreshed when it opens, and extra attempts only when the grant can also
-  give an extra. This is how they add an attempt for a competitor whose
-  station recorded nothing, who has no incident and maybe no result.
+  refreshed when it opens. Without "Give an extra" it offers no extra attempt
+  beyond the redo of one a delegate already gave; this is what the form
+  offers, `POST /attempt` still checks only "Add an attempt". This is how
+  they add an attempt for a competitor whose station recorded nothing, who
+  has no incident and maybe no result.
 
 ### Edge cases
 

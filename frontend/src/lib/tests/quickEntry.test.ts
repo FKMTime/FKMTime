@@ -10,6 +10,7 @@ import {
     getNumberOfAttempts,
     getQuickEntryPlacement,
     getQuickEntryRounds,
+    limitExtrasToWaiting,
     matchCompetitors,
     parseQuickTime,
 } from "@/lib/quickEntry";
@@ -252,5 +253,45 @@ describe("getQuickEntryPlacement", () => {
                 pathname: "/results",
             })
         ).toEqual({ canEnterAttempts: false, showFab: false });
+    });
+});
+
+describe("limitExtrasToWaiting", () => {
+    const standard = (
+        attemptNumber: number,
+        status = AttemptStatus.STANDARD
+    ) => ({
+        attemptNumber,
+        type: AttemptType.STANDARD_ATTEMPT,
+        status,
+    });
+    const values = (existing: Parameters<typeof limitExtrasToWaiting>[1]) =>
+        limitExtrasToWaiting(getAttemptOptions(5, existing), existing).map(
+            (option) => option.value
+        );
+
+    it("offers no extra when none is waiting", () => {
+        expect(values([standard(1)])).toEqual(["1", "2", "3", "4", "5"]);
+    });
+
+    it("offers one extra per extra given and not yet done", () => {
+        expect(values([standard(1, AttemptStatus.EXTRA_GIVEN)])).toEqual([
+            "1",
+            "2",
+            "3",
+            "4",
+            "5",
+            "E1",
+        ]);
+    });
+
+    it("skips extras already entered", () => {
+        expect(
+            values([
+                { ...standard(1, AttemptStatus.EXTRA_GIVEN), replacedBy: 1 },
+                { attemptNumber: 1, type: AttemptType.EXTRA_ATTEMPT },
+                standard(2, AttemptStatus.EXTRA_GIVEN),
+            ])
+        ).toEqual(["1", "2", "3", "4", "5", "E2"]);
     });
 });

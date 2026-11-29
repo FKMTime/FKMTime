@@ -69,6 +69,31 @@ export const getAttemptOptions = (
 ];
 
 /**
+ * For a grantee whose access can't give extras: the extras a delegate
+ * already gave and the competitor hasn't done yet, and no others. Entering
+ * one only records the redo; offering more would give an extra.
+ */
+export const limitExtrasToWaiting = (
+    options: AttemptOption[],
+    existing: ExistingAttempt[]
+): AttemptOption[] => {
+    const taken = new Set(
+        existing.map((attempt) => `${attempt.type}:${attempt.attemptNumber}`)
+    );
+    let waiting = existing.filter(isWaitingForExtra).length;
+    return options.filter((option) => {
+        if (option.type !== AttemptType.EXTRA_ATTEMPT) return true;
+        if (
+            waiting === 0 ||
+            taken.has(`${option.type}:${option.attemptNumber}`)
+        )
+            return false;
+        waiting -= 1;
+        return true;
+    });
+};
+
+/**
  * The first standard attempt the competitor doesn't have yet, otherwise the
  * first unused extra, otherwise attempt 1. An attempt waiting for a redo comes
  * first, as it does at a station.
