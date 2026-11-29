@@ -41,7 +41,7 @@ const PREFIX = 'e2e-delegate-grant';
 const GROUP = '333-r1-g2';
 const NEXT_GROUP = '333-r1-g3';
 const ROUND = '333-r1';
-const REGISTRANT_IDS = [9711, 9712, 9713];
+const REGISTRANT_IDS = [9711, 9712, 9713, 9714];
 const USER_SUFFIX = 'delegate-grant';
 
 describe('Delegate access for one group (e2e)', () => {
@@ -63,6 +63,8 @@ describe('Delegate access for one group (e2e)', () => {
   let walkIn: Person;
   /** Solves in another room */
   let outsider: Person;
+  /** Assigned to GROUP, their station recorded nothing */
+  let absent: Person;
   let grantId: string;
   let roomsBefore: { id: string; currentGroupIds: string[] }[];
 
@@ -149,7 +151,7 @@ describe('Delegate access for one group (e2e)', () => {
       otherRoom.id,
     );
 
-    [assigned, walkIn, outsider] = await createTestPersons(
+    [assigned, walkIn, outsider, absent] = await createTestPersons(
       db,
       'Grant',
       REGISTRANT_IDS,
@@ -158,6 +160,12 @@ describe('Delegate access for one group (e2e)', () => {
       data: [
         {
           personId: assigned.id,
+          groupId: GROUP,
+          role: StaffRole.COMPETITOR,
+          isAssigned: true,
+        },
+        {
+          personId: absent.id,
           groupId: GROUP,
           role: StaffRole.COMPETITOR,
           isAssigned: true,
@@ -224,7 +232,12 @@ describe('Delegate access for one group (e2e)', () => {
       .set(auth(helper.token))
       .expect(200);
     expect(mine.body).toEqual([
-      expect.objectContaining({ id: grantId, groupId: GROUP, active: false }),
+      expect.objectContaining({
+        id: grantId,
+        groupId: GROUP,
+        active: false,
+        personIds: [],
+      }),
     ]);
 
     const waiting = await incident(assigned, station);
@@ -251,6 +264,18 @@ describe('Delegate access for one group (e2e)', () => {
         .set(auth(helper.token))
         .expect(200);
       expect(mine.body[0].active).toBe(true);
+    });
+
+    it('lists the competitors the access covers', async () => {
+      const mine = await request(server())
+        .get('/delegate-grant/mine')
+        .set(auth(helper.token))
+        .expect(200);
+      const personIds: string[] = mine.body[0].personIds;
+      expect(personIds).toEqual(
+        expect.arrayContaining([assigned.id, walkIn.id, absent.id]),
+      );
+      expect(personIds).not.toContain(outsider.id);
     });
 
     it('lists the incidents of competitors who solve in the group', async () => {
@@ -343,6 +368,47 @@ describe('Delegate access for one group (e2e)', () => {
           type: AttemptType.STANDARD_ATTEMPT,
         })
         .expect(201);
+    });
+
+    it('adds the first attempt for an assigned competitor with no result', async () => {
+      await request(server())
+        .post('/attempt')
+        .set(auth(helper.token))
+        .send({
+          attemptNumber: 1,
+          value: 1600,
+          penalty: 0,
+          roundId: ROUND,
+          competitorId: absent.id,
+          status: AttemptStatus.STANDARD,
+          type: AttemptType.STANDARD_ATTEMPT,
+        })
+        .expect(201);
+      const result = found(
+        await db.result.findFirst({
+          where: { personId: absent.id, roundId: ROUND },
+          include: { attempts: true },
+        }),
+        'result',
+      );
+      expect(result.attempts).toHaveLength(1);
+    });
+
+    it('refuses adding an attempt for a competitor outside the group', async () => {
+      const res = await request(server())
+        .post('/attempt')
+        .set(auth(helper.token))
+        .send({
+          attemptNumber: 2,
+          value: 1600,
+          penalty: 0,
+          roundId: ROUND,
+          competitorId: outsider.id,
+          status: AttemptStatus.STANDARD,
+          type: AttemptType.STANDARD_ATTEMPT,
+        })
+        .expect(403);
+      expect(res.body.message).toMatch(/doesn't cover this competitor/);
     });
 
     it('reads a covered result, but not past incidents', async () => {
