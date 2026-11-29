@@ -171,10 +171,9 @@ test.describe("room groups on home", () => {
         roomName: string,
         chips: (string | RegExp)[]
     ) => {
-        await roomMenu(page, roomName, "Change group…");
-        const picker = page.getByRole("dialog", {
-            name: `Change group in ${roomName}`,
-        });
+        const name = `Change group in ${roomName}`;
+        await roomSection(page, roomName).getByRole("button", { name }).click();
+        const picker = page.getByRole("dialog", { name });
         for (const chip of chips)
             await picker
                 .getByRole("button", { name: chip, exact: true })
@@ -233,12 +232,9 @@ test.describe("room groups on home", () => {
         await confirm(page, "Stop 2x2 R1 G1");
         await expect.poll(savedGroups).toEqual(["333-r1-g1"]);
 
-        // Another group of a running event can only replace it
-        const again = await pickGroup(page, room.name, [
-            "3x3x3 Cube",
-            /^Round 1/,
-            "Group 2",
-        ]);
+        // The picker opens on the running round's groups. Another group
+        // of a running event can only replace it
+        const again = await pickGroup(page, room.name, ["Group 2"]);
         // The group running here can't be picked again
         await expect(
             again.getByRole("button", { name: "Group 1, running here" })

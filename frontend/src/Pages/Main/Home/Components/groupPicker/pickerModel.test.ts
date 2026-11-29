@@ -7,6 +7,7 @@ import {
     getPickerEvents,
     getPickerGroups,
     getPickerRounds,
+    getRunningRoundId,
     handlePickerKeys,
     PickerRoom,
     usePickerSteps,
@@ -185,8 +186,22 @@ describe("usePickerSteps", () => {
         return { ...hook, onPick, onCancel };
     };
 
+    const empty: PickerRoom = { ...main, currentGroupIds: [] };
+
+    it("opens on the groups of the round the room is running", () => {
+        const { result } = renderSteps();
+        expect(result.current.step).toBe("group");
+        expect(result.current.eventId).toBe("333");
+        expect(result.current.roundId).toBe("333-r1");
+        // Back goes to that event's rounds, then to the events
+        act(() => result.current.back());
+        expect(result.current.step).toBe("round");
+        act(() => result.current.back());
+        expect(result.current.step).toBe("event");
+    });
+
     it("goes event → round → group, and back one step at a time", () => {
-        const { result, onPick, onCancel } = renderSteps();
+        const { result, onPick, onCancel } = renderSteps(empty);
         expect(result.current.step).toBe("event");
 
         act(() => result.current.pickEvent("333"));
@@ -228,6 +243,29 @@ describe("usePickerSteps", () => {
         act(() => result.current.pickEvent("333"));
         expect(result.current.step).toBe("round");
         expect(result.current.roundId).toBeUndefined();
+    });
+});
+
+describe("getRunningRoundId", () => {
+    it("is the round of the groups the room runs", () => {
+        expect(
+            getRunningRoundId({
+                ...main,
+                currentGroupIds: ["333-r1-g3", "333-r1-g4"],
+            })
+        ).toBe("333-r1");
+    });
+
+    it("is none for an empty room or groups of several rounds", () => {
+        expect(getRunningRoundId({ ...main, currentGroupIds: [] })).toBe(
+            undefined
+        );
+        expect(
+            getRunningRoundId({
+                ...main,
+                currentGroupIds: ["333-r1-g3", "222-r1-g1"],
+            })
+        ).toBe(undefined);
     });
 });
 

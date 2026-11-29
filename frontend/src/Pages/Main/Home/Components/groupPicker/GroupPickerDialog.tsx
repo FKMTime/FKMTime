@@ -104,7 +104,12 @@ const GroupPickerDialog = (props: GroupPickerDialogProps) => {
                 className="flex max-h-[min(760px,calc(100dvh-2rem))] w-[min(1040px,calc(100vw-2rem))] max-w-none flex-col gap-4 overflow-hidden"
                 onOpenAutoFocus={(e) => {
                     e.preventDefault();
-                    searchRef.current?.focus();
+                    // Opened on the running round: start on its groups
+                    const firstGroup =
+                        columnsRef.current?.querySelector<HTMLElement>(
+                            '[aria-label="Group"] button[data-picker-chip]:not(:disabled)'
+                        );
+                    (firstGroup ?? searchRef.current)?.focus();
                 }}
             >
                 <DialogHeader>

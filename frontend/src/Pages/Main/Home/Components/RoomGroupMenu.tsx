@@ -1,11 +1,4 @@
-import {
-    ArrowLeftRight,
-    MoreHorizontal,
-    ShieldCheck,
-    SkipBack,
-    Square,
-    X,
-} from "lucide-react";
+import { MoreHorizontal, ShieldCheck, SkipBack, Square, X } from "lucide-react";
 
 import { Button } from "@/Components/ui/button";
 import {
@@ -23,7 +16,6 @@ import { useAskToChangeGroups } from "./useAskToChangeGroups";
 
 interface RoomGroupMenuProps {
     room: Room;
-    onChangeGroup: () => void;
     onSetGroups: (room: Room, groupIds: string[]) => Promise<boolean>;
     /** Delegates only: let someone resolve this room's incidents (SPEC-013) */
     onGiveDelegateAccess?: () => void;
@@ -31,11 +23,10 @@ interface RoomGroupMenuProps {
 
 /**
  * The group changes a room needs now and then, behind its "…" button:
- * starting the next group is on the card itself
+ * starting the next group and changing group are on the card itself
  */
 const RoomGroupMenu = ({
     room,
-    onChangeGroup,
     onSetGroups,
     onGiveDelegateAccess,
 }: RoomGroupMenuProps) => {
@@ -86,10 +77,6 @@ const RoomGroupMenu = ({
                 </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-                <DropdownMenuItem onSelect={onChangeGroup}>
-                    <ArrowLeftRight />
-                    Change group…
-                </DropdownMenuItem>
                 <DropdownMenuItem
                     disabled={groups.length === 0}
                     onSelect={handleBack}

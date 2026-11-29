@@ -204,8 +204,8 @@ const openMenuItem = async (roomName: string, item: string) => {
 
 /** The picker: a dialog from md up, a panel in the room card on phones */
 const openPicker = async (roomName: string) => {
-    await openMenuItem(roomName, "Change group…");
     const name = `Change group in ${roomName}`;
+    await userEvent.click(within(row(roomName)).getByRole("button", { name }));
     return window.innerWidth < 768
         ? screen.findByRole("group", { name })
         : screen.findByRole("dialog", { name });
@@ -313,6 +313,43 @@ describe("Home group controls", () => {
     });
 
     describe("change group on a wide screen", () => {
+        it("opens on the running round's groups, so a switch is two clicks", async () => {
+            await renderPage();
+            const dialog = await pickGroup("Main Hall", ["Group 5"]);
+            expect(
+                within(dialog)
+                    .getByRole("button", { name: "3x3x3 Cube" })
+                    .getAttribute("aria-pressed")
+            ).toBe("true");
+            expect(
+                within(dialog)
+                    .getByRole("button", { name: /^Round 1/ })
+                    .getAttribute("aria-pressed")
+            ).toBe("true");
+            await userEvent.click(
+                within(dialog).getByRole("button", {
+                    name: "Switch to 3x3 R1 G5",
+                })
+            );
+            expect(backend.puts[0].body).toEqual({
+                rooms: [
+                    expect.objectContaining({
+                        id: "main",
+                        currentGroupIds: ["333-r1-g5"],
+                    }),
+                ],
+            });
+        });
+
+        it("opens on the events when the room runs groups of several rounds", async () => {
+            backend.rooms = [
+                room("main", "Main Hall", ["333-r1-g3", "222-r1-g1"]),
+            ];
+            await renderPage();
+            const dialog = await openPicker("Main Hall");
+            expect(within(dialog).getByText("Pick a round first")).toBeTruthy();
+        });
+
         it("goes event → round → group in columns, then switches", async () => {
             await renderPage();
             const dialog = await pickGroup("Main Hall", ["3x3x3 Cube"]);
@@ -453,20 +490,17 @@ describe("Home group controls", () => {
         it("can be driven from the keyboard", async () => {
             await renderPage();
             const dialog = await openPicker("Main Hall");
-            // Focus starts in the search box; ArrowDown enters the events
-            expect(document.activeElement).toBe(
-                within(dialog).getByRole("textbox")
-            );
-            await userEvent.keyboard("{ArrowDown}");
-            expect(document.activeElement).toBe(
-                within(dialog).getByRole("button", { name: "3x3x3 Cube" })
-            );
-            await userEvent.keyboard("{Enter}");
-            // Picking moves on to the rounds; arrows move within a column
+            // Focus starts on the running round's first group
             await waitFor(() =>
                 expect(document.activeElement).toBe(
-                    within(dialog).getByRole("button", { name: /^Round 1/ })
+                    within(dialog).getByRole("button", { name: "Group 1" })
                 )
+            );
+            // ArrowLeft goes back to the chosen round; arrows move within
+            // a column
+            await userEvent.keyboard("{ArrowLeft}");
+            expect(document.activeElement).toBe(
+                within(dialog).getByRole("button", { name: /^Round 1/ })
             );
             await userEvent.keyboard("{ArrowDown}");
             expect(document.activeElement).toBe(
@@ -517,12 +551,13 @@ describe("Home group controls", () => {
 
         it("goes one step at a time under the row, with a breadcrumb back", async () => {
             await renderPage();
-            const panel = await pickGroup("Main Hall", ["3x3x3 Cube"]);
+            const panel = await openPicker("Main Hall");
             expect(screen.queryByRole("dialog")).toBeNull();
             const crumbs = within(panel).getByRole("navigation", {
                 name: "Picker steps",
             });
-            expect(crumbs.textContent).toContain("Event3x3 · Round");
+            // Opens on the running round's groups
+            expect(crumbs.textContent).toContain("Event3x3 R1Group");
 
             await userEvent.click(
                 within(crumbs).getByRole("button", { name: "Event" })
@@ -534,6 +569,7 @@ describe("Home group controls", () => {
             await userEvent.click(
                 within(panel).getByRole("button", { name: "3x3x3 Cube" })
             );
+            expect(crumbs.textContent).toContain("Event3x3 · Round");
             await userEvent.click(
                 within(panel).getByRole("button", { name: /^Round 1/ })
             );
@@ -558,7 +594,13 @@ describe("Home group controls", () => {
 
         it("skips the round step for a one-round event and goes back on Escape", async () => {
             await renderPage();
-            const panel = await pickGroup("Main Hall", ["2x2x2 Cube"]);
+            const panel = await openPicker("Main Hall");
+            await userEvent.click(
+                within(panel).getByRole("button", { name: "Event" })
+            );
+            await userEvent.click(
+                within(panel).getByRole("button", { name: "2x2x2 Cube" })
+            );
             expect(
                 within(panel).getByRole("button", { name: "Group 2" })
             ).toBeTruthy();
@@ -692,6 +734,11 @@ describe("Home group controls", () => {
         expect(
             within(row("Main Hall")).queryByRole("button", {
                 name: "More for Main Hall",
+            })
+        ).toBeNull();
+        expect(
+            within(row("Main Hall")).queryByRole("button", {
+                name: "Change group in Main Hall",
             })
         ).toBeNull();
     });
