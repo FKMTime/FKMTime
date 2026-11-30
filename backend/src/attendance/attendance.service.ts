@@ -7,6 +7,7 @@ import {
   StaffActivityStatus,
   StaffRole,
 } from '../generated/prisma/client';
+import { attemptGroupResolver } from '../result/staffingWarnings';
 import { getTranslation } from '../translations/translations';
 import {
   AttendanceStatistics,
@@ -14,6 +15,7 @@ import {
   happenedGroups,
   ScheduleWcif,
 } from './attendanceStatistics';
+import { groupWork, workMismatches } from './attendanceWork';
 import { AddNotAssignedPersonDto } from './dto/addNotAssignedPerson.dto';
 import { CreateAttendaceDto } from './dto/createAttendance.dto';
 import { MarkReplacedDto } from './dto/markReplaced.dto';
@@ -318,22 +320,71 @@ export class AttendanceService {
 
   /** Rules and the "group happened" signal: see attendanceStatistics.ts */
   async getAttendanceStatistics(): Promise<AttendanceStatistics> {
-    const [activities, happened, competition] = await Promise.all([
-      this.prisma.staffActivity.findMany({
-        where: { role: { not: StaffRole.COMPETITOR } },
-        include: {
-          person: { select: { name: true } },
-          replacedBy: { select: { name: true } },
-        },
-      }),
-      this.happenedGroupIds(),
-      this.prisma.competition.findFirst({ select: { wcif: true } }),
-    ]);
+    const [activities, happened, competition, attempts, competing] =
+      await Promise.all([
+        this.prisma.staffActivity.findMany({
+          where: { role: { not: StaffRole.COMPETITOR } },
+          include: {
+            person: { select: { name: true } },
+            replacedBy: { select: { name: true } },
+          },
+        }),
+        this.happenedGroupIds(),
+        this.prisma.competition.findFirst({ select: { wcif: true } }),
+        this.prisma.attempt.findMany({
+          where: {
+            OR: [{ judgeId: { not: null } }, { scramblerId: { not: null } }],
+          },
+          select: {
+            judgeId: true,
+            scramblerId: true,
+            status: true,
+            value: true,
+            originalTime: true,
+            solvedAt: true,
+            scrambledAt: true,
+            result: { select: { personId: true, roundId: true } },
+          },
+        }),
+        this.prisma.staffActivity.findMany({
+          where: {
+            role: StaffRole.COMPETITOR,
+            status: StaffActivityStatus.PRESENT,
+          },
+          select: { personId: true, groupId: true, role: true, status: true },
+        }),
+      ]);
+    const work = groupWork(attempts, attemptGroupResolver(competing));
+    const names = await this.workerNames(activities, work);
     return computeAttendanceStatistics(
       activities,
       happened,
       competition?.wcif as ScheduleWcif | undefined,
+      { items: work, mismatches: workMismatches(activities, work, names) },
     );
+  }
+
+  /** Names for people with entries, including ones not on any list */
+  private async workerNames(
+    activities: { personId: string; person: { name: string } }[],
+    work: { personId: string }[],
+  ) {
+    const names = new Map(
+      activities.map((activity) => [activity.personId, activity.person.name]),
+    );
+    const missing = [
+      ...new Set(
+        work.map((item) => item.personId).filter((id) => !names.has(id)),
+      ),
+    ];
+    if (missing.length > 0) {
+      const persons = await this.prisma.person.findMany({
+        where: { id: { in: missing } },
+        select: { id: true, name: true },
+      });
+      for (const person of persons) names.set(person.id, person.name);
+    }
+    return names;
   }
 
   /** Groups whose assignments count, see happenedGroups */

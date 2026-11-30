@@ -14,6 +14,7 @@ import {
     TableRow,
 } from "@/Components/ui/table";
 import { useLiveQuery } from "@/hooks/useLiveQuery";
+import { activityCodeToName } from "@/lib/activities";
 import { attendanceStatisticsQuery } from "@/lib/attendance";
 import {
     AttendanceHelper,
@@ -22,7 +23,9 @@ import {
     DayAttendance,
     PersonAttendance,
     RoundAttendance,
+    StaffActivityStatus,
     StaffingRole,
+    WorkMismatch,
 } from "@/lib/interfaces";
 import { LIVE_MAX_AGE } from "@/lib/queryCache";
 import { formatCompetitionDay } from "@/lib/schedule";
@@ -42,7 +45,13 @@ type RoleFilter = "all" | StaffingRole;
 
 type SortKey = Exclude<keyof PersonAttendance, "personId" | "roles">;
 
-const COLUMNS: { key: SortKey; label: string; numeric?: boolean }[] = [
+const COLUMNS: {
+    key: SortKey;
+    label: string;
+    numeric?: boolean;
+    /** Minutes; shown only when anyone in the view has some */
+    minutes?: boolean;
+}[] = [
     { key: "personName", label: "Name" },
     { key: "attendancePct", label: "Attendance", numeric: true },
     { key: "assigned", label: "Assigned", numeric: true },
@@ -53,6 +62,13 @@ const COLUMNS: { key: SortKey; label: string; numeric?: boolean }[] = [
     { key: "leftEarly", label: "Left early", numeric: true },
     { key: "noShow", label: "No-show", numeric: true },
     { key: "extraHelp", label: "Extra help", numeric: true },
+    { key: "judgingMinutes", label: "Judging", numeric: true, minutes: true },
+    {
+        key: "scramblingMinutes",
+        label: "Scrambling",
+        numeric: true,
+        minutes: true,
+    },
 ];
 
 /** success from 90%, warning from 70%, below that destructive */
@@ -245,6 +261,24 @@ const DayBreakdown = ({ days }: { days: DayAttendance[] }) => (
     </Card>
 );
 
+const ShowAllButton = ({
+    showAll,
+    total,
+    onToggle,
+}: {
+    showAll: boolean;
+    total: number;
+    onToggle: () => void;
+}) => (
+    <button
+        type="button"
+        onClick={onToggle}
+        className="min-h-11 self-start text-sm font-medium text-muted-foreground hover:text-foreground md:min-h-0"
+    >
+        {showAll ? "Show fewer" : `Show all ${total}`}
+    </button>
+);
+
 const HELPERS_SHOWN = 5;
 
 const people = (count: number) =>
@@ -314,13 +348,84 @@ const Helpers = ({ helpers }: { helpers: AttendanceHelper[] }) => {
                 ))}
             </ol>
             {helpers.length > HELPERS_SHOWN && (
-                <button
-                    type="button"
-                    onClick={() => setShowAll((current) => !current)}
-                    className="min-h-11 self-start text-sm font-medium text-muted-foreground hover:text-foreground md:min-h-0"
-                >
-                    {showAll ? "Show fewer" : `Show all ${helpers.length}`}
-                </button>
+                <ShowAllButton
+                    showAll={showAll}
+                    total={helpers.length}
+                    onToggle={() => setShowAll((current) => !current)}
+                />
+            )}
+        </Card>
+    );
+};
+
+const ROLE_VERBS = {
+    JUDGE: { past: "judged", noun: "judge" },
+    SCRAMBLER: { past: "scrambled", noun: "scrambler" },
+};
+
+const attemptsOver = (mismatch: WorkMismatch) =>
+    `${mismatch.entries} ${mismatch.entries === 1 ? "attempt" : "attempts"}${mismatch.minutes > 0 ? ` over ${mismatch.minutes} min` : ""}`;
+
+/** "Marked absent, but judged 4 attempts over 12 min" */
+const describeMismatch = (mismatch: WorkMismatch) => {
+    const verb = ROLE_VERBS[mismatch.role];
+    switch (mismatch.kind) {
+        case "absentButWorked":
+            return `Marked ${mismatch.status === StaffActivityStatus.REPLACED ? "replaced" : "absent"}, but ${verb.past} ${attemptsOver(mismatch)}`;
+        case "presentWithoutEntries":
+            return `Marked present as ${verb.noun}, but ${verb.past} no attempts`;
+        case "notOnList":
+            return `${verb.past[0].toUpperCase()}${verb.past.slice(1)} ${attemptsOver(mismatch)}, but isn't on the attendance list`;
+    }
+};
+
+const MISMATCHES_SHOWN = 5;
+
+const Mismatches = ({ mismatches }: { mismatches: WorkMismatch[] }) => {
+    const [showAll, setShowAll] = useState(false);
+    const shown = showAll ? mismatches : mismatches.slice(0, MISMATCHES_SHOWN);
+    return (
+        <Card
+            id="attendance-vs-attempts"
+            title="Attendance vs attempts"
+            description="Where attendance doesn't match who judged or scrambled. Judges are marked present when they judge on a station, so most of these are statuses changed by hand, or scramblers nobody marked."
+        >
+            <ul className="flex flex-col divide-y text-sm">
+                {shown.map((mismatch) => {
+                    const group = activityCodeToName(
+                        mismatch.groupId,
+                        true,
+                        true,
+                        true
+                    );
+                    const text = describeMismatch(mismatch);
+                    return (
+                        <li
+                            key={`${mismatch.kind}|${mismatch.personId}|${mismatch.groupId}|${mismatch.role}`}
+                            aria-label={`${mismatch.personName}, ${group}: ${text}`}
+                            className="flex flex-col gap-0.5 py-1.5"
+                        >
+                            <span>
+                                <span className="font-medium">
+                                    {mismatch.personName}
+                                </span>{" "}
+                                <span className="text-muted-foreground">
+                                    · {group}
+                                </span>
+                            </span>
+                            <span className="text-xs text-muted-foreground">
+                                {text}
+                            </span>
+                        </li>
+                    );
+                })}
+            </ul>
+            {mismatches.length > MISMATCHES_SHOWN && (
+                <ShowAllButton
+                    showAll={showAll}
+                    total={mismatches.length}
+                    onToggle={() => setShowAll((current) => !current)}
+                />
             )}
         </Card>
     );
@@ -388,6 +493,13 @@ const AttendanceStatistics = () => {
             descending: current.key === key ? !current.descending : false,
         }));
 
+    const columns = COLUMNS.filter(
+        (column) =>
+            !column.minutes ||
+            view.persons.some((person) => (person[column.key] as number) > 0)
+    );
+    const lastColumn = columns[columns.length - 1].key;
+
     if (statistics.persons.length === 0)
         return (
             <div className="flex flex-col gap-4">
@@ -424,6 +536,9 @@ const AttendanceStatistics = () => {
                     )}
                 </div>
             )}
+            {view.mismatches.length > 0 && (
+                <Mismatches mismatches={view.mismatches} />
+            )}
             {view.rounds.length > 0 && <RoundBreakdown rounds={view.rounds} />}
 
             <SearchInput
@@ -438,7 +553,7 @@ const AttendanceStatistics = () => {
                     <Table>
                         <TableHeader>
                             <TableRow>
-                                {COLUMNS.map((column) => (
+                                {columns.map((column) => (
                                     <TableHead
                                         key={column.key}
                                         aria-sort={
@@ -453,7 +568,7 @@ const AttendanceStatistics = () => {
                                             column.key === "personName" &&
                                                 "pl-4 md:pl-5",
                                             column.numeric && "text-right",
-                                            column.key === "extraHelp" && "pr-4"
+                                            column.key === lastColumn && "pr-4"
                                         )}
                                     >
                                         <button
@@ -499,18 +614,19 @@ const AttendanceStatistics = () => {
                                             </b>
                                         </span>
                                     </TableCell>
-                                    {COLUMNS.slice(2).map((column) => (
+                                    {columns.slice(2).map((column) => (
                                         <TableCell
                                             key={column.key}
                                             className={cn(
-                                                "text-right tabular-nums",
-                                                column.key === "extraHelp" &&
+                                                "whitespace-nowrap text-right tabular-nums",
+                                                column.key === lastColumn &&
                                                     "pr-4",
                                                 row[column.key] === 0 &&
                                                     "text-faint"
                                             )}
                                         >
                                             {row[column.key]}
+                                            {column.minutes && " min"}
                                         </TableCell>
                                     ))}
                                 </TableRow>

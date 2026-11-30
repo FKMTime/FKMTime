@@ -355,6 +355,9 @@ describe('Attendance flow for a group (e2e)', () => {
         noShow: 0,
         extraHelp: 0,
         attendancePct: 50,
+        // No attempts judged or scrambled in this flow
+        judgingMinutes: 0,
+        scramblingMinutes: 0,
       });
 
       const forRunner = res.body.persons.find(
