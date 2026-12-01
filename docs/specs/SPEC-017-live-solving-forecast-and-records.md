@@ -56,10 +56,36 @@ busy, but not for anyone following a competitor:
 
 ## Design
 
-The mockup has three layouts of the same content: **A** keeps today's card and
-adds a solves strip under it, **B** is one row per station like a results
-table, **C** puts the avatar and the time first for the public page and the
-TV. Everything below applies to all three; picking one is an open question.
+The mockup has four layouts of the same content. **A** keeps today's card and
+adds a solves strip under it. **B** is one row per station, like a results
+table. **C** and **D** are the TV, fitted to the screen (see below). C stacks
+the avatar above the name. D merges A and C: the avatar sits beside the name
+and the large time is on the right. Everything below applies to all four;
+picking one is an open question.
+
+### The TV fits the screen
+
+The TV's live solving slide never scrolls. Today it zooms a 1280×720 stage to
+the screen (`getTvZoom`) but lets the board grow past it, so a venue with more
+than about six stations scrolls off the bottom, where nobody can scroll.
+
+- The slide is the fixed 1280×720 stage: header on top, the station grid in
+  the rest. `getTvZoom` scales the stage both up and down, so a smaller screen
+  also shows all of it.
+- The grid picks its columns and rows from the station count: it tries every
+  column count and keeps the one that gives the largest cards for the card's
+  designed aspect ratio. With D's wide cards, 16 stations come out 4×4 and 8
+  come out 3×3. Cards stop growing at 1.6× their designed size, so two
+  stations don't fill the screen.
+- Each card is a CSS size container, and everything inside it (avatar, name,
+  time, solves, forecast) is sized in container units (`cqh`/`cqw`). One card
+  design reads the same at 4 or 16 stations, only smaller.
+- Stations of every room share one grid, ordered by room and then by name.
+  Each card names its room, and the header lists each room's round.
+- Up to 16 stations must stay readable from the back of a venue on a 1080p
+  screen, which is the target D is designed for. Past 24 the TV pages through
+  the stations, 16 at a time, on the slide timer.
+- Incidents never show on the TV, as today.
 
 ### Avatars
 
@@ -213,6 +239,11 @@ Today `LiveSolving.tsx` keeps incident devices in local state, adds one on
       number of station packets and a page reload, and stops within a second
       of resolving.
 - [ ] Reduced motion: no pulsing, a steady tint.
+- [ ] The TV's live solving slide never scrolls, at 1280×720, 1920×1080 and
+      a smaller window, with 1, 8, 16 and 24 stations; `fitGrid` is unit
+      tested for those counts.
+- [ ] With 16 stations on a 1080p screen, each card's time is at least 40 px
+      tall and the solves at least 18 px.
 
 ## Rollout
 
@@ -227,9 +258,12 @@ Today `LiveSolving.tsx` keeps incident devices in local state, adds one on
 
 ## Open questions
 
-- Which layout: A (today's card plus a solves strip), B (results rows) or C
-  (avatar and time first)? One option is A for staff and C for the public page
-  and TV.
+- Which layout: A (today's card plus a solves strip), B (results rows), C (TV,
+  avatar on top) or D (TV, avatar beside the name)? One option is A for the
+  staff and public pages and D for the TV. C gets noticeably smaller than D at
+  16 stations, because its tall cards don't fit a 16:9 screen as well.
+- From how many stations should the TV page through them instead of shrinking
+  further? This spec says more than 24.
 - Should personal records (PR) get a tag too? It needs one WCA persons call
   per competitor at import, and is most of what spectators react to.
 - Mo3 rounds: show a projected mean after two solves?
