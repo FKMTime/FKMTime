@@ -76,6 +76,17 @@ describe("form schemas", () => {
             })
         ).toEqual(["ESP ID can only use digits 0-9 and letters A-F"]);
     });
+
+    it.each(["V3", "V4", "V5"])("accepts a %s station", (hwVersion) => {
+        expect(
+            messages(deviceSchema, {
+                name: "Station",
+                roomId: "room-a",
+                type: "STATION",
+                hwVersion,
+            })
+        ).toEqual([]);
+    });
 });
 
 describe("requiredText", () => {

@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { BUZZER_VOLUME_MAX, BUZZER_VOLUME_MIN } from "@/lib/constants";
+import { HardwareVersion } from "@/lib/interfaces";
 
 import { requiredText } from "./fields";
 
@@ -17,7 +18,7 @@ export const deviceSchema = z.object({
     type: z.enum(["STATION", "ATTENDANCE_SCRAMBLER", "ATTENDANCE_RUNNER"], {
         error: "Please select a device type",
     }),
-    hwVersion: z.enum(["V3", "V4"], {
+    hwVersion: z.enum(HardwareVersion, {
         error: "Please select a hardware version",
     }),
 });
