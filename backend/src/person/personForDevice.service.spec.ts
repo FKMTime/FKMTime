@@ -289,4 +289,23 @@ describe('PersonForDeviceService with data the WCIF does not have', () => {
 
     expect(text).toMatchObject({ limit: null });
   });
+
+  it.each([
+    [HardwareVersion.V3, false],
+    [HardwareVersion.V4, true],
+    [HardwareVersion.V5, true],
+  ])('shows the attempt on a second line on %s: %s', async (hw, shows) => {
+    const text = await service(
+      {},
+      {},
+      {
+        getNextAttemptData: jest
+          .fn()
+          .mockResolvedValue({ scrambleData: { num: 2, isExtra: false } }),
+      },
+    ).computeSecondaryText('333mbf-r1-g1', wcif as never, 'p', 'en', hw, '200');
+
+    expect(text.secondaryText === text.name).toBe(!shows);
+    expect(text.secondaryText.endsWith('2')).toBe(shows);
+  });
 });

@@ -719,6 +719,7 @@ enum StaffActivityStatus {
 enum HardwareVersion {
   V3
   V4
+  V5
 }
 
 /// Where a result stands in WCA Integrated Live Results (SPEC-006)
