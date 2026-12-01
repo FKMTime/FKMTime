@@ -69,6 +69,11 @@ green time is solving, a stopped one is finished, and no time means the
 competitor is between solves, so those get no label. "Inspection", "Offline"
 and "Waiting for competitor" stay.
 
+A name longer than 20 characters is shown with the first name as an initial:
+"Wilhelmina Castellanos-Brightwater" becomes "W. Castellanos-Brightwater". If
+that still doesn't fit, the card cuts it with an ellipsis, and the full name
+is in the tooltip on the staff and public pages.
+
 ### The TV fits the screen
 
 The TV's live solving slide never scrolls. Today it zooms a 1280×720 stage to
