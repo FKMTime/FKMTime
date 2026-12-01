@@ -112,6 +112,24 @@ describe('Device management (e2e)', () => {
         .expect(201);
     });
 
+    it('registers a v5 station', async () => {
+      const res = await asOrganizer(request(server()).post('/device'))
+        .send(
+          device({
+            name: `${PREFIX}station-v5`,
+            espId: 98007,
+            signKey: 98107,
+            hwVersion: HardwareVersion.V5,
+          }),
+        )
+        .expect(201);
+
+      expect(res.body).toMatchObject({
+        name: `${PREFIX}station-v5`,
+        hwVersion: HardwareVersion.V5,
+      });
+    });
+
     it('rejects a duplicate ESP id with 409', async () => {
       await asOrganizer(request(server()).post('/device'))
         .send(device({ name: `${PREFIX}station-dup`, signKey: 98199 }))

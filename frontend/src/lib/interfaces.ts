@@ -726,6 +726,7 @@ export enum DeviceType {
 export enum HardwareVersion {
     V3 = "V3",
     V4 = "V4",
+    V5 = "V5",
 }
 
 export interface DeviceData {
