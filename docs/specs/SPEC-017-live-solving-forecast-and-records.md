@@ -75,9 +75,14 @@ The TV's live solving slide never scrolls. Today it zooms a 1280×720 stage to
 the screen (`getTvZoom`) but lets the board grow past it, so a venue with more
 than about six stations scrolls off the bottom, where nobody can scroll.
 
-- The slide is the fixed 1280×720 stage: header on top, the station grid in
-  the rest. `getTvZoom` scales the stage both up and down, so a smaller screen
-  also shows all of it.
+- The slide is the fixed 1280×720 stage. In D the station grid fills all of
+  it: no competition name, title, rooms or clock, which leaves the cards about
+  a fifth larger. (C keeps today's header above the grid.) `getTvZoom` scales
+  the stage both up and down, so a smaller screen also shows all of it.
+- Without the header, the "Reconnecting · updated …" warning floats in the
+  bottom-right corner, and only while the socket is down. The slide dots
+  aren't needed there: on the live-only TV there is one slide, and on the
+  rotating TV the results slides keep their header.
 - The grid picks its columns and rows from the station count: it tries every
   column count and keeps the one that gives the largest cards for the card's
   designed aspect ratio. With D's wide cards, 16 stations come out 4×4 and 8
@@ -89,8 +94,9 @@ than about six stations scrolls off the bottom, where nobody can scroll.
 - The time's type gets smaller as the time gets longer ("12.34", then
   "1:12.34", then "10:00.00"), so a long solve never runs into the forecast
   beside it.
-- Stations of every room share one grid, ordered by room and then by name.
-  Each card names its room, and the header lists each room's round.
+- Stations of every room share one grid, ordered by room and then by
+  station number. In D each card shows only its station number; the room and
+  round aren't shown on the live slide.
 - Up to 16 stations must stay readable from the back of a venue on a 1080p
   screen, which is the target D is designed for. Past 24 the TV pages through
   the stations, 16 at a time, on the slide timer.
