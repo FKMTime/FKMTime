@@ -145,6 +145,13 @@ export const getPageItems = (
             description: "Fullscreen view for venue screens",
             to: "/public/tv",
         },
+        {
+            id: "page:/public/tv/live",
+            section: "Pages",
+            label: "TV live solving",
+            description: "Fullscreen live solving only, without results",
+            to: "/public/tv/live",
+        },
     ];
     return [...sections, ...tabs, ...publicScreens];
 };
