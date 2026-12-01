@@ -33,12 +33,42 @@ export interface LastSolve {
   isExtra: boolean;
 }
 
+/** The competitor's round so far, for the solves and forecast (SPEC-017) */
+export interface LiveRound {
+  eventId: string;
+  /** The WCIF round format: "a", "m", "1", "2", "3" */
+  format: string;
+  /** Counted attempts in order, as WCA encodes them; -1 DNF, -2 DNS */
+  attempts: number[];
+}
+
+/**
+ * A station whose attempt waits for a delegate (SPEC-017). Staff only: sent
+ * to the incidents room, never with the public station packets.
+ */
+export interface StationIncident {
+  espId: number | null;
+  deviceName: string;
+  attemptId: string;
+  /** When the attempt was entered, ISO 8601 */
+  createdAt: string;
+}
+
+/** A penalty the judge picked on the station, not submitted yet (SPEC-017) */
+export type PendingPenalty = 0 | 2 | -1;
+
 export interface StationInfo {
   espId: number;
   deviceName: string;
   roomId: string | null;
   personName: string | null;
   registrantId: number | null;
+  /** The competitor's WCA avatar thumbnail; null without one (SPEC-017) */
+  avatarUrl: string | null;
+  /** For record tags: national and continental records follow it */
+  countryIso2: string | null;
+  round: LiveRound | null;
+  pendingPenalty: PendingPenalty | null;
   groupId: string | null;
   time: number | null;
   inspection: number | null;
@@ -66,6 +96,8 @@ export class AppGateway {
   autoSetupEndsAt: number | null = null;
   private stations: Map<number, StationInfo> = new Map();
   private lastSolves: Map<number, LastSolve> = new Map();
+  private stationIncidents: StationIncident[] = [];
+  private attemptsChangedListeners: (() => void)[] = [];
   private logger = new Logger(`AppGateway`);
 
   /* ====================== */
@@ -342,6 +374,7 @@ export class AppGateway {
   @UseGuards(DelegateOrGrantGuard)
   async handleJoinIncidents(@ConnectedSocket() socket: Socket) {
     socket.join(`incidents`);
+    socket.emit('stationIncidents', this.stationIncidents);
   }
 
   @SubscribeMessage('leaveIncidents')
@@ -405,6 +438,7 @@ export class AppGateway {
       `New ${isTutorial ? 'tutorial ' : ''}incident on station ${deviceName} - ${competitorName}`,
     );
     // Only a tutorial call carries the flag, so real incidents are unchanged
+    this.notifyAttemptsChanged();
     this.server.to(`incidents`).emit('newIncident', {
       id: attemptId,
       deviceName,
@@ -416,6 +450,7 @@ export class AppGateway {
   // Server-side only: a tutorial incident was resolved, deleted or expired
   // (SPEC-012); the open lists refetch as after an attempt edit
   handleIncidentsChanged() {
+    this.notifyAttemptsChanged();
     this.server.to(`incidents`).emit('attemptUpdated');
   }
 
@@ -428,8 +463,32 @@ export class AppGateway {
   @SubscribeMessage('attemptUpdated')
   @UseGuards(DelegateGuard)
   handleAttemptUpdated() {
+    this.notifyAttemptsChanged();
     this.handleStatisticsUpdated();
     this.server.to(`incidents`).emit('attemptUpdated');
+  }
+
+  /**
+   * Called whenever attempts may have changed status: a new incident, an
+   * edit in the panel, a tutorial incident cleared. The station incidents
+   * service listens, so it can re-read them without the gateway depending
+   * on it
+   */
+  onAttemptsChanged(listener: () => void) {
+    this.attemptsChangedListeners.push(listener);
+  }
+
+  private notifyAttemptsChanged() {
+    this.attemptsChangedListeners.forEach((listener) => listener());
+  }
+
+  /** The stations with an unresolved attempt; sent to staff when it changes */
+  setStationIncidents(incidents: StationIncident[]) {
+    if (JSON.stringify(incidents) === JSON.stringify(this.stationIncidents)) {
+      return;
+    }
+    this.stationIncidents = incidents;
+    this.server.to(`incidents`).emit('stationIncidents', incidents);
   }
 
   /* ====================== */

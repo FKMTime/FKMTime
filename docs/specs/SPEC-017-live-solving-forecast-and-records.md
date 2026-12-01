@@ -1,6 +1,6 @@
 # SPEC-017: Live solving with avatars, a forecast, record tags and live penalties
 
-- **Status:** Draft
+- **Status:** Accepted
 - **Created:** 2026-12-01
 - **Related:** [mockup](mockups/live-solving-forecast/index.html) (preview link on
   the PR that adds it), SPEC-006 (WCA live results), SPEC-007 (stations on
@@ -136,8 +136,9 @@ each person's avatar (`person.avatar.thumbUrl`), so the import and the WCIF
 sync fill it in, with no extra WCA calls. WCA's default "missing avatar" image
 counts as no avatar. People created on site have none.
 
-The station packet (`StationInfo`, `currentTimeInfo`) gets `avatarUrl`,
-resolved with the person like `personName` is today (cached per card id). The
+The station packet (`StationInfo`, `currentTimeInfo`) gets `avatarUrl` and the
+competitor's `countryIso2` (for the record tags), resolved with the person
+like `personName` is today (cached per card id). The
 card shows it with `@/Components/ui/avatar`, falling back to initials when it's
 null or the image doesn't load, which is what happens offline. Avatars show on
 the public pages too: they are public on the WCA website.
@@ -153,8 +154,8 @@ model WcaRecord {
   eventId   String   @map("event_id")
   type      String   // "single" | "average"
   scope     String   // "world" | "continent" | "country"
-  /// Continent id ("_Europe") or country ISO2 ("PL"); null for world
-  regionId  String?  @map("region_id")
+  /// "world", a continent id ("_Europe") or a country's ISO2 ("PL")
+  regionId  String   @map("region_id")
   value     Int      // centiseconds, or the event's own unit
   fetchedAt DateTime @map("fetched_at")
 
@@ -163,9 +164,19 @@ model WcaRecord {
 }
 ```
 
-- Fetched when a competition is imported and once a day after that, while the
-  server has internet. Settings gets a "Refresh records" button and shows when
-  records were last fetched. A failed fetch keeps the previous records.
+- `regionId` is "world" rather than null for world records: PostgreSQL treats
+  nulls as distinct, so a nullable column couldn't keep world records unique.
+- Fetched when a competition is imported (not awaited: a slow WCA doesn't
+  hold up the import) and every day at 05:00 server time, while the server
+  has internet. The competition's Setup page gets a "WCA records" card that
+  shows when they were last fetched and a "Refresh records" button. A failed
+  fetch keeps the previous records and tells the person who asked.
+- `POST /records/refresh` and `GET /records/status` are for organisers and
+  delegates. `GET /records/public` needs no sign-in, as the public page and
+  the TV tag records too. It returns only the competition's events and the
+  world, the competitors' countries and their continents, with records
+  beaten at this competition applied, plus `continents`, each competitor
+  country's continent. It is cached for 30 seconds.
 - Countries map to continents through a static table in the backend, built
   from the WCA's public countries list. `Person` only has `countryIso2`.
 - A value earns a tag when it is **equal to or better than** the record. The
@@ -174,7 +185,13 @@ model WcaRecord {
 - Records set earlier at the same competition count: a value is compared with
   the stored record and with the best result already entered for that event,
   type and region in this competition. A second competitor beating the old NR
-  but not the first one's new NR gets no tag.
+  but not the first one's new NR gets no tag. FMC and multi-blind are left
+  out of this comparison, as their encoded values aren't plain times; their
+  stored records still apply.
+- Results here only lower records the WCA already has. Before any records
+  were fetched (an offline venue at import), nothing is tagged, so a first
+  result is never taken for a world record. A country with no record in an
+  event gets one from its first result here: that is a national record.
 - Entered singles and final averages get a solid tag. A projected average,
   BPA or WPA gets only the tag's coloured letters, with no box, because
   nothing is set yet.
@@ -195,8 +212,10 @@ round: {
 ```
 
 The backend keeps it with the cumulative limit lookup it already does per
-packet (`SocketService.handleCurrentTimeInfo`), cached per person and round and
-dropped when an attempt for that result is entered, edited or resolved.
+packet (`SocketService.handleCurrentTimeInfo`), cached per person and round
+for 5 seconds. Entering an attempt from a station drops the entry, so the
+next packet counts it; an edit or a resolution in the panel shows within the
+5 seconds.
 Replaced attempts and extras follow the same rules as the result itself:
 the strip shows what counts.
 
@@ -257,12 +276,16 @@ behind a version check like `timerRunning`.
 Today `LiveSolving.tsx` keeps incident devices in local state, adds one on
 `newIncident` and removes it on the device's next `currentTimeInfo`. Instead:
 
-- `StationInfo` gets `incident: { attemptId: string; createdAt: string } |
-  null`: the device's newest attempt with status `UNRESOLVED`. The backend
-  sends it in `currentStations` and every packet, so a page opened later
+- The backend sends a `stationIncidents` event to the `incidents` room, which
+  only staff can join: a list of `{ espId, deviceName, attemptId, createdAt }`
+  with each station's newest attempt with status `UNRESOLVED`. It is not on
+  `StationInfo`, because anyone can join live solving without signing in.
+  Joining the incidents room sends the current list, so a page opened later
   shows it too.
-- Resolving the attempt (any path that moves it out of `UNRESOLVED`) emits the
-  station again with `incident: null`.
+- The list is read again whenever the gateway hears attempts may have changed
+  (a new incident, the panel's `attemptUpdated`, a tutorial incident cleared),
+  and every 5 seconds for any other path that resolves one. It is sent only
+  when it changes, so resolving an attempt takes the station off the list.
 - The card keeps a 2 px red border and pulses (`incident-pulse`, infinite)
   until then. With reduced motion it gets a steady red tint instead. The alert
   sound plays once, on `newIncident`, as today.
@@ -291,8 +314,8 @@ Today `LiveSolving.tsx` keeps incident devices in local state, adds one on
 - [ ] With new firmware, a +2 or DNF picked on the station shows on the board
       within a second, before submitting; with old firmware nothing changes.
 - [ ] An incident's card pulses until the attempt is resolved, through any
-      number of station packets and a page reload, and stops within a second
-      of resolving.
+      number of station packets and a page reload, and stops as soon as the
+      panel resolves it (within 5 seconds for any other path).
 - [ ] Reduced motion: no pulsing, a steady tint.
 - [ ] `/public/tv` and `/public/tv/live` open in light mode on a browser whose
       stored panel theme is dark, and in dark with `?theme=dark`; the panel

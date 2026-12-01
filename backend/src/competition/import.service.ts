@@ -1,9 +1,10 @@
 import { forwardRef, HttpException, Inject } from '@nestjs/common';
 import { ADMIN_WCA_USER_IDS } from 'src/constants';
 import { DbService } from 'src/db/db.service';
+import { RecordsService } from 'src/records/records.service';
 import { SocketController } from 'src/socket/socket.controller';
 import { assertWcaCompetitionFound, WcaService } from 'src/wca/wca.service';
-import { wcifRoleToAttendanceRole } from 'src/wcif-helpers';
+import { avatarUrlFromWcif, wcifRoleToAttendanceRole } from 'src/wcif-helpers';
 import { Assignment, Person } from 'wcif-helpers';
 import { getGroupInfoByActivityId } from 'wcif-helpers';
 
@@ -20,6 +21,7 @@ export class ImportService {
     private readonly wcaService: WcaService,
     @Inject(forwardRef(() => SocketController))
     private readonly socketController: SocketController,
+    private readonly recordsService: RecordsService,
   ) {}
 
   async importCompetition(wcaId: string, userId: string) {
@@ -137,6 +139,7 @@ export class ImportService {
           wcaRegistrationId: person.registration?.wcaRegistrationId ?? null,
           gender: person.gender,
           countryIso2: person.countryIso2,
+          avatarUrl: avatarUrlFromWcif(person),
           canCompete: person.registration && person.registration.isCompeting,
           birthdate: person.wcaId
             ? null
@@ -188,6 +191,9 @@ export class ImportService {
       data: rooms,
     });
     await this.socketController.sendServerStatus();
+    // Not awaited: the import is done, and a WCA that's slow or down only
+    // means the records come with the daily refresh or the Setup button
+    void this.recordsService.refreshQuietly();
     return competition;
   }
 }

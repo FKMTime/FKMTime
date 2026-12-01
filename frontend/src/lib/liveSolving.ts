@@ -13,6 +13,15 @@ export interface LastSolve {
     isExtra: boolean;
 }
 
+/** The competitor's round so far, for the solves and forecast (SPEC-017) */
+export interface LiveRound {
+    eventId: string;
+    /** The WCIF round format: "a", "m", "1", "2", "3" */
+    format: string;
+    /** Counted attempts in order, as WCA encodes them; -1 DNF, -2 DNS */
+    attempts: number[];
+}
+
 export interface StationInfo {
     espId: number;
     deviceName: string;
@@ -20,6 +29,15 @@ export interface StationInfo {
     roomId: string | null;
     personName: string | null;
     registrantId: number | null;
+    // SPEC-017, sent by the backend; the board starts using them in the
+    // layout PRs, so they're optional until then
+    /** The competitor's WCA avatar thumbnail; null without one */
+    avatarUrl?: string | null;
+    /** National and continental records follow it */
+    countryIso2?: string | null;
+    round?: LiveRound | null;
+    /** The judge's pick before submitting: 0, 2 (+2) or -1 (DNF) */
+    pendingPenalty?: 0 | 2 | -1 | null;
     groupId: string | null;
     // Milliseconds, as reported by the station
     time: number | null;

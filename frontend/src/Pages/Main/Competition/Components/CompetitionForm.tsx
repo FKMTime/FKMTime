@@ -40,6 +40,7 @@ import IntegratedLiveConnection from "./IntegratedLiveConnection";
 import ResultsDestination from "./ResultsDestination";
 import Scoretakers from "./Scoretakers";
 import SettingsCard from "./SettingsCard";
+import WcaRecords from "./WcaRecords";
 
 /** Which of the two parts of the settings, each with its own endpoint */
 export interface SettingsParts {
@@ -324,6 +325,9 @@ const CompetitionForm = ({
                                     )}
                                 />
                             </SettingsCard>
+                        )}
+                        {useDevices && isOrganizerOrDelegate() && (
+                            <WcaRecords />
                         )}
                         <SettingsCard
                             title="Devices"

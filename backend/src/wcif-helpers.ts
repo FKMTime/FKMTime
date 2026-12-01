@@ -3,6 +3,7 @@ import {
   Competition,
   getActivityInfoFromScheduleWithRoom,
   getEventInfoFromWcif,
+  Person,
 } from 'wcif-helpers';
 
 import { roundFormatMap } from './constants';
@@ -82,6 +83,16 @@ export const getFirstGroupInRoom = (
   if (!round) return null;
   const [firstGroup] = [...round.childActivities].sort(byStartTime);
   return firstGroup?.activityCode ?? `${round.activityCode}-g1`;
+};
+
+/**
+ * A person's WCA avatar thumbnail, or null without one: newcomers, and
+ * everyone the WCA shows its default "missing avatar" picture for (SPEC-017)
+ */
+export const avatarUrlFromWcif = (person: Pick<Person, 'avatar'>) => {
+  const url = person.avatar?.thumbUrl;
+  if (!url || url.includes('missing_avatar')) return null;
+  return url;
 };
 
 export const getMaxAttempts = (roundFormat: string) => {

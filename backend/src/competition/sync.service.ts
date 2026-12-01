@@ -3,7 +3,7 @@ import { DbService } from 'src/db/db.service';
 import { isUnofficialEvent } from 'src/events';
 import { PersonService } from 'src/person/person.service';
 import { assertWcaCompetitionFound, WcaService } from 'src/wca/wca.service';
-import { wcifRoleToAttendanceRole } from 'src/wcif-helpers';
+import { avatarUrlFromWcif, wcifRoleToAttendanceRole } from 'src/wcif-helpers';
 import { Assignment, Person } from 'wcif-helpers';
 import { getGroupInfoByActivityId } from 'wcif-helpers';
 
@@ -18,6 +18,7 @@ type PersonSyncData = {
   wcaId: string | null;
   gender: string;
   countryIso2: string;
+  avatarUrl: string | null;
   birthdate?: Date | null;
 };
 
@@ -84,6 +85,7 @@ export class SyncService {
           wcaId: person.wcaId,
           gender: person.gender,
           countryIso2: person.countryIso2,
+          avatarUrl: avatarUrlFromWcif(person),
           birthdate: person.wcaId
             ? null
             : person.birthdate && new Date(person.birthdate),
@@ -108,6 +110,7 @@ export class SyncService {
           wcaId: person.wcaId,
           gender: person.gender,
           countryIso2: person.countryIso2,
+          avatarUrl: avatarUrlFromWcif(person),
         }));
     }
 

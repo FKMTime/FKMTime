@@ -19,7 +19,13 @@ describe('SocketService', () => {
       type: DeviceType.STATION,
       roomId: 'room-1',
     };
-    const person = { id: 'person-1', name: 'Alex Example', registrantId: 12 };
+    const person = {
+      id: 'person-1',
+      name: 'Alex Example',
+      registrantId: 12,
+      countryIso2: 'PL',
+      avatarUrl: 'https://avatars.example.com/alex-thumb.jpg',
+    };
     const wcif = {
       events: [
         {
@@ -27,6 +33,7 @@ describe('SocketService', () => {
           rounds: [
             {
               id: '333bf-r1',
+              format: '3',
               timeLimit: {
                 centiseconds: 60000,
                 cumulativeRoundIds: ['333bf-r1'],
@@ -52,7 +59,10 @@ describe('SocketService', () => {
       person: Record<string, jest.Mock>;
       competition: Record<string, jest.Mock>;
     };
-    let resultService: { getCumulativeSumForMultipleRounds: jest.Mock };
+    let resultService: {
+      getCumulativeSumForMultipleRounds: jest.Mock;
+      getLiveRoundAttempts: jest.Mock;
+    };
     let resultFromDeviceService: { enterAttempt: jest.Mock };
     let appGateway: Record<string, jest.Mock>;
     let deviceService: DeviceService;
@@ -82,6 +92,7 @@ describe('SocketService', () => {
       };
       resultService = {
         getCumulativeSumForMultipleRounds: jest.fn().mockResolvedValue(15000),
+        getLiveRoundAttempts: jest.fn().mockResolvedValue([9876, -1]),
       };
       resultFromDeviceService = {
         enterAttempt: jest.fn().mockResolvedValue({}),
@@ -150,6 +161,10 @@ describe('SocketService', () => {
         roomId: 'room-1',
         personName: 'Alex Example',
         registrantId: 12,
+        avatarUrl: 'https://avatars.example.com/alex-thumb.jpg',
+        countryIso2: 'PL',
+        round: { eventId: '333bf', format: '3', attempts: [9876, -1] },
+        pendingPenalty: null,
         groupId: '333bf-r1-g1',
         time: 1234,
         inspection: 5000,
@@ -168,6 +183,46 @@ describe('SocketService', () => {
         resultService.getCumulativeSumForMultipleRounds,
       ).toHaveBeenCalledWith('person-1', ['333bf-r1']);
     });
+
+    it("sends the competitor's round so far (SPEC-017)", async () => {
+      await service.handleCurrentTimeInfo(update);
+
+      expect(resultService.getLiveRoundAttempts).toHaveBeenCalledWith(
+        'person-1',
+        '333bf-r1',
+      );
+    });
+
+    it('sends no round or avatar without a competitor', async () => {
+      await service.handleCurrentTimeInfo({ espId: 7, time: 4200 });
+
+      expect(appGateway.broadcastCurrentTimeInfo).toHaveBeenCalledWith(
+        expect.objectContaining({
+          avatarUrl: null,
+          countryIso2: null,
+          round: null,
+        }),
+      );
+      expect(resultService.getLiveRoundAttempts).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      [2, 2],
+      [-1, -1],
+      [0, 0],
+      [5, null],
+      [undefined, null],
+      [null, null],
+    ])(
+      "passes the judge's penalty %p on as %p before submitting (SPEC-017)",
+      async (penalty, pendingPenalty) => {
+        await service.handleCurrentTimeInfo({ ...update, penalty });
+
+        expect(appGateway.broadcastCurrentTimeInfo).toHaveBeenCalledWith(
+          expect.objectContaining({ pendingPenalty }),
+        );
+      },
+    );
 
     it('forwards the running flags the station reports', async () => {
       await service.handleCurrentTimeInfo({

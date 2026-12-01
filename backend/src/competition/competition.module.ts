@@ -4,6 +4,7 @@ import { AuthModule } from 'src/auth/auth.module';
 import { DbModule } from 'src/db/db.module';
 import { DeviceModule } from 'src/device/device.module';
 import { PersonModule } from 'src/person/person.module';
+import { RecordsModule } from 'src/records/records.module';
 import { ResultModule } from 'src/result/result.module';
 
 import { IntegratedLiveController } from '../integrated-live/integratedLive.controller';
@@ -38,6 +39,7 @@ import { SyncService } from './sync.service';
   imports: [
     AuthModule,
     WcaModule,
+    RecordsModule,
     DbModule,
     forwardRef(() => SocketModule),
     forwardRef(() => ResultModule),
