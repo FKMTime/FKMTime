@@ -22,6 +22,7 @@
     "test:debug": "node --experimental-vm-modules --inspect-brk -r tsconfig-paths/register -r ts-node/register node_modules/.bin/jest --runInBand",
     "test:e2e": "node --experimental-vm-modules node_modules/jest/bin/jest.js --config ./test/jest-e2e.json --runInBand",
     "test:scripts": "node --test scripts/*.test.mjs",
+    "test:schema-history": "node --experimental-vm-modules node_modules/jest/bin/jest.js --config ./test/jest-e2e.json --runInBand --testRegex \"history-spec\\.ts$\"",
     "prisma-seed": "ts-node prisma/seed/seed.ts",
     "prisma:seed-test": "ts-node prisma/seed/seed-test.ts --env-file .env.test",
     "prisma:reset": "npx prisma db push --force-reset"

@@ -9,7 +9,11 @@ import { SocketController } from '../socket/socket.controller';
 import { LIVE_LOOKUP_TTL_MS, TtlCache } from '../ttl-cache';
 import { DeviceDto } from './dto/device.dto';
 import { DeviceConnectedDto } from './dto/deviceConnected.dto';
-import { RequestToConnectDto } from './dto/requestToConnect.dto';
+import {
+  DeviceRequest,
+  isWellFormedConnectRequest,
+  RequestToConnectDto,
+} from './dto/requestToConnect.dto';
 import { SetCustomRoundDto } from './dto/setCustomRound.dto';
 import { UpdateBatteryPercentageDto } from './dto/updateBatteryPercentage.dto';
 import { UploadFirmwareDto } from './dto/uploadFirmware.dto';
@@ -202,6 +206,13 @@ export class DeviceService {
   }
 
   async requestToConnect(data: RequestToConnectDto) {
+    if (!isWellFormedConnectRequest(data)) {
+      return {
+        message: 'Invalid connect request',
+        status: 400,
+        error: true,
+      };
+    }
     const existing = await this.prisma.device.findFirst({
       where: {
         espId: data.espId,
@@ -219,13 +230,25 @@ export class DeviceService {
         error: true,
       };
     }
+    // Pass on only the fields a device sends: existingDevice is set below from
+    // the database, never by the device. hw goes on as text, which is how the
+    // panel reads it
+    const request: DeviceRequest = {
+      espId: data.espId,
+      signKey: data.signKey,
+      type: data.type,
+      hw: typeof data.hw === 'string' ? data.hw : '',
+    };
     // A reset device comes back with a new sign key, and a retired one asks again
     // when it is turned on. Both are reconnected to their existing row, so the
     // attempts they recorded keep their station
     this.appGateway.handleDeviceRequest(
       existing
-        ? { ...data, existingDevice: { id: existing.id, name: existing.name } }
-        : data,
+        ? {
+            ...request,
+            existingDevice: { id: existing.id, name: existing.name },
+          }
+        : request,
     );
     return {
       message: 'Request sent',
