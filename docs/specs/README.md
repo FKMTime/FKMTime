@@ -70,3 +70,4 @@ Clickable design mockups, for trying options before building them, live in
 | [SPEC-013](SPEC-013-group-delegate-access.md) | Delegate access for one group | Implemented |
 | [SPEC-015](SPEC-015-no-free-delegate-alert.md) | Warning when no delegate is free for a group | Implemented |
 | [SPEC-016](SPEC-016-stage-lead-rooms.md) | Stage leads for one room | Implemented |
+| [SPEC-018](SPEC-018-router-bluetooth-status.md) | Router Bluetooth status next to auto setup | Draft |
