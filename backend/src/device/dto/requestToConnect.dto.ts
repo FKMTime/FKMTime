@@ -28,3 +28,11 @@ export type DeviceRequest = Omit<RequestToConnectDto, 'hw'> & {
   hw: string;
   existingDevice?: { id: string; name: string };
 };
+
+/** Requests arrive over the station socket unvalidated. espId is a database
+ * lookup key, so a filter object there would let a device pick which stored
+ * device it is matched with */
+export const isWellFormedConnectRequest = (data: RequestToConnectDto) =>
+  Number.isInteger(data.espId) &&
+  Number.isInteger(data.signKey) &&
+  Object.values<unknown>(DeviceType).includes(data.type);

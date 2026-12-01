@@ -303,6 +303,50 @@ describe('DeviceService', () => {
     });
 
     it.each([
+      ['a missing ESP id', { espId: undefined }],
+      ['an ESP id that is text', { espId: '456' }],
+      ['an ESP id that is a filter', { espId: { gt: 0 } }],
+      ['a sign key that is text', { signKey: '789' }],
+      ['an unknown type', { type: 'TIMER' }],
+    ])('refuses a request with %s', async (_, overrides) => {
+      jest.spyOn(dbService.device, 'findFirst');
+      jest.spyOn(appGateway, 'handleDeviceRequest').mockImplementation();
+
+      const result = await service.requestToConnect({
+        espId: 456,
+        signKey: 789,
+        type: 'STATION',
+        hw: 'v4',
+        ...overrides,
+      } as any);
+
+      expect(result).toMatchObject({ status: 400, error: true });
+      expect(dbService.device.findFirst).not.toHaveBeenCalled();
+      expect(appGateway.handleDeviceRequest).not.toHaveBeenCalled();
+    });
+
+    it('ignores a device that names the device it reconnects as', async () => {
+      jest.spyOn(dbService.device, 'findFirst').mockResolvedValue(null);
+      jest.spyOn(appGateway, 'handleDeviceRequest').mockImplementation();
+
+      await service.requestToConnect({
+        espId: 456,
+        signKey: 789,
+        type: 'STATION' as any,
+        hw: 'v4',
+        existingDevice: { id: 'device-3', name: 'Station 3' },
+        extra: 'not for the panel',
+      } as any);
+
+      expect(appGateway.handleDeviceRequest).toHaveBeenCalledWith({
+        espId: 456,
+        signKey: 789,
+        type: 'STATION',
+        hw: 'v4',
+      });
+    });
+
+    it.each([
       ['missing', undefined],
       ['a number', 5],
       ['null', null],
