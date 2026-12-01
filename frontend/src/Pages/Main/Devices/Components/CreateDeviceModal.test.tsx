@@ -35,7 +35,7 @@ describe("CreateDeviceModal for a station asking to join", () => {
         renderModal(stationReporting("v9"));
 
         expect(screen.getByRole("alert").textContent).toContain(
-            "This server doesn't support V9 stations yet"
+            "This server doesn't support V9 devices yet"
         );
         expect(screen.queryByRole("button", { name: "Add" })).toBeNull();
     });
@@ -44,8 +44,25 @@ describe("CreateDeviceModal for a station asking to join", () => {
         renderModal(stationReporting(""));
 
         expect(screen.getByRole("alert").textContent).toContain(
-            "This station didn't say which hardware it is"
+            "This device didn't say which hardware it is"
         );
         expect(screen.queryByRole("button", { name: "Add" })).toBeNull();
+    });
+
+    it("says to update the firmware when the request has no hardware at all", () => {
+        renderModal({ ...stationReporting(""), hw: undefined });
+
+        expect(screen.getByRole("alert").textContent).toContain(
+            "This device didn't say which hardware it is"
+        );
+    });
+
+    it("calls an attendance device a device, not a station", () => {
+        renderModal({
+            ...stationReporting("v9"),
+            type: AvailableDeviceType.STAFF_ATTENDANCE,
+        });
+
+        expect(screen.getByRole("alert").textContent).not.toMatch(/station/i);
     });
 });

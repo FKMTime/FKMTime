@@ -66,7 +66,10 @@ const CreateDeviceModal = ({
 
     // A device asking to be added reports its own hardware, which this
     // server may be too old to know
-    const reportedHw = deviceToAdd?.hw.toUpperCase();
+    // Station messages aren't validated on the way in: hw may be missing
+    const reportedHw = deviceToAdd
+        ? (deviceToAdd.hw ?? "").toUpperCase()
+        : undefined;
     const unsupportedHw =
         reportedHw !== undefined &&
         !Object.values<string>(HardwareVersion).includes(reportedHw);
@@ -102,13 +105,13 @@ const CreateDeviceModal = ({
                     <TriangleAlert aria-hidden />
                     <AlertTitle>
                         {reportedHw
-                            ? `This server doesn't support ${reportedHw} stations yet`
-                            : "This station didn't say which hardware it is"}
+                            ? `This server doesn't support ${reportedHw} devices yet`
+                            : "This device didn't say which hardware it is"}
                     </AlertTitle>
                     <AlertDescription>
                         {reportedHw
-                            ? "Update the server, then add the station again."
-                            : "Update the station's firmware, then add it again."}
+                            ? "Update the server, then add the device again."
+                            : "Update the device's firmware, then add it again."}
                     </AlertDescription>
                 </Alert>
             ) : rooms.length ? (

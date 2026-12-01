@@ -742,7 +742,8 @@ export interface AvailableDevice {
     espId: number;
     signKey: number;
     type: AvailableDeviceType;
-    hw: string;
+    /** Missing when the device's firmware doesn't report its hardware */
+    hw?: string;
     /** Set when a device already in the database asks to connect again */
     existingDevice?: { id: string; name: string };
 }
