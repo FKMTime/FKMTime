@@ -67,7 +67,8 @@ applies to all four; picking one is an open question.
 Status words appear only where the time doesn't already say it. A running
 green time is solving, a stopped one is finished, and no time means the
 competitor is between solves, so those get no label. "Inspection", "Offline"
-and "Waiting for competitor" stay.
+and "Waiting for competitor" stay. Inspection counts with centiseconds, like
+the solve time ("12.50", not "12"), in the inspection colour.
 
 A name longer than 20 characters is shown with the first name as an initial:
 "Wilhelmina Castellanos-Brightwater" becomes "W. Castellanos-Brightwater". If
