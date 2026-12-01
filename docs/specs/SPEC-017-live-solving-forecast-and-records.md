@@ -185,6 +185,13 @@ unit tested):
 | Mo3 | 3 | **Mean** |
 | Bo1–Bo3 | any | the best single, no forecast |
 
+On the TV (layout D) the forecast is one value beside the time, read from a
+distance as "what average is still possible": **Avg 6.40–6.82** after four
+solves (BPA–WPA), **Avg ~12.33** after three, **Avg 10.64** once final. A
+record tag after it follows the best end of the range. The staff and public
+pages keep BPA and WPA spelled out. The mockup's toggle on D switches between
+this and two BPA/WPA lines for comparison.
+
 The current solve's slot is dashed and reads "now". Station layout changes
 nothing else: offline stations and stations with no competitor show no strip.
 
@@ -275,6 +282,8 @@ Today `LiveSolving.tsx` keeps incident devices in local state, adds one on
 
 ## Open questions
 
+- On the TV, the forecast as one "Avg 6.40–6.82" value, or BPA and WPA on
+  two lines? This spec proposes the single value.
 - Which layout: A (today's card plus a solves strip), B (results rows), C (TV,
   avatar on top) or D (TV, avatar beside the name)? One option is A for the
   staff and public pages and D for the TV. C gets noticeably smaller than D at
