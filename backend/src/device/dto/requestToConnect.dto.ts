@@ -1,4 +1,4 @@
-import { IsEnum, IsInt, IsString } from 'class-validator';
+import { IsEnum, IsInt, IsOptional, IsString } from 'class-validator';
 
 enum DeviceType {
   STATION = 'STATION',
@@ -14,12 +14,17 @@ export class RequestToConnectDto {
   @IsEnum(DeviceType)
   type: DeviceType;
 
+  /** Missing on firmware that doesn't report its hardware. Requests arrive
+   * over the station socket, where these decorators aren't applied */
+  @IsOptional()
   @IsString()
-  hw: string;
+  hw?: unknown;
 }
 
 /** A connect request waiting for approval. existingDevice is set when a device
  * already in the database asks again, e.g. after a reset gave it a new sign key */
-export type DeviceRequest = RequestToConnectDto & {
+export type DeviceRequest = Omit<RequestToConnectDto, 'hw'> & {
+  /** Empty when the device reported no hardware, or something other than text */
+  hw: string;
   existingDevice?: { id: string; name: string };
 };
