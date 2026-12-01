@@ -86,6 +86,9 @@ than about six stations scrolls off the bottom, where nobody can scroll.
 - Each card is a CSS size container, and everything inside it (avatar, name,
   time, solves, forecast) is sized in container units (`cqh`/`cqw`). One card
   design reads the same at 4 or 16 stations, only smaller.
+- The time's type gets smaller as the time gets longer ("12.34", then
+  "1:12.34", then "10:00.00"), so a long solve never runs into the forecast
+  beside it.
 - Stations of every room share one grid, ordered by room and then by name.
   Each card names its room, and the header lists each room's round.
 - Up to 16 stations must stay readable from the back of a venue on a 1080p
