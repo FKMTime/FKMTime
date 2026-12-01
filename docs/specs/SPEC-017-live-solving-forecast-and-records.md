@@ -121,6 +121,12 @@ than about six stations scrolls off the bottom, where nobody can scroll.
   name, so the eye goes to what is happening.
 - A station without a competitor, or offline, is a dashed outline with only
   its number, large and faint, and "Offline" or "Free" under it.
+- The TV opens in light mode. Today it follows the panel's theme, which
+  starts dark and is stored per browser, so a laptop used for the panel puts
+  the TV in dark too. The `/public/tv` routes ignore the stored choice and use
+  light; `?theme=dark` in the TV's URL is the way to ask for dark, since
+  nobody can reach a toggle on a projector. The panel's own default stays
+  dark.
 - Incidents never show on the TV, as today.
 
 ### Avatars
@@ -288,6 +294,9 @@ Today `LiveSolving.tsx` keeps incident devices in local state, adds one on
       number of station packets and a page reload, and stops within a second
       of resolving.
 - [ ] Reduced motion: no pulsing, a steady tint.
+- [ ] `/public/tv` and `/public/tv/live` open in light mode on a browser whose
+      stored panel theme is dark, and in dark with `?theme=dark`; the panel
+      keeps its stored theme afterwards.
 - [ ] The TV's live solving slide never scrolls, at 1280×720, 1920×1080 and
       a smaller window, with 1, 8, 16 and 24 stations; `fitGrid` is unit
       tested for those counts.
