@@ -170,7 +170,10 @@ iterating; leave the full run to CI.
   with `prisma db push`. The image has no Prisma CLI: it applies SQL generated
   from the schema (`backend/scripts/schema-sql.mjs`) at boot
   (`src/db/apply-schema.ts`), and upgrades in place a database an instance
-  pulled a new image onto mid-competition. So keep changes additive: new
+  pulled a new image onto mid-competition. A database an older image set up
+  with `prisma db push` has no recorded version; it is adopted by matching its
+  tables against each schema since the Prisma 7 upgrade
+  (`npm run test:schema-history`, needs the git history). So keep changes additive: new
   tables, optional columns, columns with a default, new enum values. CI
   (`schema.yml`) fails a change that drops data or can fail on existing rows
   unless the PR has the `schema-data-loss` label. A rename loses the column's

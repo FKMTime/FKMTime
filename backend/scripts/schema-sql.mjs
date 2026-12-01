@@ -6,9 +6,14 @@
 //   node scripts/schema-sql.mjs create     prisma/sql/create.sql and version
 //   node scripts/schema-sql.mjs create <ref> <dir>
 //                                          the same for the schema at <ref>
-//   node scripts/schema-sql.mjs upgrades   prisma/sql/from-<version>.sql for
-//                                          every earlier schema.prisma since
-//                                          FIRST_COMMIT; needs git history
+//   node scripts/schema-sql.mjs upgrades   for every earlier schema.prisma
+//                                          since FIRST_COMMIT,
+//                                          prisma/sql/from-<version>.sql and
+//                                          prisma/sql/shape-<version>.sql;
+//                                          needs git history
+//   node scripts/schema-sql.mjs history <dir>
+//                                          writes every schema.prisma since
+//                                          FIRST_COMMIT as <dir>/<version>.prisma
 //   node scripts/schema-sql.mjs unsafe <ref>
 //                                          lists what the change from <ref>'s
 //                                          schema could break on a live
@@ -16,6 +21,9 @@
 //
 // A version is the SHA-256 of schema.prisma, so the same file always has the
 // same version wherever it is built.
+//
+// SCHEMA_SQL_DIR sets where create and upgrades write, as it sets where
+// apply-schema reads.
 
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -24,13 +32,16 @@ import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-// The last commit on main before databases recorded their schema version. No
-// database can be on a version older than the schema here.
-const FIRST_COMMIT = '600f6136f7b1ebe76b67db6226c702e59c49bbc0';
+// The oldest schema a database can be upgraded from: the upgrade to Prisma 7.
+// Databases have recorded their version only since 600f6136, but images before
+// it set theirs up with `prisma db push`, and apply-schema adopts those by
+// their shape (shape-<version>.sql). Older schemas are in Prisma 5's syntax,
+// which this CLI can't read; a database from then has to start fresh.
+const FIRST_COMMIT = 'e5576a5acc3cbb96018bcc036f973a49f043036c';
 
 const backend = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const schemaPath = join(backend, 'prisma/schema.prisma');
-const outDir = join(backend, 'prisma/sql');
+const outDir = resolve(process.env.SCHEMA_SQL_DIR ?? join(backend, 'prisma/sql'));
 const prismaBin = join(backend, 'node_modules/prisma/build/index.js');
 
 const versionOf = (schema) => createHash('sha256').update(schema).digest('hex');
@@ -81,23 +92,24 @@ const schemaAt = (commit) => {
   return git('show', `${commit}:${repoPath}`);
 };
 
+/** The SQL that builds schema `schema` in an empty database */
+const createSql = (schema) =>
+  withSchemaFiles([schema], ([path]) => migrateDiff(['--from-empty'], ['--to-schema', path]));
+
 /** With a ref and a directory, writes the schema as it was at that ref */
 function create(ref, dir = outDir) {
   const schema = ref ? schemaAt(ref) : readFileSync(schemaPath, 'utf8');
   mkdirSync(dir, { recursive: true });
-  const createSql = withSchemaFiles([schema], ([path]) =>
-    migrateDiff(['--from-empty'], ['--to-schema', path]),
-  );
-  writeFileSync(join(dir, 'create.sql'), createSql);
+  writeFileSync(join(dir, 'create.sql'), createSql(schema));
   writeFileSync(join(dir, 'version'), `${versionOf(schema)}\n`);
 }
 
-function upgrades() {
+/** Every schema.prisma since FIRST_COMMIT other than the current one, by version */
+function earlierSchemas() {
   if (git('rev-parse', '--is-shallow-repository').trim() === 'true') {
     throw new Error('Needs the full git history: check out with fetch-depth: 0');
   }
-  const current = readFileSync(schemaPath, 'utf8');
-  const currentVersion = versionOf(current);
+  const currentVersion = versionOf(readFileSync(schemaPath, 'utf8'));
   const commits = [
     FIRST_COMMIT,
     ...git('log', '--format=%H', `${FIRST_COMMIT}..HEAD`, '--', schemaPath)
@@ -110,11 +122,32 @@ function upgrades() {
     const version = versionOf(schema);
     if (version !== currentVersion) earlier.set(version, schema);
   }
+  return earlier;
+}
+
+// For each earlier version, the upgrade to this one, and its shape: what
+// `prisma db push` built for it, which images before 600f6136 ran at every
+// start. apply-schema compares a database with no recorded version against
+// the shapes to find the version it is on.
+function upgrades() {
+  const current = readFileSync(schemaPath, 'utf8');
+  const earlier = earlierSchemas();
   mkdirSync(outDir, { recursive: true });
   for (const [version, schema] of earlier) {
     writeFileSync(join(outDir, `from-${version}.sql`), upgradeSql(schema, current));
+    writeFileSync(join(outDir, `shape-${version}.sql`), createSql(schema));
   }
   console.log(`Wrote ${earlier.size} upgrade script(s) to ${relative(backend, outDir)}`);
+}
+
+/** Writes each earlier schema.prisma and the current one, for tests that `db push` them */
+function history(dir) {
+  if (!dir) throw new Error('Usage: schema-sql.mjs history <dir>');
+  mkdirSync(dir, { recursive: true });
+  const current = readFileSync(schemaPath, 'utf8');
+  for (const [version, schema] of [...earlierSchemas(), [versionOf(current), current]]) {
+    writeFileSync(join(dir, `${version}.prisma`), schema);
+  }
 }
 
 // What a statement does that can lose data or fail on a database that already
@@ -157,7 +190,7 @@ function unsafe(ref) {
   process.exitCode = 2;
 }
 
-const commands = { create, upgrades, unsafe };
+const commands = { create, upgrades, history, unsafe };
 const [command, ...args] = process.argv.slice(2);
 if (import.meta.url === `file://${process.argv[1]}`) {
   if (!commands[command]) {
