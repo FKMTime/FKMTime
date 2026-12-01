@@ -302,6 +302,27 @@ describe('DeviceService', () => {
       expect(appGateway.handleDeviceRequest).toHaveBeenCalledWith(requestData);
     });
 
+    it('ignores a device that names the device it reconnects as', async () => {
+      jest.spyOn(dbService.device, 'findFirst').mockResolvedValue(null);
+      jest.spyOn(appGateway, 'handleDeviceRequest').mockImplementation();
+
+      await service.requestToConnect({
+        espId: 456,
+        signKey: 789,
+        type: 'STATION' as any,
+        hw: 'v4',
+        existingDevice: { id: 'device-3', name: 'Station 3' },
+        extra: 'not for the panel',
+      } as any);
+
+      expect(appGateway.handleDeviceRequest).toHaveBeenCalledWith({
+        espId: 456,
+        signKey: 789,
+        type: 'STATION',
+        hw: 'v4',
+      });
+    });
+
     it.each([
       ['missing', undefined],
       ['a number', 5],

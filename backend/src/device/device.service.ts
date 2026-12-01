@@ -9,7 +9,7 @@ import { SocketController } from '../socket/socket.controller';
 import { LIVE_LOOKUP_TTL_MS, TtlCache } from '../ttl-cache';
 import { DeviceDto } from './dto/device.dto';
 import { DeviceConnectedDto } from './dto/deviceConnected.dto';
-import { RequestToConnectDto } from './dto/requestToConnect.dto';
+import { DeviceRequest, RequestToConnectDto } from './dto/requestToConnect.dto';
 import { SetCustomRoundDto } from './dto/setCustomRound.dto';
 import { UpdateBatteryPercentageDto } from './dto/updateBatteryPercentage.dto';
 import { UploadFirmwareDto } from './dto/uploadFirmware.dto';
@@ -219,8 +219,15 @@ export class DeviceService {
         error: true,
       };
     }
-    // Nothing validates the socket message, and the panel reads hw as text
-    const request = { ...data, hw: typeof data.hw === 'string' ? data.hw : '' };
+    // Nothing validates the socket message: pass on only the fields a device
+    // sends, so existingDevice comes from the database and never from the device,
+    // and hw as text, which is how the panel reads it
+    const request: DeviceRequest = {
+      espId: data.espId,
+      signKey: data.signKey,
+      type: data.type,
+      hw: typeof data.hw === 'string' ? data.hw : '',
+    };
     // A reset device comes back with a new sign key, and a retired one asks again
     // when it is turned on. Both are reconnected to their existing row, so the
     // attempts they recorded keep their station
