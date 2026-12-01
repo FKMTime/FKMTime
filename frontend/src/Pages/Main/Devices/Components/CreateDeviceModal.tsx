@@ -1,7 +1,9 @@
+import { TriangleAlert } from "lucide-react";
 import { useState } from "react";
 
 import { Modal } from "@/Components/Modal";
 import ModalLoading from "@/Components/ModalLoading";
+import { Alert, AlertDescription, AlertTitle } from "@/Components/ui/alert";
 import { useDialogError } from "@/hooks/useDialogError";
 import { useLiveQuery } from "@/hooks/useLiveQuery";
 import { createDevice } from "@/lib/devices";
@@ -62,9 +64,14 @@ const CreateDeviceModal = ({
         setIsLoading(false);
     };
 
-    // A device asking to be added reports its own hardware
+    // A device asking to be added reports its own hardware, which this
+    // server may be too old to know
+    const reportedHw = deviceToAdd?.hw.toUpperCase();
+    const unsupportedHw =
+        reportedHw !== undefined &&
+        !Object.values<string>(HardwareVersion).includes(reportedHw);
     const availableHwVersions: HardwareVersion[] = deviceToAdd
-        ? [deviceToAdd.hw.toUpperCase() as HardwareVersion]
+        ? [reportedHw as HardwareVersion]
         : Object.values(HardwareVersion);
 
     const defaultValues: DeviceData = {
@@ -90,7 +97,21 @@ const CreateDeviceModal = ({
             onClose={onClose}
             title="Create device"
         >
-            {rooms.length ? (
+            {unsupportedHw ? (
+                <Alert variant="warning">
+                    <TriangleAlert aria-hidden />
+                    <AlertTitle>
+                        {reportedHw
+                            ? `This server doesn't support ${reportedHw} stations yet`
+                            : "This station didn't say which hardware it is"}
+                    </AlertTitle>
+                    <AlertDescription>
+                        {reportedHw
+                            ? "Update the server, then add the station again."
+                            : "Update the station's firmware, then add it again."}
+                    </AlertDescription>
+                </Alert>
+            ) : rooms.length ? (
                 <DeviceForm
                     isLoading={isLoading}
                     handleSubmit={handleSubmit}
