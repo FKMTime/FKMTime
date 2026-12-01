@@ -12,6 +12,8 @@ on:
       - 'backend/prisma/schema.prisma'
       - 'backend/scripts/**'
       - 'backend/src/db/apply-schema.ts'
+      - 'backend/test/apply-schema*'
+      - 'backend/test/helpers/scratch-database.helper.ts'
       - '.github/workflows/schema.yml'
 
 permissions:
@@ -95,3 +97,41 @@ jobs:
       - name: Check nothing is left to change
         working-directory: backend
         run: npx prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code
+
+  # Images before #751 set their database up with `prisma db push` and recorded
+  # no version; apply-schema adopts such a database by its shape. This sets one
+  # up from every schema.prisma in the history and checks it is adopted.
+  adopt_db_push:
+    name: Adopt databases set up by prisma db push
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_USER: postgres
+          POSTGRES_DB: fkm_time_test
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+        ports:
+          - 5432:5432
+    env:
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/fkm_time_test
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24.x
+      - name: Install dependencies
+        working-directory: backend
+        run: |
+          npm ci --no-audit --no-fund
+          npx prisma generate
+      - name: Adopt a database pushed from each earlier schema
+        working-directory: backend
+        run: npm run test:schema-history
