@@ -1,0 +1,239 @@
+# SPEC-017: Live solving with avatars, a forecast, record tags and live penalties
+
+- **Status:** Draft
+- **Created:** 2026-12-01
+- **Related:** [mockup](mockups/live-solving-forecast/index.html) (preview link on
+  the PR that adds it), SPEC-006 (WCA live results), SPEC-007 (stations on
+  another round)
+
+## Problem
+
+The live solving board (staff page, public page and the TV view all use
+`LiveSolvingBoard`) shows a station's running time, its competitor's name and
+the last entered solve. That is enough for staff to see which stations are
+busy, but not for anyone following a competitor:
+
+- Spectators and commentators can't tell how a round is going. They don't see
+  the competitor's earlier solves, so they can't tell whether this solve
+  matters, and they have no idea what average is still possible.
+- Nothing marks a record. A national record set on a station goes by unseen
+  until someone checks WCA Live.
+- People are shown as initials, even though most competitors have a WCA
+  avatar.
+- The cumulative time limit (e.g. 4x4x4 Blindfolded) shows the time left
+  before the solve started. It doesn't count down while the competitor solves,
+  so nobody sees the limit run out until the attempt is entered.
+- A +2 or DNF the judge sets on the station only appears after the attempt is
+  submitted, under "Last solve". The big time on the card stays the
+  un-penalised one.
+- An incident flashes the card red for 1.8 seconds, and the red border goes
+  away with the station's next packet, which arrives within a second. A
+  delegate who looks away during the flash never sees it on the board.
+
+## Goals
+
+- Show each competitor's WCA avatar, falling back to initials.
+- Show the solves of the competitor's current round on the card, and a
+  forecast: the projected average after the 3rd solve and the best and worst
+  possible average (BPA/WPA) after the 4th, like WCA Live's forecast.
+- Tag solves and averages that would set a world, continental or national
+  record (WR, ER/AsR/NAR/SAR/AfR/OcR, NR), using records fetched from the WCA
+  and kept in the database so the board works without internet at the venue.
+- Count the cumulative time limit down while the solve runs.
+- Show a +2 or DNF on the board as soon as the judge sets it on the station,
+  before the attempt is submitted.
+- Keep an incident's red border pulsing until a delegate resolves it.
+
+## Non-goals
+
+- Personal records (PRs). The WCA persons API has them, but they aren't asked
+  for here; see open questions.
+- Head-to-head rounds: they have their own scoreboard (SPEC-001).
+- Sending records anywhere or marking them official. A tag here is a hint for
+  spectators; the WCA decides what is a record.
+- Ranking competitors on the board or "time needed to win". The board stays
+  grouped by room and station.
+
+## Design
+
+The mockup has three layouts of the same content: **A** keeps today's card and
+adds a solves strip under it, **B** is one row per station like a results
+table, **C** puts the avatar and the time first for the public page and the
+TV. Everything below applies to all three; picking one is an open question.
+
+### Avatars
+
+`Person` gets `avatarUrl String? @map("avatar_url")`. The WCIF already carries
+each person's avatar (`person.avatar.thumbUrl`), so the import and the WCIF
+sync fill it in, with no extra WCA calls. WCA's default "missing avatar" image
+counts as no avatar. People created on site have none.
+
+The station packet (`StationInfo`, `currentTimeInfo`) gets `avatarUrl`,
+resolved with the person like `personName` is today (cached per card id). The
+card shows it with `@/Components/ui/avatar`, falling back to initials when it's
+null or the image doesn't load, which is what happens offline. Avatars show on
+the public pages too: they are public on the WCA website.
+
+### Records
+
+A new table holds the current records, fetched from the WCA records API
+(`GET /api/v0/records`):
+
+```prisma
+model WcaRecord {
+  id        String   @id @default(uuid())
+  eventId   String   @map("event_id")
+  type      String   // "single" | "average"
+  scope     String   // "world" | "continent" | "country"
+  /// Continent id ("_Europe") or country ISO2 ("PL"); null for world
+  regionId  String?  @map("region_id")
+  value     Int      // centiseconds, or the event's own unit
+  fetchedAt DateTime @map("fetched_at")
+
+  @@unique([eventId, type, scope, regionId])
+  @@map("wca_record")
+}
+```
+
+- Fetched when a competition is imported and once a day after that, while the
+  server has internet. Settings gets a "Refresh records" button and shows when
+  records were last fetched. A failed fetch keeps the previous records.
+- Countries map to continents through a static table in the backend, built
+  from the WCA's public countries list. `Person` only has `countryIso2`.
+- A value earns a tag when it is **equal to or better than** the record. The
+  card shows only the highest: WR over a continental record over NR. Colours
+  follow WCA Live: WR red, continental yellow, NR green.
+- Records set earlier at the same competition count: a value is compared with
+  the stored record and with the best result already entered for that event,
+  type and region in this competition. A second competitor beating the old NR
+  but not the first one's new NR gets no tag.
+- Entered singles and final averages get a solid tag. A projected average,
+  BPA or WPA gets a dashed "pace" tag ("NR pace"), because nothing is set yet.
+- While the judge has stopped the timer but not yet submitted, the big time
+  gets a solid tag if it would set a single record. It goes if the judge sets
+  a DNF.
+
+### Solves and forecast
+
+`StationInfo` gets the competitor's round so far:
+
+```ts
+round: {
+  eventId: string;
+  format: "a" | "m" | "1" | "2" | "3"; // the WCIF round format
+  attempts: number[]; // entered results in order, penalties applied; -1 DNF, -2 DNS
+} | null;
+```
+
+The backend keeps it with the cumulative limit lookup it already does per
+packet (`SocketService.handleCurrentTimeInfo`), cached per person and round and
+dropped when an attempt for that result is entered, edited or resolved.
+Replaced attempts and extras follow the same rules as the result itself:
+the strip shows what counts.
+
+The forecast is computed in the frontend from `attempts` (`lib/liveSolving.ts`,
+unit tested):
+
+| Format | Solves entered | Shown |
+|---|---|---|
+| Ao5 | 0–2 | "Forecast after solve 3" |
+| Ao5 | 3 | **Projected avg**: mean of the three; one DNF is dropped as the worst, two or more give DNF |
+| Ao5 | 4 | **BPA**: mean of the best three; **WPA**: mean of the worst three (DNF counts as worst) |
+| Ao5 | 5 | **Average**, best and worst in brackets on the strip |
+| Mo3 | 3 | **Mean** |
+| Bo1–Bo3 | any | the best single, no forecast |
+
+The current solve's slot is dashed and reads "now". Station layout changes
+nothing else: offline stations and stations with no competitor show no strip.
+
+### Cumulative limit, counting down
+
+The backend keeps sending `cumulativeRemainingCentiseconds` as now (the limit
+minus entered attempts). The frontend subtracts the station's displayed time
+while the phase is `solving` or `finished` (stopped, not yet entered), so the
+number counts down with the timer. Once the attempt is entered the backend's
+next packet already counts it and the station's time resets, so nothing is
+counted twice.
+
+The bar turns amber under a quarter of the limit and red at zero, where the
+number reads "Over limit". The station still decides what happens to the
+attempt; the board only shows it.
+
+### +2 and DNF before submitting
+
+The station packet gets an optional `penalty` field (`0`, `2`, `-1`) carrying
+what the judge has picked on the station's screen before submitting. The
+backend passes it through as `pendingPenalty`. The card:
+
+- shows the time with the +2 added and a small "+2" mark, or "DNF" in red,
+- replaces the "Finished" label with "+2 by judge" / "DNF by judge",
+- animates the change once (scale-in; nothing for reduced motion).
+
+Firmware without the field keeps today's behaviour: the penalty shows once
+the attempt is entered. This needs a firmware change in the firmware repo,
+behind a version check like `timerRunning`.
+
+### Incidents stay until resolved
+
+Today `LiveSolving.tsx` keeps incident devices in local state, adds one on
+`newIncident` and removes it on the device's next `currentTimeInfo`. Instead:
+
+- `StationInfo` gets `incident: { attemptId: string; createdAt: string } |
+  null`: the device's newest attempt with status `UNRESOLVED`. The backend
+  sends it in `currentStations` and every packet, so a page opened later
+  shows it too.
+- Resolving the attempt (any path that moves it out of `UNRESOLVED`) emits the
+  station again with `incident: null`.
+- The card keeps a 2 px red border and pulses (`incident-pulse`, infinite)
+  until then. With reduced motion it gets a steady red tint instead. The alert
+  sound plays once, on `newIncident`, as today.
+- The card shows the reason and a "Resolve" button that opens the incident's
+  page. The header counts "N unresolved" beside solving and inspection.
+- Staff only, as today: the public page and the TV never see incidents.
+
+## Acceptance criteria
+
+- [ ] An imported competitor with a WCA avatar shows it on the staff, public
+      and TV boards; a newcomer and a failed image load show initials.
+- [ ] Records are fetched on import, daily, and from Settings; with the
+      server offline the board still tags records from the stored ones.
+- [ ] A single equal to the stored NR is tagged NR; one beating the WR is
+      tagged WR only.
+- [ ] A competitor beating an NR set earlier at the same competition gets the
+      tag; one between the old and the new NR doesn't.
+- [ ] After three Ao5 solves the card shows the projected average; after four,
+      BPA and WPA; after five, the average with best and worst bracketed. Unit
+      tests cover DNFs in each.
+- [ ] Projected, BPA and WPA values under a record show a dashed "pace" tag.
+- [ ] During a cumulative-limit solve the remaining time counts down with the
+      timer and isn't counted twice after the attempt is entered.
+- [ ] With new firmware, a +2 or DNF picked on the station shows on the board
+      within a second, before submitting; with old firmware nothing changes.
+- [ ] An incident's card pulses until the attempt is resolved, through any
+      number of station packets and a page reload, and stops within a second
+      of resolving.
+- [ ] Reduced motion: no pulsing, a steady tint.
+
+## Rollout
+
+- One migration: `person.avatar_url` and the `wca_record` table. Avatars fill
+  in on the next WCIF sync; records on the next import or daily fetch.
+- The new `StationInfo` fields are additive. An old frontend ignores them; the
+  new frontend treats a missing field as null.
+- The `penalty` packet field needs a firmware release. Until then penalties
+  show after submitting, as today.
+- Reverting: the frontend falls back to today's card when the fields are
+  missing; the table and column can stay.
+
+## Open questions
+
+- Which layout: A (today's card plus a solves strip), B (results rows) or C
+  (avatar and time first)? One option is A for staff and C for the public page
+  and TV.
+- Should personal records (PR) get a tag too? It needs one WCA persons call
+  per competitor at import, and is most of what spectators react to.
+- Mo3 rounds: show a projected mean after two solves?
+- Should avatars be cached by the backend so they show at venues without
+  internet, or is the initials fallback enough?
+- "Resolve" on the card: open the incident page (as specified), or resolve
+  inline from the board?
