@@ -57,7 +57,7 @@ busy, but not for anyone following a competitor:
 ## Design
 
 The mockup has four layouts of the same content. **A** keeps today's card and
-adds a solves strip under it. **B** is one row per station, like a results
+adds the solves under it. **B** is one row per station, like a results
 table. **C** and **D** are the TV, fitted to the screen (see below). C stacks
 the avatar above the name. D merges A and C: the station number sits in the
 card's top-left corner, the avatar beside the name, then the time centred
@@ -74,6 +74,17 @@ A name longer than 20 characters is shown with the first name as an initial:
 "Wilhelmina Castellanos-Brightwater" becomes "W. Castellanos-Brightwater". If
 that still doesn't fit, the card cuts it with an ellipsis, and the full name
 is in the tooltip on the staff and public pages.
+
+### The staff and public pages (A)
+
+- Cards are grouped by room, as today; every card in a room is as tall as
+  the tallest, so rows line up.
+- A competitor between solves recedes to a tinted card. A station with no
+  competitor, or offline, keeps its card with a dashed outline, its name and
+  "No competitor".
+- No middle-dot strings: the WCA ID and country sit apart, counts read
+  "2 solving, 1 in inspection, 1 offline", rooms read "3x3x3 Cube, Round 1",
+  an incident reads "Delegate called by judge, 2 min ago".
 
 ### The TV fits the screen
 
@@ -188,7 +199,7 @@ unit tested):
 
 | Format | Solves entered | Shown |
 |---|---|---|
-| Ao5 | 0–2 | "Forecast after solve 3" |
+| Ao5 | 0–2 | nothing; the line appears with the third solve |
 | Ao5 | 3 | **Projected avg**: mean of the three; one DNF is dropped as the worst, two or more give DNF |
 | Ao5 | 4 | **BPA**: mean of the best three; **WPA**: mean of the worst three (DNF counts as worst) |
 | Ao5 | 5 | **Average**, best and worst in brackets on the strip |
@@ -201,11 +212,11 @@ solves (BPA–WPA), **Avg ~12.33** after three, **Avg 10.64** once final. A
 record tag after it follows the best end of the range. The staff and public
 pages keep BPA and WPA spelled out.
 
-On the staff and public pages the current solve's slot is dashed and reads
-"now". On the TV the solves are plain figures in five columns under a thin
+The solves are plain figures in five columns (three for Mo3) under a thin
 line, with a "–" for each solve not made yet: the running time above already
-is the "now". A record solve's badge sits on that line, centred over its
-solve. Offline stations and stations with no competitor show no solves.
+is the "now", so no box says it. A record solve's badge sits on that line,
+centred over its solve. Offline stations and stations with no competitor
+show no solves. This holds on every page and on the TV.
 
 ### Cumulative limit, counting down
 
@@ -249,8 +260,9 @@ Today `LiveSolving.tsx` keeps incident devices in local state, adds one on
 - The card keeps a 2 px red border and pulses (`incident-pulse`, infinite)
   until then. With reduced motion it gets a steady red tint instead. The alert
   sound plays once, on `newIncident`, as today.
-- The card shows the reason and a "Resolve" button that opens the incident's
-  page. The header counts "N unresolved" beside solving and inspection.
+- The card stays where it is in its room and shows the reason and a
+  "Resolve" button that opens the incident's page. The header counts
+  "2 unresolved" in red before "2 solving, 1 offline".
 - Staff only, as today: the public page and the TV never see incidents.
 
 ## Acceptance criteria
