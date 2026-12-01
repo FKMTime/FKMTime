@@ -59,9 +59,15 @@ busy, but not for anyone following a competitor:
 The mockup has four layouts of the same content. **A** keeps today's card and
 adds a solves strip under it. **B** is one row per station, like a results
 table. **C** and **D** are the TV, fitted to the screen (see below). C stacks
-the avatar above the name. D merges A and C: the avatar sits beside the name
-and the large time is on the right. Everything below applies to all four;
-picking one is an open question.
+the avatar above the name. D merges A and C: the station number sits in the
+card's top-left corner, the avatar beside the name, then the time on a row of
+its own with the forecast to its right, then the solves. Everything below
+applies to all four; picking one is an open question.
+
+Status words appear only where the time doesn't already say it. A running
+green time is solving, a stopped one is finished, and no time means the
+competitor is between solves, so those get no label. "Inspection", "Offline"
+and "Waiting for competitor" stay.
 
 ### The TV fits the screen
 
@@ -191,8 +197,8 @@ The station packet gets an optional `penalty` field (`0`, `2`, `-1`) carrying
 what the judge has picked on the station's screen before submitting. The
 backend passes it through as `pendingPenalty`. The card:
 
-- shows the time with the +2 added and a small "+2" mark, or "DNF" in red,
-- replaces the "Finished" label with "+2 by judge" / "DNF by judge",
+- shows the time with the +2 added and one "+2" mark beside it, or "DNF" in
+  red in place of the time, with no separate label,
 - animates the change once (scale-in; nothing for reduced motion).
 
 Firmware without the field keeps today's behaviour: the penalty shows once
