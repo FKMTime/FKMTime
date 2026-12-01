@@ -140,7 +140,8 @@ model WcaRecord {
   type and region in this competition. A second competitor beating the old NR
   but not the first one's new NR gets no tag.
 - Entered singles and final averages get a solid tag. A projected average,
-  BPA or WPA gets a dashed "pace" tag ("NR pace"), because nothing is set yet.
+  BPA or WPA gets only the tag's coloured letters, with no box, because
+  nothing is set yet.
 - While the judge has stopped the timer but not yet submitted, the big time
   gets a solid tag if it would set a single record. It goes if the judge sets
   a DNF.
@@ -236,7 +237,8 @@ Today `LiveSolving.tsx` keeps incident devices in local state, adds one on
 - [ ] After three Ao5 solves the card shows the projected average; after four,
       BPA and WPA; after five, the average with best and worst bracketed. Unit
       tests cover DNFs in each.
-- [ ] Projected, BPA and WPA values under a record show a dashed "pace" tag.
+- [ ] Projected, BPA and WPA values under a record show the tag as coloured
+      letters, without the solid box.
 - [ ] During a cumulative-limit solve the remaining time counts down with the
       timer and isn't counted twice after the attempt is entered.
 - [ ] With new firmware, a +2 or DNF picked on the station shows on the board
