@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Mockup: recent attempts, table or cards</title>
+    <style>
+      :root { --bg: #fafafa; --fg: #171717; --muted: #737373; --card: #fff; --border: #e5e5e5; --accent: #2563eb; --bar: #fbbf24; --bar-fg: #451a03; }
+      .dark { --bg: #0a0a0a; --fg: #fafafa; --muted: #a3a3a3; --card: #171717; --border: #262626; --accent: #60a5fa; }
+      * { box-sizing: border-box; }
+      body { margin: 0; font-family: system-ui, sans-serif; background: var(--bg); color: var(--fg); }
+      .bar { background: var(--bar); color: var(--bar-fg); padding: .5rem 1rem; display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: center; font-size: .875rem; }
+      .bar strong { margin-right: auto; }
+      .bar button { border: 1px solid var(--bar-fg); background: transparent; color: inherit; border-radius: .375rem; padding: .25rem .625rem; font: inherit; cursor: pointer; }
+      .bar button[aria-pressed="true"] { background: var(--bar-fg); color: var(--bar); }
+      main { max-width: 48rem; margin: 0 auto; padding: 1.5rem 1rem; }
+      h1 { font-size: 1.25rem; margin: 0 0 1rem; }
+      table { width: 100%; border-collapse: collapse; background: var(--card); border: 1px solid var(--border); border-radius: .5rem; overflow: hidden; }
+      th, td { text-align: left; padding: .625rem .75rem; border-bottom: 1px solid var(--border); font-size: .875rem; }
+      th { color: var(--muted); font-weight: 500; }
+      td.time { font-variant-numeric: tabular-nums; font-family: ui-monospace, monospace; }
+      .cards { display: grid; gap: .75rem; }
+      .card { background: var(--card); border: 1px solid var(--border); border-radius: .5rem; padding: .75rem 1rem; display: grid; grid-template-columns: 1fr auto; gap: .25rem; }
+      .card .name { font-weight: 600; }
+      .card .meta { color: var(--muted); font-size: .8125rem; }
+      .card .time { font-family: ui-monospace, monospace; font-size: 1.125rem; grid-row: span 2; align-self: center; }
+      .dnf { color: #dc2626; }
+      [hidden] { display: none !important; }
+    </style>
+  </head>
+  <body>
+    <div class="bar" role="region" aria-label="Mockup controls">
+      <strong>Mockup with invented data, not a real competition</strong>
+      <span>Variant:</span>
+      <button type="button" data-variant="table" aria-pressed="true">A: table</button>
+      <button type="button" data-variant="cards" aria-pressed="false">B: cards</button>
+      <button type="button" id="dark" aria-pressed="false">Dark</button>
+    </div>
+    <main>
+      <h1>Recent attempts: 3x3x3 Cube, round 1</h1>
+      <table id="table">
+        <thead><tr><th>Competitor</th><th>Station</th><th>Attempt</th><th>Time</th></tr></thead>
+        <tbody></tbody>
+      </table>
+      <div class="cards" id="cards" hidden></div>
+    </main>
+    <script>
+      // Invented data: no real people, IDs or results.
+      const attempts = [
+        { name: "Mira Quellbrook", wcaId: "2026MOCK01", station: "Station 3", attempt: 2, time: "9.84" },
+        { name: "Tobin Ashgrove", wcaId: "2026MOCK02", station: "Station 1", attempt: 1, time: "12.07" },
+        { name: "Lena Vortmann", wcaId: "2026MOCK03", station: "Station 5", attempt: 3, time: "DNF" },
+        { name: "Oskar Pelletin", wcaId: "2026MOCK04", station: "Station 2", attempt: 5, time: "15.31" },
+        { name: "Ida Ferncastle", wcaId: "2026MOCK05", station: "Station 4", attempt: 4, time: "10.66" },
+      ];
+      const cls = (t) => (t === "DNF" ? "time dnf" : "time");
+      document.querySelector("#table tbody").innerHTML = attempts
+        .map((a) => `<tr><td>${a.name}</td><td>${a.station}</td><td>${a.attempt}</td><td class="${cls(a.time)}">${a.time}</td></tr>`)
+        .join("");
+      document.querySelector("#cards").innerHTML = attempts
+        .map((a) => `<div class="card"><span class="name">${a.name}</span><span class="${cls(a.time)}">${a.time}</span><span class="meta">${a.station} · attempt ${a.attempt} · ${a.wcaId}</span></div>`)
+        .join("");
+      for (const button of document.querySelectorAll("[data-variant]")) {
+        button.addEventListener("click", () => {
+          for (const b of document.querySelectorAll("[data-variant]")) b.setAttribute("aria-pressed", String(b === button));
+          document.querySelector("#table").hidden = button.dataset.variant !== "table";
+          document.querySelector("#cards").hidden = button.dataset.variant !== "cards";
+        });
+      }
+      document.querySelector("#dark").addEventListener("click", (e) => {
+        const on = document.documentElement.classList.toggle("dark");
+        e.currentTarget.setAttribute("aria-pressed", String(on));
+      });
+    </script>
+  </body>
+</html>
