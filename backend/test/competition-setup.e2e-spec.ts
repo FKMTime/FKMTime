@@ -306,21 +306,30 @@ describe('Competition setup (e2e)', () => {
       expect(after.sendingResultsFrequency).toBe('AFTER_SOLVE');
     });
 
+    it('saves the results frequency without a scoretaking token', async () => {
+      // Integrated Live Results hides the token field, so it comes empty
+      await asOrganizer(
+        request(server()).put(`/competition/settings/${competition.id}`),
+      )
+        .send({
+          scoretakingToken: '',
+          sendingResultsFrequency: 'NEVER',
+          shouldChangeGroupsAutomatically: false,
+          useFkmTimeDevices: true,
+        })
+        .expect(200);
+
+      const after = found(await db.competition.findFirst(), 'competition');
+      expect(after.sendingResultsFrequency).toBe('NEVER');
+      expect(after.scoretakingToken).toBe('');
+    });
+
     it.each([
       [
         'an unknown results frequency',
         {
           scoretakingToken: 'x',
           sendingResultsFrequency: 'HOURLY',
-          shouldChangeGroupsAutomatically: false,
-          useFkmTimeDevices: true,
-        },
-      ],
-      [
-        'an empty scoretaking token',
-        {
-          scoretakingToken: '',
-          sendingResultsFrequency: 'NEVER',
           shouldChangeGroupsAutomatically: false,
           useFkmTimeDevices: true,
         },

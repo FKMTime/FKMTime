@@ -1,16 +1,13 @@
-import {
-  IsBoolean,
-  IsEnum,
-  IsNotEmpty,
-  IsOptional,
-  IsString,
-} from 'class-validator';
+import { IsBoolean, IsEnum, IsOptional, IsString } from 'class-validator';
 
 import { SendingResultsFrequency } from '../../generated/prisma/client';
 
 export class UpdateCompetitionDto {
+  /**
+   * Empty when results don't go to WCA Live (Integrated Live Results, or
+   * none yet): the form hides the field then, so it can't be filled
+   */
   @IsString()
-  @IsNotEmpty()
   scoretakingToken: string;
 
   @IsEnum(SendingResultsFrequency)
