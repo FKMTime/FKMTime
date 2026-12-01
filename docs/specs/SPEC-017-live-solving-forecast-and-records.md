@@ -105,6 +105,11 @@ than about six stations scrolls off the bottom, where nobody can scroll.
 - Up to 16 stations must stay readable from the back of a venue on a 1080p
   screen, which is the target D is designed for. Past 24 the TV pages through
   the stations, 16 at a time, on the slide timer.
+- Stations that are solving, in inspection or stopped with a time keep a
+  white card. A competitor between solves recedes: a tinted card and a dimmed
+  name, so the eye goes to what is happening.
+- A station without a competitor, or offline, is a dashed outline with only
+  its number, large and faint, and "Offline" or "Free" under it.
 - Incidents never show on the TV, as today.
 
 ### Avatars
@@ -196,8 +201,11 @@ solves (BPA–WPA), **Avg ~12.33** after three, **Avg 10.64** once final. A
 record tag after it follows the best end of the range. The staff and public
 pages keep BPA and WPA spelled out.
 
-The current solve's slot is dashed and reads "now". Station layout changes
-nothing else: offline stations and stations with no competitor show no strip.
+On the staff and public pages the current solve's slot is dashed and reads
+"now". On the TV the solves are plain figures in five columns under a thin
+line, with a "–" for each solve not made yet: the running time above already
+is the "now". A record solve's badge sits on that line, centred over its
+solve. Offline stations and stations with no competitor show no solves.
 
 ### Cumulative limit, counting down
 
@@ -208,8 +216,9 @@ number counts down with the timer. Once the attempt is entered the backend's
 next packet already counts it and the station's time resets, so nothing is
 counted twice.
 
-The bar turns amber under a quarter of the limit and red at zero, where the
-number reads "Over limit". The station still decides what happens to the
+The bar shrinks by `transform: scaleX`, never by animating its width. It
+turns amber under a quarter of the limit and red at zero, where the number
+reads "Over limit". The station still decides what happens to the
 attempt; the board only shows it.
 
 ### +2 and DNF before submitting
