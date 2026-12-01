@@ -302,6 +302,27 @@ describe('DeviceService', () => {
       expect(appGateway.handleDeviceRequest).toHaveBeenCalledWith(requestData);
     });
 
+    it.each([
+      ['missing', undefined],
+      ['a number', 5],
+      ['null', null],
+      ['an object', {}],
+    ])('passes hardware that is %s on to the panel as empty', async (_, hw) => {
+      jest.spyOn(dbService.device, 'findFirst').mockResolvedValue(null);
+      jest.spyOn(appGateway, 'handleDeviceRequest').mockImplementation();
+
+      await service.requestToConnect({
+        espId: 456,
+        signKey: 789,
+        type: 'STATION' as any,
+        hw,
+      });
+
+      expect(appGateway.handleDeviceRequest).toHaveBeenCalledWith(
+        expect.objectContaining({ hw: '' }),
+      );
+    });
+
     it('should return error if the device is already paired with this key', async () => {
       const requestData = {
         espId: 123,

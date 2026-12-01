@@ -219,13 +219,18 @@ export class DeviceService {
         error: true,
       };
     }
+    // Nothing validates the socket message, and the panel reads hw as text
+    const request = { ...data, hw: typeof data.hw === 'string' ? data.hw : '' };
     // A reset device comes back with a new sign key, and a retired one asks again
     // when it is turned on. Both are reconnected to their existing row, so the
     // attempts they recorded keep their station
     this.appGateway.handleDeviceRequest(
       existing
-        ? { ...data, existingDevice: { id: existing.id, name: existing.name } }
-        : data,
+        ? {
+            ...request,
+            existingDevice: { id: existing.id, name: existing.name },
+          }
+        : request,
     );
     return {
       message: 'Request sent',
