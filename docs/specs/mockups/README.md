@@ -21,12 +21,13 @@ docs/specs/mockups/
    with Claude Code and the internal skills can run `/fkm:design-mockup`, which builds the
    page from the panel's own components and opens the PR. A hand-written page works just the
    same.
-2. Cloudflare Workers Builds sees the change, deploys this folder as a preview of the
-   `fkm-mockups` Worker, and comments the link on the pull request. The mockup is at
-   `<preview link>/<name>/`.
+2. The Mockups workflow uploads this folder as a preview of the `fkm-mockups` Worker and
+   comments the link on the pull request. The mockup is at `<preview link>/<name>/`. This
+   only happens for branches in this repository: pull requests from forks get no preview.
 3. Every push to the branch updates the preview.
 4. When the discussion is done, merge the pull request of the variant that was chosen, as a
-   record. It is then served from the Worker's main URL. Close the others.
+   record. Cloudflare Workers Builds then deploys it to the Worker's main URL. Close the
+   others.
 
 Only changes under this folder trigger a deploy. Nothing here is built: files are served as
 they are.
@@ -44,7 +45,8 @@ they are.
 
 ## Taking a mockup down
 
-- **On a pull request:** push a commit that removes the folder, or close the pull request.
+- **On a pull request:** push a commit that removes the folder. The preview link then shows
+  the 404 page. Closing the pull request doesn't remove a preview; it expires on its own.
 - **On `main`:** a pull request that removes the folder.
-- **Emergency:** a Cloudflare account admin turns off previews for the `fkm-mockups` Worker,
-  which takes every preview offline at once.
+- **Emergency:** a Cloudflare account admin turns off Version URLs for the `fkm-mockups`
+  Worker, which takes every preview offline at once.

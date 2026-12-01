@@ -1,12 +1,13 @@
 // The fkm-mockups Worker: serves this folder as static files, with no script.
-// Cloudflare Workers Builds deploys it. A pull request that changes this folder
-// gets a preview, and its link is commented on the PR. Merging to main deploys
-// the folder to the Worker's main URL. See README.md.
+// Merging to main deploys it (Cloudflare Workers Builds). A pull request from a
+// branch in this repository that changes the folder gets a preview version from
+// .github/workflows/mockups.yml, which comments the link. See README.md.
 {
   "$schema": "https://unpkg.com/wrangler/config-schema.json",
   "name": "fkm-mockups",
   "compatibility_date": "2026-11-01",
   "workers_dev": true,
+  "preview_urls": true,
   "assets": {
     "directory": ".",
     "not_found_handling": "404-page"
