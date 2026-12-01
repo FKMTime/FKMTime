@@ -1,0 +1,100 @@
+name: Mockups
+
+# Uploads docs/specs/mockups/ as a preview version of the fkm-mockups Worker
+# for a pull request, and comments the link. Production (main) is deployed by
+# Cloudflare Workers Builds; its own preview builds are off.
+#
+# Only for branches in this repository. A fork's pull request controls the
+# files in the folder, and the upload runs with a Cloudflare token in reach.
+# GitHub withholds secrets from forks under `pull_request` anyway; the `if`
+# below makes the rule explicit and skips the job instead of failing it.
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths:
+      - 'docs/specs/mockups/**'
+      - '.github/workflows/mockups.yml'
+
+permissions: {}
+
+concurrency:
+  group: mockups-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  preview:
+    name: Mockup preview
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.type != 'Bot'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: mockups
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22.x
+
+      - name: Upload a preview version
+        id: upload
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          PR: ${{ github.event.pull_request.number }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          [[ "$PR" =~ ^[0-9]+$ ]] || { echo "Unexpected PR number"; exit 1; }
+          # Pinned, and run from outside the folder, so nothing in the
+          # pull request decides which wrangler runs
+          out="$(cd "$RUNNER_TEMP" && npx --yes wrangler@4.170.0 versions upload \
+            --config "$GITHUB_WORKSPACE/docs/specs/mockups/wrangler.jsonc" \
+            --preview-alias "pr-$PR" \
+            --tag "pr-$PR" \
+            --message "PR #$PR at ${SHA:0:7}" 2>&1)" || { echo "$out"; exit 1; }
+          echo "$out"
+          url="$(grep -Eo "https://pr-$PR-[a-z0-9.-]+\.workers\.dev" <<<"$out" | head -n 1)"
+          [[ -n "$url" ]] || { echo "No preview alias URL in wrangler's output"; exit 1; }
+          echo "url=$url" >>"$GITHUB_OUTPUT"
+
+      - name: Comment the link
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+          URL: ${{ steps.upload.outputs.url }}
+        run: |
+          set -euo pipefail
+          marker="<!-- mockups-preview -->"
+          mapfile -t names < <(git diff --name-only "$BASE...$SHA" -- docs/specs/mockups/ \
+            | awk -F/ 'NF > 4 { print $4 }' | sort -u)
+          {
+            echo "$marker"
+            echo "**Mockup preview** for ${SHA:0:7}:"
+            echo
+            if (( ${#names[@]} )); then
+              for n in "${names[@]}"; do
+                [[ -f "docs/specs/mockups/$n/index.html" ]] && echo "- [\`$n\`]($URL/$n/)"
+              done
+            else
+              echo "- $URL"
+            fi
+            echo
+            echo "Invented data only. The link updates with every push and expires on its own."
+          } >"$RUNNER_TEMP/comment.md"
+          existing="$(gh api "repos/$REPO/issues/$PR/comments" --paginate \
+            --jq ".[] | select(.user.login == \"github-actions[bot]\" and (.body | startswith(\"$marker\"))) | .id" | head -n 1)"
+          if [[ -n "$existing" ]]; then
+            gh api -X PATCH "repos/$REPO/issues/comments/$existing" -F body=@"$RUNNER_TEMP/comment.md" >/dev/null
+          else
+            gh pr comment "$PR" --repo "$REPO" --body-file "$RUNNER_TEMP/comment.md"
+          fi

@@ -46,6 +46,11 @@ The PR that implements a spec sets it to `Implemented`, in the spec and in
 the index below, rather than a follow-up PR. If the work ships across several
 PRs, the last one does.
 
+## Mockups
+
+Clickable design mockups, for trying options before building them, live in
+[`mockups/`](mockups/README.md). A pull request that adds one gets a preview link.
+
 ## Index
 
 | Id | Title | Status |
