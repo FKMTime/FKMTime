@@ -56,13 +56,13 @@ busy, but not for anyone following a competitor:
 
 ## Design
 
-The mockup has four layouts of the same content. **A** keeps today's card and
-adds the solves under it. **B** is one row per station, like a results
-table. **C** and **D** are the TV, fitted to the screen (see below). C stacks
-the avatar above the name. D merges A and C: the station number sits in the
-card's top-left corner, the avatar beside the name, then the time centred
-with the forecast centred under it, then the solves. Everything below
-applies to all four; picking one is an open question.
+**Decided:** the staff and public pages use layout **A** (today's card with
+the solves under it), and the TV uses layout **D** (the station number in the
+card's top-left corner, the avatar beside the name, the time centred with the
+forecast under it, then the solves). The mockup keeps B (one row per
+station) and C (the TV with the avatar on top) as the options that were
+weighed. C came out noticeably smaller than D at 16 stations, because its
+tall cards don't fit a 16:9 screen as well.
 
 Status words appear only where the time doesn't already say it. A running
 green time is solving, a stopped one is finished, and no time means the
@@ -307,10 +307,6 @@ Today `LiveSolving.tsx` keeps incident devices in local state, adds one on
 
 ## Open questions
 
-- Which layout: A (today's card plus a solves strip), B (results rows), C (TV,
-  avatar on top) or D (TV, avatar beside the name)? One option is A for the
-  staff and public pages and D for the TV. C gets noticeably smaller than D at
-  16 stations, because its tall cards don't fit a 16:9 screen as well.
 - From how many stations should the TV page through them instead of shrinking
   further? This spec says more than 24.
 - Should personal records (PR) get a tag too? It needs one WCA persons call
