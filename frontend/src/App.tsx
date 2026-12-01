@@ -319,6 +319,11 @@ const App = () => {
             errorElement: <ErrorPage />,
         },
         {
+            path: "/public/tv/live",
+            element: <PublicTv liveOnly />,
+            errorElement: <ErrorPage />,
+        },
+        {
             path: "/public/h2h/:roundId/match/:matchNumber",
             element: <PublicH2hMatch />,
             errorElement: <ErrorPage />,

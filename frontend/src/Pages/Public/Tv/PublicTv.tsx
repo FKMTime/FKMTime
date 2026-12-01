@@ -19,7 +19,7 @@ import { competitionAtom } from "@/lib/atoms";
 import { getPublicCompetitionInfo, publicRoomsQuery } from "@/lib/competition";
 import { getEventIconClass, getEventName, getEvents } from "@/lib/events";
 import { publicH2hQuery } from "@/lib/h2hPublic";
-import { StationInfo } from "@/lib/liveSolving";
+import { StationInfo, StationRemoved, withoutStation } from "@/lib/liveSolving";
 import {
     getFollowedH2hRoundId,
     getTvH2hRounds,
@@ -27,6 +27,7 @@ import {
     getTvZoom,
     stepSlide,
     TV_SLIDE_MS,
+    TvSlide,
 } from "@/lib/publicTv";
 import { QueryError, toQueryOptions } from "@/lib/queryCache";
 import { publicRoundResultsQuery } from "@/lib/results";
@@ -39,12 +40,18 @@ import TvResultsSlide from "./TvResultsSlide";
 
 const ROOMS_REFRESH_MS = 60_000;
 const CONTROLS_HIDE_MS = 3_000;
+const LIVE_ONLY_SLIDES: TvSlide[] = [{ type: "live" }];
+
+interface PublicTvProps {
+    /** Live solving alone, without results or head-to-head slides */
+    liveOnly?: boolean;
+}
 
 /**
  * Venue TV / projector view: fullscreen, large type, rotating between live
  * solving and the top of each round in progress. Nothing to click.
  */
-const PublicTv = () => {
+const PublicTv = ({ liveOnly = false }: PublicTvProps) => {
     const [competition, setCompetition] = useAtom(competitionAtom);
     // Polled as well as refetched on reconnect, in case a group change
     // was missed
@@ -83,7 +90,9 @@ const PublicTv = () => {
         () => getH2hRoundIds(competition?.wcif),
         [competition]
     );
-    const h2hRoundId = getFollowedH2hRoundId(liveRoundIds, h2hRoundIds);
+    const h2hRoundId = liveOnly
+        ? null
+        : getFollowedH2hRoundId(liveRoundIds, h2hRoundIds);
     const h2hQuery = publicH2hQuery(h2hRoundId ?? "");
     const {
         data: h2hView,
@@ -103,8 +112,11 @@ const PublicTv = () => {
         return () => clearInterval(retry);
     }, [h2hError, refetchH2h]);
     const slides = useMemo(
-        () => getTvSlides(liveRoundIds, h2hRounds, h2hRoundIds),
-        [liveRoundIds, h2hRounds, h2hRoundIds]
+        () =>
+            liveOnly
+                ? LIVE_ONLY_SLIDES
+                : getTvSlides(liveRoundIds, h2hRounds, h2hRoundIds),
+        [liveOnly, liveRoundIds, h2hRounds, h2hRoundIds]
     );
     // When the matches stop (or start), the rotation starts over, so the
     // bracket is what comes up when a match ends
@@ -157,6 +169,11 @@ const PublicTv = () => {
         currentTimeInfo: (data) => {
             const station = data as StationInfo;
             setStations((prev) => new Map(prev).set(station.espId, station));
+            setStationsUpdatedAt(Date.now());
+        },
+        stationRemoved: (data) => {
+            const { espId } = data as StationRemoved;
+            setStations((prev) => withoutStation(prev, espId));
             setStationsUpdatedAt(Date.now());
         },
     });
@@ -237,7 +254,7 @@ const PublicTv = () => {
     }, []);
 
     // Fixed rather than per slide, so the tab doesn't flicker every rotation
-    useDocumentTitle("TV", competition?.name);
+    useDocumentTitle(liveOnly ? "Live solving" : "TV", competition?.name);
     // Nobody touches the machine driving the screen, so keep it awake
     useWakeLock();
 
@@ -295,18 +312,23 @@ const PublicTv = () => {
                         </span>
                     )}
                     <div className="flex items-center gap-1.5" aria-hidden>
-                        {slides.map((_, index) => (
-                            <span
-                                key={index}
-                                className={cn(
-                                    "size-2.5 rounded-full",
-                                    index ===
-                                        stepSlide(slideIndex, slides.length, 0)
-                                        ? "bg-primary"
-                                        : "bg-border-strong"
-                                )}
-                            />
-                        ))}
+                        {slides.length > 1 &&
+                            slides.map((_, index) => (
+                                <span
+                                    key={index}
+                                    className={cn(
+                                        "size-2.5 rounded-full",
+                                        index ===
+                                            stepSlide(
+                                                slideIndex,
+                                                slides.length,
+                                                0
+                                            )
+                                            ? "bg-primary"
+                                            : "bg-border-strong"
+                                    )}
+                                />
+                            ))}
                     </div>
                     <span className="text-3xl font-bold tabular-nums">
                         {formatClockTime(now)}
