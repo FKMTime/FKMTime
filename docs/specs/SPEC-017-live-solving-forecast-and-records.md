@@ -60,8 +60,8 @@ The mockup has four layouts of the same content. **A** keeps today's card and
 adds a solves strip under it. **B** is one row per station, like a results
 table. **C** and **D** are the TV, fitted to the screen (see below). C stacks
 the avatar above the name. D merges A and C: the station number sits in the
-card's top-left corner, the avatar beside the name, then the time on a row of
-its own with the forecast to its right, then the solves. Everything below
+card's top-left corner, the avatar beside the name, then the time centred
+with the forecast centred under it, then the solves. Everything below
 applies to all four; picking one is an open question.
 
 Status words appear only where the time doesn't already say it. A running
@@ -92,8 +92,7 @@ than about six stations scrolls off the bottom, where nobody can scroll.
   time, solves, forecast) is sized in container units (`cqh`/`cqw`). One card
   design reads the same at 4 or 16 stations, only smaller.
 - The time's type gets smaller as the time gets longer ("12.34", then
-  "1:12.34", then "10:00.00"), so a long solve never runs into the forecast
-  beside it.
+  "1:12.34", then "10:00.00"), so a long solve stays inside the card.
 - Stations of every room share one grid, ordered by room and then by
   station number. In D each card shows only its station number; the room and
   round aren't shown on the live slide.
@@ -185,8 +184,8 @@ unit tested):
 | Mo3 | 3 | **Mean** |
 | Bo1–Bo3 | any | the best single, no forecast |
 
-On the TV (layout D) the forecast is one value beside the time, read from a
-distance as "what average is still possible": **Avg 6.40–6.82** after four
+On the TV (layout D) the forecast is one value centred under the time, read
+from a distance as "what average is still possible": **Avg 6.40–6.82** after four
 solves (BPA–WPA), **Avg ~12.33** after three, **Avg 10.64** once final. A
 record tag after it follows the best end of the range. The staff and public
 pages keep BPA and WPA spelled out. The mockup's toggle on D switches between
