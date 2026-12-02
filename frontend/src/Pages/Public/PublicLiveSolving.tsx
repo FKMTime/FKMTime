@@ -5,6 +5,7 @@ import { useLiveQuery } from "@/hooks/useLiveQuery";
 import { useSocketEvents } from "@/hooks/useSocketEvents";
 import { useSocketRoom } from "@/hooks/useSocketRoom";
 import { publicRoomsQuery } from "@/lib/competition";
+import { createRecordLookup, publicRecordsQuery } from "@/lib/liveRecords";
 import { StationInfo, StationRemoved, withoutStation } from "@/lib/liveSolving";
 
 const PublicLiveSolving = () => {
@@ -12,6 +13,8 @@ const PublicLiveSolving = () => {
         new Map()
     );
     const { data: rooms = [] } = useLiveQuery(publicRoomsQuery);
+    const { data: records } = useLiveQuery(publicRecordsQuery);
+    const recordFor = useMemo(() => createRecordLookup(records), [records]);
 
     // Stations stream over the socket; the room is joined again on reconnect
     useSocketRoom("LiveSolving");
@@ -40,6 +43,7 @@ const PublicLiveSolving = () => {
             stations={stationList}
             rooms={rooms}
             allRoomsLabel="All rooms"
+            recordFor={recordFor}
         />
     );
 };

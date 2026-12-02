@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import LiveSolvingBoard from "@/Components/shared/LiveSolvingBoard";
 import { useLiveQuery } from "@/hooks/useLiveQuery";
@@ -6,9 +6,16 @@ import { useSocketEvents } from "@/hooks/useSocketEvents";
 import { useSocketRoom } from "@/hooks/useSocketRoom";
 import { stationDevicesQuery } from "@/lib/devices";
 import { Device } from "@/lib/interfaces";
-import { StationInfo, StationRemoved, withoutStation } from "@/lib/liveSolving";
+import { createRecordLookup, publicRecordsQuery } from "@/lib/liveRecords";
+import {
+    StationIncident,
+    StationInfo,
+    StationRemoved,
+    withoutStation,
+} from "@/lib/liveSolving";
 import { queryClient } from "@/lib/queryClient";
 import { roomsQuery } from "@/lib/rooms";
+import { socket } from "@/socket";
 
 interface NewIncidentData {
     id: string;
@@ -63,9 +70,11 @@ const LiveSolving = () => {
     const [stations, setStations] = useState<Map<number, StationInfo>>(
         new Map()
     );
-    const [incidentDevices, setIncidentDevices] = useState<Set<string>>(
-        new Set()
-    );
+    // Stations waiting for a delegate, until the attempt is resolved; the
+    // backend sends the whole list whenever it changes (SPEC-017)
+    const [incidents, setIncidents] = useState<StationIncident[]>([]);
+    const { data: records } = useLiveQuery(publicRecordsQuery);
+    const recordFor = useMemo(() => createRecordLookup(records), [records]);
 
     const { data: rooms = [] } = useLiveQuery(roomsQuery);
     // Every station shows, idle until it sends something
@@ -80,12 +89,6 @@ const LiveSolving = () => {
     };
 
     const handleCurrentTimeInfo = (data: StationInfo) => {
-        setIncidentDevices((prev) => {
-            if (!prev.has(data.deviceName)) return prev;
-            const next = new Set(prev);
-            next.delete(data.deviceName);
-            return next;
-        });
         setStations((prev) => {
             const next = new Map(prev);
             next.set(data.espId, data);
@@ -95,7 +98,6 @@ const LiveSolving = () => {
 
     const handleNewIncident = (data: NewIncidentData) => {
         playIncidentAlert();
-        setIncidentDevices((prev) => new Set([...prev, data.deviceName]));
         // An idle station is only in the device list until it sends data
         const idleDevice = devices?.find((d) => d.name === data.deviceName);
         setStations((prev) => {
@@ -122,12 +124,24 @@ const LiveSolving = () => {
         });
     };
 
+    // The panel joined the incidents room on sign-in, before this page was
+    // open; joining again is harmless and sends the current list
+    useEffect(() => {
+        const askForIncidents = () => socket.emit("joinIncidents");
+        if (socket.connected) askForIncidents();
+        socket.on("connect", askForIncidents);
+        return () => {
+            socket.off("connect", askForIncidents);
+        };
+    }, []);
+
     // Stations stream over the socket; the room is joined again on reconnect
     useSocketRoom("LiveSolving");
     useSocketEvents({
         currentStations: (data) => handleCurrentStations(data as StationInfo[]),
         currentTimeInfo: (data) => handleCurrentTimeInfo(data as StationInfo),
         newIncident: (data) => handleNewIncident(data as NewIncidentData),
+        stationIncidents: (data) => setIncidents(data as StationIncident[]),
         stationRemoved: (data) => handleStationRemoved(data as StationRemoved),
     });
 
@@ -144,7 +158,8 @@ const LiveSolving = () => {
         <LiveSolvingBoard
             stations={stationList}
             rooms={rooms}
-            incidentDevices={incidentDevices}
+            incidents={incidents}
+            recordFor={recordFor}
             showOfflineCount
         />
     );

@@ -195,6 +195,44 @@ test.describe("open incidents", () => {
     });
 });
 
+test.describe("incidents on live solving (SPEC-017)", () => {
+    test("keeps the station red through its packets until it is resolved", async ({
+        page,
+        api,
+    }) => {
+        const { person, device } = await openIncident(api, 22);
+        await page.goto("/results/live");
+        const flagged = page.getByRole("article", {
+            name: `${device.name}: incident`,
+        });
+        await expect(flagged).toBeVisible();
+
+        // Before, the station's next packet cleared it
+        const station = await Station.connect();
+        try {
+            await station.currentTime({ espId: 0x9000 + 22, timeCs: 0 });
+            await station.currentTime({ espId: 0x9000 + 22, timeCs: 0 });
+        } finally {
+            station.close();
+        }
+        await page.reload();
+        await expect(flagged).toBeVisible();
+
+        await flagged.getByRole("link", { name: "Resolve" }).click();
+        await expect(page).toHaveURL(/\/incidents\/[\w-]+$/);
+        await incidentPanel(page, person.name)
+            .getByRole("button", { name: "Judge fault" })
+            .click();
+        await expect(incidentLink(page, person.name)).toHaveCount(0);
+
+        await page.goto("/results/live");
+        await expect(
+            page.getByRole("article", { name: new RegExp(`^${device.name}: `) })
+        ).toBeVisible();
+        await expect(flagged).toHaveCount(0);
+    });
+});
+
 test.describe("incidents of a removed station", () => {
     test("still resolves after its station was deleted", async ({
         page,

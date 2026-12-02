@@ -143,6 +143,18 @@ export const getStationTimer = (
     };
 };
 
+/**
+ * A station whose attempt waits for a delegate (SPEC-017): the staff-only
+ * `stationIncidents` event lists one per station until it's resolved
+ */
+export interface StationIncident {
+    espId: number | null;
+    deviceName: string;
+    attemptId: string;
+    /** When the attempt was entered, ISO 8601 */
+    createdAt: string;
+}
+
 /** Sent when a station is retired or deleted, to take it off the board */
 export interface StationRemoved {
     espId: number;

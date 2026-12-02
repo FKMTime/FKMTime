@@ -1,16 +1,19 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 
 import useStationTimer from "@/hooks/useStationTimer";
 import { activityCodeToName } from "@/lib/activities";
+import { RecordLookup } from "@/lib/liveRecords";
 import {
     formatLastSolveAttempt,
     formatLastSolveTime,
+    StationIncident,
     StationInfo,
     StationPhase,
 } from "@/lib/liveSolving";
 import { centisecondsToClockFormat } from "@/lib/resultFormatters";
-import { cn } from "@/lib/utils";
+import { formatElapsed } from "@/lib/time";
 
+import { LiveForecast, LiveSolves } from "./LiveSolves";
 import StationCard from "./StationCard";
 
 const formatCs = (cs: number) => {
@@ -29,35 +32,39 @@ const getRoundLabel = (groupId: string) => {
     }
 };
 
+/** "2 min ago", refreshed each minute while the incident waits */
+const useSince = (since: string | undefined) => {
+    const [now, setNow] = useState(() => new Date());
+    useEffect(() => {
+        if (!since) return;
+        const tick = setInterval(() => setNow(new Date()), 30_000);
+        return () => clearInterval(tick);
+    }, [since]);
+    if (!since) return null;
+    const elapsed = formatElapsed(since, now);
+    return elapsed === "now" ? "just now" : `${elapsed} ago`;
+};
+
 interface LiveStationCardProps {
     station: StationInfo;
     /** Show the station's round, for rooms running more than one */
     showRound?: boolean;
-    /** Staff only: red border, badge and a one-off flash when it appears */
-    hasIncident?: boolean;
+    /** Staff only: the station's attempt waiting for a delegate */
+    incident?: StationIncident;
+    recordFor: RecordLookup;
     onPhaseChange?: (espId: number, phase: StationPhase) => void;
 }
 
-/** A station card fed by the live solving socket packets */
+/** A station card fed by the live solving socket packets (SPEC-017) */
 const LiveStationCard = ({
     station,
     showRound,
-    hasIncident = false,
+    incident,
+    recordFor,
     onPhaseChange,
 }: LiveStationCardProps) => {
     const { phase, displayTime, displayInspection } = useStationTimer(station);
-    const [isFlashing, setIsFlashing] = useState(false);
-    const hadIncident = useRef(false);
-
-    useEffect(() => {
-        if (hasIncident && !hadIncident.current) {
-            setIsFlashing(true);
-            const timeout = setTimeout(() => setIsFlashing(false), 1800);
-            hadIncident.current = hasIncident;
-            return () => clearTimeout(timeout);
-        }
-        hadIncident.current = hasIncident;
-    }, [hasIncident]);
+    const since = useSince(incident?.createdAt);
 
     useEffect(() => {
         onPhaseChange?.(station.espId, phase);
@@ -65,34 +72,86 @@ const LiveStationCard = ({
 
     // An offline station's last packet describes a solve that is long over
     const isOffline = phase === "offline";
-    const time = phase === "inspection" ? displayInspection : displayTime;
-    const hasCumulative =
-        !isOffline &&
-        station.cumulativeLimitCentiseconds != null &&
-        station.cumulativeRemainingCentiseconds != null;
-    // While finished, the big time is most likely that very solve
-    const lastSolve = phase !== "finished" ? station.lastSolve : null;
+    const round = !isOffline ? station.round ?? null : null;
+    const penalty =
+        phase === "finished" && station.pendingPenalty === 2
+            ? "+2"
+            : phase === "finished" && station.pendingPenalty === -1
+              ? "DNF"
+              : null;
+    const stoppedTime =
+        displayTime != null ? displayTime + (penalty === "+2" ? 200 : 0) : null;
+    const time =
+        phase === "inspection"
+            ? displayInspection
+            : phase === "finished"
+              ? stoppedTime
+              : displayTime;
+
+    // The time left of a cumulative limit counts down with the running solve
+    const limit = station.cumulativeLimitCentiseconds;
+    const remaining = station.cumulativeRemainingCentiseconds;
+    const left =
+        !isOffline && limit != null && remaining != null
+            ? remaining -
+              (phase === "solving" || phase === "finished"
+                  ? displayTime ?? 0
+                  : 0)
+            : null;
+
+    // Once the competitor has gone, the last solve says who it was
+    const lastSolve =
+        !station.personName && phase !== "finished" ? station.lastSolve : null;
 
     return (
         <StationCard
             deviceName={station.deviceName}
             competitorName={isOffline ? null : station.personName}
+            avatarUrl={station.avatarUrl}
             phase={phase}
             time={time != null ? formatCs(time) : null}
+            pendingPenalty={penalty}
+            timeTag={
+                phase === "finished" && penalty !== "DNF" && round
+                    ? recordFor(
+                          round.eventId,
+                          "single",
+                          stoppedTime,
+                          station.countryIso2
+                      )
+                    : null
+            }
+            solves={
+                round && (
+                    <LiveSolves
+                        round={round}
+                        countryIso2={station.countryIso2}
+                        recordFor={recordFor}
+                    />
+                )
+            }
+            forecast={
+                round && (
+                    <LiveForecast
+                        round={round}
+                        countryIso2={station.countryIso2}
+                        recordFor={recordFor}
+                    />
+                )
+            }
+            cumulative={
+                left != null && limit
+                    ? {
+                          left: formatCs(left),
+                          limit: formatCs(limit),
+                          fraction: left / limit,
+                      }
+                    : null
+            }
             roundLabel={
                 showRound && !isOffline && station.groupId
                     ? getRoundLabel(station.groupId)
                     : undefined
-            }
-            cumulative={
-                hasCumulative
-                    ? {
-                          remaining: formatCs(
-                              station.cumulativeRemainingCentiseconds!
-                          ),
-                          limit: formatCs(station.cumulativeLimitCentiseconds!),
-                      }
-                    : null
             }
             lastSolve={
                 lastSolve
@@ -103,8 +162,11 @@ const LiveStationCard = ({
                       }
                     : null
             }
-            hasIncident={hasIncident}
-            className={cn(isFlashing && "incident-flash")}
+            incident={
+                incident && since
+                    ? { since, href: `/incidents/${incident.attemptId}` }
+                    : null
+            }
         />
     );
 };

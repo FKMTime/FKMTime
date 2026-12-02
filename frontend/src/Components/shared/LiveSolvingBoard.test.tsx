@@ -1,5 +1,6 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it } from "vitest";
 
 import { StationInfo } from "@/lib/liveSolving";
@@ -44,7 +45,7 @@ describe("LiveSolvingBoard", () => {
         const { rerender } = render(
             <LiveSolvingBoard stations={stations} rooms={rooms} />
         );
-        expect(screen.queryByText("offline")).toBeNull();
+        expect(screen.queryByText(/offline/)).toBeNull();
         rerender(
             <LiveSolvingBoard
                 stations={stations}
@@ -52,7 +53,7 @@ describe("LiveSolvingBoard", () => {
                 showOfflineCount
             />
         );
-        expect(screen.getByText("offline").textContent).toBe("3offline");
+        expect(screen.getByText(/3 offline/)).toBeTruthy();
     });
 
     it("filters to one room", async () => {
@@ -91,5 +92,65 @@ describe("LiveSolvingBoard", () => {
         expect(within(card).getByText("Ada Example")).toBeTruthy();
         expect(within(card).getByText("14.34")).toBeTruthy();
         expect(within(card).getByText("Solve 3")).toBeTruthy();
+    });
+
+    it("keeps a station red while its attempt waits for a delegate (SPEC-017)", () => {
+        render(
+            <MemoryRouter>
+                <LiveSolvingBoard
+                    stations={[
+                        { ...station(1, "main"), serverReceivedAt: Date.now() },
+                    ]}
+                    rooms={rooms}
+                    incidents={[
+                        {
+                            espId: 1,
+                            deviceName: "Station 1",
+                            attemptId: "attempt-1",
+                            createdAt: new Date().toISOString(),
+                        },
+                    ]}
+                />
+            </MemoryRouter>
+        );
+        const card = screen.getByRole("article", {
+            name: "Station 1: incident",
+        });
+        expect(card.className).toContain("incident-pulse");
+        expect(
+            within(card)
+                .getByRole("link", { name: "Resolve" })
+                .getAttribute("href")
+        ).toBe("/incidents/attempt-1");
+        expect(screen.getByText(/1 unresolved/)).toBeTruthy();
+    });
+
+    it("shows the competitor's solves and the average still possible (SPEC-017)", () => {
+        render(
+            <LiveSolvingBoard
+                stations={[
+                    {
+                        ...station(1, "main"),
+                        personName: "Mira Quellbrook",
+                        serverReceivedAt: Date.now(),
+                        time: 9000,
+                        timerRunning: true,
+                        round: {
+                            eventId: "333",
+                            format: "a",
+                            attempts: [1210, 1030, 990, 1105],
+                        },
+                    },
+                ]}
+                rooms={rooms}
+            />
+        );
+        const card = screen.getByRole("article", { name: /Station 1/ });
+        const solves = within(card).getByRole("list", { name: "Solves" });
+        expect(within(solves).getByText("9.90")).toBeTruthy();
+        expect(within(solves).getByLabelText("Solve 5 not yet")).toBeTruthy();
+        expect(within(card).getByText("BPA")).toBeTruthy();
+        expect(within(card).getByText("10.42")).toBeTruthy();
+        expect(within(card).getByText("11.15")).toBeTruthy();
     });
 });
