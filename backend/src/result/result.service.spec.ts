@@ -428,6 +428,11 @@ describe('ResultService next attempt during a redo', () => {
   const nextAttempt = (attempts: object[]) => {
     const service = new ResultService(
       {
+        result: {
+          findUnique: jest
+            .fn()
+            .mockResolvedValue({ id: 'result-1', removedAt: null }),
+        },
         attempt: { findMany: jest.fn().mockResolvedValue(attempts) },
       } as unknown as DbService,
       unusedDependency(),
@@ -443,9 +448,6 @@ describe('ResultService next attempt during a redo', () => {
       unusedDependency(),
       noH2hPoints(),
     );
-    jest
-      .spyOn(service, 'getResultOrCreate')
-      .mockResolvedValue({ id: 'result-1' } as never);
     return service.getNextAttemptData('card', '333-r1');
   };
 
@@ -476,6 +478,51 @@ describe('ResultService next attempt during a redo', () => {
     const { scrambleData } = await nextAttempt([attempt('s1', 1, false)]);
 
     expect(scrambleData).toEqual({ num: 1, isExtra: true });
+  });
+});
+
+describe('ResultService next attempt for a scanned card', () => {
+  const serviceWith = (result: object | null) => {
+    const db = {
+      result: {
+        findUnique: jest.fn().mockResolvedValue(result),
+        upsert: jest.fn(),
+      },
+      attempt: { findMany: jest.fn().mockResolvedValue([]) },
+    };
+    const service = new ResultService(
+      db as unknown as DbService,
+      unusedDependency(),
+      unusedDependency(),
+      unusedDependency(),
+      unusedDependency(),
+      {
+        getPersonByCardId: jest.fn().mockResolvedValue({ id: 'judge-1' }),
+      } as unknown as PersonService,
+      unusedDependency(),
+      unusedDependency(),
+      unusedDependency(),
+      unusedDependency(),
+      unusedDependency(),
+    );
+    return { service, db };
+  };
+
+  it('offers attempt 1 without creating a result for whoever scans', async () => {
+    const { service, db } = serviceWith(null);
+
+    const { scrambleData } = await service.getNextAttemptData('card', '333-r1');
+
+    expect(scrambleData).toEqual({ num: 1, isExtra: false });
+    expect(db.result.upsert).not.toHaveBeenCalled();
+  });
+
+  it('refuses a competitor removed from the round', async () => {
+    const { service } = serviceWith({ id: 'result-1', removedAt: new Date() });
+
+    await expect(
+      service.getNextAttemptData('card', '333-r1'),
+    ).rejects.toMatchObject({ status: 409 });
   });
 });
 
