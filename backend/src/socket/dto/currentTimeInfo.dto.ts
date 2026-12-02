@@ -11,8 +11,9 @@ export interface CurrentTimeInfoDto {
   /** The station's Wi-Fi RSSI in dBm; absent or null when unknown (SPEC-008) */
   rssi?: number | null;
   /**
-   * The penalty the judge has picked on the station before submitting: 0,
-   * 2 (+2) or -1 (DNF). Absent from firmware that doesn't send it (SPEC-017)
+   * The penalty the judge has picked on the station before submitting:
+   * seconds added (0, 2, 4, …) or -1 for DNF. Absent from firmware that
+   * doesn't send it (SPEC-017)
    */
   penalty?: number | null;
 }

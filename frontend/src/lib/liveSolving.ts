@@ -36,8 +36,11 @@ export interface StationInfo {
     /** National and continental records follow it */
     countryIso2?: string | null;
     round?: LiveRound | null;
-    /** The judge's pick before submitting: 0, 2 (+2) or -1 (DNF) */
-    pendingPenalty?: 0 | 2 | -1 | null;
+    /**
+     * The judge's pick before submitting: seconds added (0, 2, 4, … up to
+     * the event's maximum) or -1 for DNF
+     */
+    pendingPenalty?: number | null;
     groupId: string | null;
     // Milliseconds, as reported by the station
     time: number | null;
@@ -57,6 +60,25 @@ export const formatLastSolveTime = ({ value, penalty }: LastSolve) => {
     if (penalty === DNF_VALUE) return "DNF";
     if (penalty === DNS_VALUE) return "DNS";
     return resultToString(value + Math.max(0, penalty) * 100);
+};
+
+/**
+ * How the board shows the penalty the judge picked before submitting
+ * (SPEC-017): "+2", "+4"… with the centiseconds to add to the stopped time,
+ * "DNF", or nothing for no penalty
+ */
+export const describePendingPenalty = (
+    penalty: number | null | undefined
+): { label: string; addCentiseconds: number; isDnf: boolean } | null => {
+    if (penalty === DNF_VALUE) {
+        return { label: "DNF", addCentiseconds: 0, isDnf: true };
+    }
+    if (penalty == null || penalty <= 0) return null;
+    return {
+        label: `+${penalty}`,
+        addCentiseconds: penalty * 100,
+        isDnf: false,
+    };
 };
 
 /** "Solve 3", or "Extra 1" for an extra attempt */

@@ -1,4 +1,5 @@
 import {
+    describePendingPenalty,
     formatLastSolveAttempt,
     formatLastSolveTime,
     getStationTimer,
@@ -367,5 +368,34 @@ describe("withoutStation", () => {
 
     it("keeps the same map for a station not on the board", () => {
         expect(withoutStation(stations, 3)).toBe(stations);
+    });
+});
+
+describe("describePendingPenalty (SPEC-017)", () => {
+    it("labels a penalty and gives the centiseconds to add", () => {
+        expect(describePendingPenalty(2)).toEqual({
+            label: "+2",
+            addCentiseconds: 200,
+            isDnf: false,
+        });
+        expect(describePendingPenalty(16)).toEqual({
+            label: "+16",
+            addCentiseconds: 1600,
+            isDnf: false,
+        });
+    });
+
+    it("shows a DNF in place of the time", () => {
+        expect(describePendingPenalty(-1)).toEqual({
+            label: "DNF",
+            addCentiseconds: 0,
+            isDnf: true,
+        });
+    });
+
+    it("shows nothing without a penalty", () => {
+        for (const penalty of [0, null, undefined]) {
+            expect(describePendingPenalty(penalty)).toBeNull();
+        }
     });
 });
