@@ -1,7 +1,7 @@
 import { isStationSoundEnabled } from './buzzer-volume';
 
 const inRoom = (...currentGroupIds: string[]) => ({
-  customRoundId: null,
+  customGroupId: null,
   room: { currentGroupIds },
 });
 
@@ -23,15 +23,15 @@ describe('isStationSoundEnabled', () => {
     ).toBe(true);
   });
 
-  it('follows the round a station was pointed at, not its room', () => {
+  it('follows the group a station was pointed at, not its room', () => {
     const pointed = {
-      customRoundId: '444bf-r1',
+      customGroupId: '444bf-r1-g1',
       room: { currentGroupIds: ['333-r1-g1'] },
     };
     expect(isStationSoundEnabled(true, pointed)).toBe(false);
 
     const pointedAway = {
-      customRoundId: '333-r1',
+      customGroupId: '333-r1-g1',
       room: { currentGroupIds: ['333bf-r1-g1'] },
     };
     expect(isStationSoundEnabled(true, pointedAway)).toBe(true);
