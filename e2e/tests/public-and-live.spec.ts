@@ -47,9 +47,66 @@ test.describe("public display (signed out)", () => {
 
     test("runs the TV view", async ({ page, api }) => {
         await setCurrentGroups(api, {});
+        const joined = socketEventSent(page, "joinLiveSolving");
         await page.goto("/public/tv");
+        await joined;
         await expect(page).toHaveTitle(/TV/);
-        await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+        // Live solving alone: the stations get the whole screen, no header
+        // (SPEC-017). Stations other tests left behind may still show.
+        await expect(page.getByRole("heading", { level: 1 })).toHaveCount(0);
+    });
+
+    test("fits the TV to the screen, light even when the panel is dark", async ({
+        page,
+        api,
+    }) => {
+        const room = await getRoom(api);
+        await setCurrentGroups(api, { [room.name]: ["333-r1-g1"] });
+        await createDevice(api, {
+            name: "Station 41",
+            espId: 0xb141,
+            roomId: room.id,
+        });
+        const person = await getPersonByRegistrantId(api, 5);
+        await assignCard(api, person.id, "30041");
+        await page.addInitScript(() =>
+            localStorage.setItem("fkmtime-theme", "dark")
+        );
+
+        const joined = socketEventSent(page, "joinLiveSolving");
+        await page.goto("/public/tv/live");
+        await joined;
+        await expect(page.locator("html")).toHaveClass(/\blight\b/);
+
+        const station = await Station.connect();
+        try {
+            // Stopped at 12.34, the judge picked +2 and hasn't submitted
+            await station.currentTime({
+                espId: 0xb141,
+                timeCs: 12340,
+                competitorCardId: "30041",
+                groupId: "333-r1-g1",
+                penalty: 2,
+            });
+            const card = page.getByRole("article", { name: "Station 41" });
+            await expect(card).toContainText("14.34");
+            await expect(card).toContainText("+2");
+        } finally {
+            station.close();
+        }
+        const scrolls = await page.evaluate(
+            () =>
+                document.documentElement.scrollHeight > window.innerHeight ||
+                document.documentElement.scrollWidth > window.innerWidth
+        );
+        expect(scrolls).toBe(false);
+    });
+
+    test("opens the TV in dark when its address asks for it", async ({
+        page,
+    }) => {
+        await page.goto("/public/tv/live?theme=dark");
+        await expect(page.locator("html")).toHaveClass(/\bdark\b/);
     });
 });
 

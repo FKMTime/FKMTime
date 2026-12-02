@@ -94,6 +94,47 @@ export const getTvSlides = (
 export const stepSlide = (index: number, count: number, step = 1) =>
     count === 0 ? 0 : (((index + step) % count) + count) % count;
 
-/** Scale for a stage designed at 1280×720, never below 1 */
+/** The stage every TV slide is designed at */
+export const TV_STAGE = { width: 1280, height: 720 };
+
+/**
+ * Scale for the 1280×720 stage: up on a big screen, and down on a small one
+ * too, so the stage always fits and nothing scrolls (SPEC-017)
+ */
 export const getTvZoom = (width: number, height: number) =>
-    Math.max(1, Math.min(width / 1280, height / 720));
+    Math.min(width / TV_STAGE.width, height / TV_STAGE.height);
+
+interface Size {
+    width: number;
+    height: number;
+}
+
+/** Cards grow to fill the stage, but no further than this */
+const MAX_CARD_SCALE = 1.6;
+
+/**
+ * Columns and rows for the live solving slide: of every column count, the
+ * one that gives the largest cards of the card's designed size and shape in
+ * the area (SPEC-017). 16 wide cards come out 4×4, 8 come out 3×3.
+ */
+export const fitGrid = (
+    count: number,
+    card: Size,
+    area: Size & { gap: number }
+) => {
+    let best = { cols: 1, rows: 1, scale: 0 };
+    for (let cols = 1; cols <= Math.max(1, count); cols++) {
+        const rows = Math.ceil(count / cols);
+        const width = (area.width - (cols - 1) * area.gap) / cols;
+        const height = (area.height - (rows - 1) * area.gap) / rows;
+        const scale = Math.min(width / card.width, height / card.height);
+        if (scale > best.scale) best = { cols, rows, scale };
+    }
+    const scale = Math.min(best.scale, MAX_CARD_SCALE);
+    return {
+        cols: best.cols,
+        rows: best.rows,
+        cardWidth: card.width * scale,
+        cardHeight: card.height * scale,
+    };
+};

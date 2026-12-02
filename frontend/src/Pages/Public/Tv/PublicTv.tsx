@@ -1,12 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
 import { useAtom } from "jotai";
 import { Maximize } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useState } from "react";
 
 import H2hBracket from "@/Components/h2h/H2hBracket";
 import H2hScoreboard from "@/Components/h2h/H2hScoreboard";
 import LoadingPage from "@/Components/LoadingPage";
-import LiveSolvingBoard from "@/Components/shared/LiveSolvingBoard";
 import { StatusDot } from "@/Components/shared/StatusBadge";
 import { Button } from "@/Components/ui/button";
 import { useDocumentTitle } from "@/hooks/useDocumentTitle";
@@ -19,6 +18,7 @@ import { competitionAtom } from "@/lib/atoms";
 import { getPublicCompetitionInfo, publicRoomsQuery } from "@/lib/competition";
 import { getEventIconClass, getEventName, getEvents } from "@/lib/events";
 import { publicH2hQuery } from "@/lib/h2hPublic";
+import { createRecordLookup, publicRecordsQuery } from "@/lib/liveRecords";
 import { StationInfo, StationRemoved, withoutStation } from "@/lib/liveSolving";
 import {
     getFollowedH2hRoundId,
@@ -36,9 +36,12 @@ import { cn } from "@/lib/utils";
 import { socket } from "@/socket";
 
 import { getH2hRoundIds } from "../publicNavigation";
+import TvLiveSlide from "./TvLiveSlide";
 import TvResultsSlide from "./TvResultsSlide";
 
 const ROOMS_REFRESH_MS = 60_000;
+// Records move with results entered here; the server caches them 30 s
+const RECORDS_REFRESH_MS = 60_000;
 const CONTROLS_HIDE_MS = 3_000;
 const LIVE_ONLY_SLIDES: TvSlide[] = [{ type: "live" }];
 
@@ -51,7 +54,32 @@ interface PublicTvProps {
  * Venue TV / projector view: fullscreen, large type, rotating between live
  * solving and the top of each round in progress. Nothing to click.
  */
+/**
+ * The TV opens light, whatever the panel's stored theme on this browser:
+ * nobody can reach a toggle on a projector. `?theme=dark` asks for dark
+ * (SPEC-017). The panel's own theme comes back on leaving.
+ */
+const useTvTheme = () => {
+    useLayoutEffect(() => {
+        const root = document.documentElement;
+        const before = ["light", "dark"].filter((name) =>
+            root.classList.contains(name)
+        );
+        const wanted =
+            new URLSearchParams(window.location.search).get("theme") === "dark"
+                ? "dark"
+                : "light";
+        root.classList.remove("light", "dark");
+        root.classList.add(wanted);
+        return () => {
+            root.classList.remove("light", "dark");
+            root.classList.add(...before);
+        };
+    }, []);
+};
+
 const PublicTv = ({ liveOnly = false }: PublicTvProps) => {
+    useTvTheme();
     const [competition, setCompetition] = useAtom(competitionAtom);
     // Polled as well as refetched on reconnect, in case a group change
     // was missed
@@ -63,6 +91,11 @@ const PublicTv = ({ liveOnly = false }: PublicTvProps) => {
     const [stations, setStations] = useState<Map<number, StationInfo>>(
         new Map()
     );
+    const { data: records } = useQuery({
+        ...toQueryOptions(publicRecordsQuery),
+        refetchInterval: RECORDS_REFRESH_MS,
+    });
+    const recordFor = useMemo(() => createRecordLookup(records), [records]);
     const [slideIndex, setSlideIndex] = useState(0);
     const [isLive, setIsLive] = useState(socket.connected);
     const [stationsUpdatedAt, setStationsUpdatedAt] = useState(() =>
@@ -270,70 +303,80 @@ const PublicTv = ({ liveOnly = false }: PublicTvProps) => {
             ? "Live solving"
             : `${getEventName(eventId)} · Round ${slide.roundId.split("-r")[1]}`;
 
+    const isLiveSlide = slide.type === "live";
+    const reconnecting = (
+        <span
+            role="status"
+            className="flex items-center gap-2 rounded-full bg-warning-soft px-4 py-2 text-lg font-semibold text-warning"
+        >
+            <StatusDot tone="warning" className="size-2.5" />
+            Reconnecting · updated{" "}
+            {formatElapsed(lastUpdate, now) === "now"
+                ? "just now"
+                : `${formatElapsed(lastUpdate, now)} ago`}
+        </span>
+    );
+
     return (
         <div
             className={cn(
-                "min-h-dvh overflow-hidden bg-background",
+                "flex h-dvh items-center justify-center overflow-hidden bg-background",
                 !showControls && "cursor-none"
             )}
         >
+            {/* One 1280×720 stage scaled to the screen: nothing scrolls */}
             <div
                 style={{ zoom }}
-                className="mx-auto flex min-h-[720px] max-w-[1280px] flex-col gap-6 px-10 py-8"
+                className={cn(
+                    "flex h-[720px] w-[1280px] shrink-0 flex-col overflow-hidden",
+                    isLiveSlide ? "p-5" : "gap-6 px-10 py-8"
+                )}
             >
-                <header className="flex items-center gap-6">
-                    <div className="min-w-0 flex-1">
-                        <p className="truncate text-lg font-semibold text-muted-foreground">
-                            {competition.name}
-                        </p>
-                        <h1 className="flex items-center gap-3 text-4xl font-bold tracking-[-0.02em]">
-                            {eventId && (
-                                <span
-                                    aria-hidden
-                                    className={cn(
-                                        "cubing-icon",
-                                        getEventIconClass(eventId)
-                                    )}
-                                />
-                            )}
-                            {title}
-                        </h1>
-                    </div>
-                    {!isLive && (
-                        <span
-                            role="status"
-                            className="flex items-center gap-2 rounded-full bg-warning-soft px-4 py-2 text-lg font-semibold text-warning"
-                        >
-                            <StatusDot tone="warning" className="size-2.5" />
-                            Reconnecting · updated{" "}
-                            {formatElapsed(lastUpdate, now) === "now"
-                                ? "just now"
-                                : `${formatElapsed(lastUpdate, now)} ago`}
+                {/* The live slide gives the stations the whole stage */}
+                {!isLiveSlide && (
+                    <header className="flex items-center gap-6">
+                        <div className="min-w-0 flex-1">
+                            <p className="truncate text-lg font-semibold text-muted-foreground">
+                                {competition.name}
+                            </p>
+                            <h1 className="flex items-center gap-3 text-4xl font-bold tracking-[-0.02em]">
+                                {eventId && (
+                                    <span
+                                        aria-hidden
+                                        className={cn(
+                                            "cubing-icon",
+                                            getEventIconClass(eventId)
+                                        )}
+                                    />
+                                )}
+                                {title}
+                            </h1>
+                        </div>
+                        {!isLive && reconnecting}
+                        <div className="flex items-center gap-1.5" aria-hidden>
+                            {slides.length > 1 &&
+                                slides.map((_, index) => (
+                                    <span
+                                        key={index}
+                                        className={cn(
+                                            "size-2.5 rounded-full",
+                                            index ===
+                                                stepSlide(
+                                                    slideIndex,
+                                                    slides.length,
+                                                    0
+                                                )
+                                                ? "bg-primary"
+                                                : "bg-border-strong"
+                                        )}
+                                    />
+                                ))}
+                        </div>
+                        <span className="text-3xl font-bold tabular-nums">
+                            {formatClockTime(now)}
                         </span>
-                    )}
-                    <div className="flex items-center gap-1.5" aria-hidden>
-                        {slides.length > 1 &&
-                            slides.map((_, index) => (
-                                <span
-                                    key={index}
-                                    className={cn(
-                                        "size-2.5 rounded-full",
-                                        index ===
-                                            stepSlide(
-                                                slideIndex,
-                                                slides.length,
-                                                0
-                                            )
-                                            ? "bg-primary"
-                                            : "bg-border-strong"
-                                    )}
-                                />
-                            ))}
-                    </div>
-                    <span className="text-3xl font-bold tabular-nums">
-                        {formatClockTime(now)}
-                    </span>
-                </header>
+                    </header>
+                )}
 
                 {slide.type === "h2hMatch" ? (
                     h2hView &&
@@ -365,14 +408,11 @@ const PublicTv = ({ liveOnly = false }: PublicTvProps) => {
                         </p>
                     )
                 ) : slide.type === "live" ? (
-                    <div className="[&_h2]:text-2xl">
-                        <LiveSolvingBoard
-                            stations={Array.from(stations.values())}
-                            rooms={rooms}
-                            allRoomsLabel="All rooms"
-                            showRoomFilter={false}
-                        />
-                    </div>
+                    <TvLiveSlide
+                        stations={Array.from(stations.values())}
+                        rooms={rooms}
+                        recordFor={recordFor}
+                    />
                 ) : (
                     <TvResultsSlide
                         wcif={competition.wcif}
@@ -382,6 +422,11 @@ const PublicTv = ({ liveOnly = false }: PublicTvProps) => {
                 )}
             </div>
 
+            {/* Without the header, the warning floats; the fullscreen
+                button has the other corner */}
+            {isLiveSlide && !isLive && (
+                <div className="fixed bottom-6 left-6">{reconnecting}</div>
+            )}
             {showControls && !document.fullscreenElement && (
                 <Button
                     variant="outline"

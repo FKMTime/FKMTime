@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+    fitGrid,
     getFollowedH2hRoundId,
     getTvH2hRounds,
     getTvSlides,
@@ -113,8 +114,47 @@ describe("public TV view", () => {
     it("scales the stage up with the screen, never down", () => {
         expect(getTvZoom(1920, 1080)).toBe(1.5);
         expect(getTvZoom(3840, 2160)).toBe(3);
-        expect(getTvZoom(1024, 768)).toBe(1);
+        // A smaller screen scales the stage down rather than scrolling
+        expect(getTvZoom(1024, 768)).toBe(0.8);
         // Limited by the shorter side on unusual aspect ratios
         expect(getTvZoom(2560, 720)).toBe(1);
+    });
+
+    describe("the live solving grid (SPEC-017)", () => {
+        const card = { width: 380, height: 210 };
+        const area = { width: 1240, height: 680, gap: 12 };
+
+        it("puts 16 stations in 4 columns and 4 rows", () => {
+            expect(fitGrid(16, card, area)).toMatchObject({
+                cols: 4,
+                rows: 4,
+            });
+        });
+
+        it("puts 8 stations in a 3 by 3 grid with larger cards", () => {
+            const eight = fitGrid(8, card, area);
+            expect(eight).toMatchObject({ cols: 3, rows: 3 });
+            expect(eight.cardWidth).toBeGreaterThan(
+                fitGrid(16, card, area).cardWidth
+            );
+        });
+
+        it("keeps the cards' shape and fits them in the area", () => {
+            for (const count of [1, 4, 8, 16, 24]) {
+                const grid = fitGrid(count, card, area);
+                expect(grid.cardWidth / grid.cardHeight).toBeCloseTo(380 / 210);
+                expect(
+                    grid.cols * grid.cardWidth + (grid.cols - 1) * area.gap
+                ).toBeLessThanOrEqual(area.width + 0.001);
+                expect(
+                    grid.rows * grid.cardHeight + (grid.rows - 1) * area.gap
+                ).toBeLessThanOrEqual(area.height + 0.001);
+                expect(grid.cols * grid.rows).toBeGreaterThanOrEqual(count);
+            }
+        });
+
+        it("stops a lone station's card from filling the screen", () => {
+            expect(fitGrid(1, card, area).cardWidth).toBe(380 * 1.6);
+        });
     });
 });

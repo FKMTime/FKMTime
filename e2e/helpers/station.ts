@@ -112,6 +112,8 @@ export class Station {
         groupId?: string;
         /** The station's Wi-Fi RSSI in dBm, sent by newer firmware */
         rssi?: number;
+        /** The judge's pick before submitting: 0, 2 or -1 (SPEC-017) */
+        penalty?: number;
     }) {
         return this.send("CurrentTimeInfo", {
             rssi: info.rssi,
@@ -123,6 +125,7 @@ export class Station {
                     ? Number(info.competitorCardId)
                     : undefined,
             groupId: info.groupId,
+            penalty: info.penalty,
         });
     }
 
