@@ -94,3 +94,21 @@ export const autocompleteTimeAttemptResult = (attemptResult: number) => {
     if (attemptResult <= 10 * 6000) return attemptResult;
     return Math.round(attemptResult / 100) * 100;
 };
+
+/** "12.08 (10.08+2)", "DNF (9.58)" or "9.58": what an attempt was and why */
+export const attemptDetailToString = (attempt: Attempt) => {
+    if (attempt.penalty === DNF_VALUE) {
+        if (attempt.value > 0) {
+            return `DNF (${centisecondsToClockFormat(attempt.value)})`;
+        }
+        return "DNF";
+    }
+    if (attempt.penalty === DNS_VALUE) {
+        return "DNS";
+    }
+    if (attempt.value === SKIPPED_VALUE) return "";
+    if (attempt.penalty === 0) {
+        return centisecondsToClockFormat(attempt.value);
+    }
+    return `${centisecondsToClockFormat(attempt.value + attempt.penalty * 100)} (${centisecondsToClockFormat(attempt.value)}+${attempt.penalty})`;
+};

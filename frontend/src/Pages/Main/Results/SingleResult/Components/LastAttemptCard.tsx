@@ -1,21 +1,22 @@
 import { MessageSquarePlus, Pencil, Trash2 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import { Button } from "@/Components/ui/button";
 import { useConfirm } from "@/hooks/useConfirm";
 import { useDelegateAccess } from "@/hooks/useDelegateAccess";
 import { useToast } from "@/hooks/useToast";
-import { deleteAttempt, updateAttempt } from "@/lib/attempt";
-import { DNF_VALUE, DNS_VALUE, SKIPPED_VALUE } from "@/lib/constants";
+import { deleteAttempt, getLastAttempt } from "@/lib/attempt";
+import { DNF_VALUE } from "@/lib/constants";
 import { Attempt, AttemptType, Result } from "@/lib/interfaces";
 import { getPersonNameAndRegistrantId } from "@/lib/persons";
 import {
-    centisecondsToClockFormat,
+    attemptDetailToString,
     milisecondsToClockFormat,
 } from "@/lib/resultFormatters";
 import { cn } from "@/lib/utils";
 
+import QuickPenaltyButtons from "../../Components/QuickPenaltyButtons";
 import EditAttemptModal from "./EditAttemptModal";
 import GiveExtraAttemptModal from "./GiveExtraAttemptModal";
 
@@ -31,23 +32,6 @@ const getAttemptLabel = (attempt: Attempt) => {
     return `${attempt.attemptNumber}`;
 };
 
-const getDetailedTimeString = (attempt: Attempt) => {
-    if (attempt.penalty === DNF_VALUE) {
-        if (attempt.value > 0) {
-            return `DNF (${centisecondsToClockFormat(attempt.value)})`;
-        }
-        return "DNF";
-    }
-    if (attempt.penalty === DNS_VALUE) {
-        return "DNS";
-    }
-    if (attempt.value === SKIPPED_VALUE) return "";
-    if (attempt.penalty === 0) {
-        return centisecondsToClockFormat(attempt.value);
-    }
-    return `${centisecondsToClockFormat(attempt.value + attempt.penalty * 100)} (${centisecondsToClockFormat(attempt.value)}+${attempt.penalty})`;
-};
-
 const LastAttemptCard = ({ result, fetchData }: LastAttemptCardProps) => {
     const navigate = useNavigate();
     const { toast } = useToast();
@@ -58,32 +42,7 @@ const LastAttemptCard = ({ result, fetchData }: LastAttemptCardProps) => {
     const [isOpenGiveExtraAttemptModal, setIsOpenGiveExtraAttemptModal] =
         useState(false);
 
-    const lastAttempt = useMemo(() => {
-        if (!result.attempts.length) return null;
-        return result.attempts.reduce((latest, attempt) =>
-            new Date(attempt.solvedAt) > new Date(latest.solvedAt)
-                ? attempt
-                : latest
-        );
-    }, [result.attempts]);
-
-    const handleQuickPenalty = async (penalty: number) => {
-        if (!lastAttempt) return;
-        const newPenalty = lastAttempt.penalty === penalty ? 0 : penalty;
-        const { status, message } = await updateAttempt({
-            ...lastAttempt,
-            penalty: newPenalty,
-        });
-        if (status === 200) {
-            fetchData();
-        } else {
-            toast({
-                title: "Error",
-                description: message ?? "Something went wrong",
-                variant: "destructive",
-            });
-        }
-    };
+    const lastAttempt = getLastAttempt(result.attempts);
 
     const handleDelete = async () => {
         if (!lastAttempt) return;
@@ -121,7 +80,6 @@ const LastAttemptCard = ({ result, fetchData }: LastAttemptCardProps) => {
 
     if (!lastAttempt) return null;
 
-    const isPlusTwoPenalty = lastAttempt.penalty === 2;
     const isDnfPenalty = lastAttempt.penalty === DNF_VALUE;
 
     const meta = [
@@ -188,7 +146,7 @@ const LastAttemptCard = ({ result, fetchData }: LastAttemptCardProps) => {
                         isDnfPenalty && "text-destructive"
                     )}
                 >
-                    {getDetailedTimeString(lastAttempt) || "—"}
+                    {attemptDetailToString(lastAttempt) || "—"}
                 </p>
                 <p className="text-[13px] text-muted-foreground">{meta}</p>
                 {lastAttempt.judge && (
@@ -196,24 +154,13 @@ const LastAttemptCard = ({ result, fetchData }: LastAttemptCardProps) => {
                         Judge {getPersonNameAndRegistrantId(lastAttempt.judge)}
                     </p>
                 )}
-                <div className={cn("mt-2 flex gap-2", !canEdit && "hidden")}>
-                    <Button
-                        size="sm"
-                        variant={isPlusTwoPenalty ? "default" : "outline"}
-                        aria-pressed={isPlusTwoPenalty}
-                        onClick={() => handleQuickPenalty(2)}
-                    >
-                        +2
-                    </Button>
-                    <Button
-                        size="sm"
-                        variant={isDnfPenalty ? "destructive" : "outline"}
-                        aria-pressed={isDnfPenalty}
-                        onClick={() => handleQuickPenalty(DNF_VALUE)}
-                    >
-                        DNF
-                    </Button>
-                </div>
+                {canEdit && (
+                    <QuickPenaltyButtons
+                        attempt={lastAttempt}
+                        onChanged={fetchData}
+                        className="mt-2"
+                    />
+                )}
             </section>
             <EditAttemptModal
                 isOpen={isOpenEditAttemptModal}
