@@ -130,7 +130,7 @@ const TvStationCard = ({ station, width, height, recordFor }: CardProps) => {
             aria-label={station.deviceName}
             style={{ width, height, containerType: "size" }}
             className={cn(
-                "relative flex flex-col justify-between overflow-hidden rounded-2xl border p-[7cqh]",
+                "relative overflow-hidden rounded-2xl border",
                 isLive ? "bg-card" : "bg-secondary/40"
             )}
         >
@@ -143,97 +143,104 @@ const TvStationCard = ({ station, width, height, recordFor }: CardProps) => {
             >
                 <span className="truncate">{number ?? station.deviceName}</span>
             </span>
-            <div
-                className={cn(
-                    "flex min-w-0 items-center gap-[4cqh]",
-                    // A name in the tab is wider than a number: start below it
-                    number ? "pl-[12cqh]" : "pt-[9cqh]",
-                    !isLive && "opacity-80"
-                )}
-            >
-                <Avatar className="size-[18cqh]">
-                    {station.avatarUrl && (
-                        <AvatarImage src={station.avatarUrl} alt="" />
+            {/*
+              The card is the size container, so its own padding can't be in
+              container units: those would measure the viewport and squeeze
+              the contents. The padding lives on this inner box instead.
+            */}
+            <div className="flex h-full flex-col justify-between p-[7cqh]">
+                <div
+                    className={cn(
+                        "flex min-w-0 items-center gap-[4cqh]",
+                        // A name in the tab is wider than a number: start below it
+                        number ? "pl-[12cqh]" : "pt-[9cqh]",
+                        !isLive && "opacity-80"
                     )}
-                    <AvatarFallback className="bg-secondary text-[6.5cqh] font-bold text-muted-foreground">
-                        {getInitials(station.personName ?? undefined)}
-                    </AvatarFallback>
-                </Avatar>
-                <span
-                    className="min-w-0 flex-1 truncate text-[10.5cqh] font-bold leading-tight"
-                    title={station.personName ?? undefined}
                 >
-                    {shortName(station.personName ?? "")}
-                </span>
-                {phase === "inspection" && (
-                    <StatusLabel
-                        tone="warning"
-                        className="shrink-0 text-[6cqh]"
+                    <Avatar className="size-[18cqh]">
+                        {station.avatarUrl && (
+                            <AvatarImage src={station.avatarUrl} alt="" />
+                        )}
+                        <AvatarFallback className="bg-secondary text-[6.5cqh] font-bold text-muted-foreground">
+                            {getInitials(station.personName ?? undefined)}
+                        </AvatarFallback>
+                    </Avatar>
+                    <span
+                        className="min-w-0 flex-1 truncate text-[10.5cqh] font-bold leading-tight"
+                        title={station.personName ?? undefined}
                     >
-                        Inspection
-                    </StatusLabel>
-                )}
-            </div>
-            <div className="flex flex-col items-center gap-[2.5cqh]">
-                <div className="flex h-[25cqh] items-center justify-center gap-[2cqh]">
-                    {time && (
-                        <span
-                            key={penalty ?? "none"}
-                            className={cn(
-                                "font-bold leading-none tracking-[-0.02em] tabular-nums",
-                                timeSize(time),
-                                penalty != null &&
-                                    penalty !== 0 &&
-                                    "penalty-in",
-                                penalty === DNF_VALUE
-                                    ? "text-destructive"
-                                    : phase === "solving"
-                                      ? "text-success"
-                                      : phase === "inspection"
-                                        ? "text-warning"
-                                        : "text-foreground"
-                            )}
+                        {shortName(station.personName ?? "")}
+                    </span>
+                    {phase === "inspection" && (
+                        <StatusLabel
+                            tone="warning"
+                            className="shrink-0 text-[6cqh]"
                         >
-                            {time}
-                        </span>
-                    )}
-                    {penalty === 2 && (
-                        <span className="penalty-in rounded-[1cqh] bg-destructive-soft px-[2cqh] py-[0.5cqh] text-[8cqh] font-bold text-destructive">
-                            +2
-                        </span>
-                    )}
-                    {singleTag && (
-                        <RecordBadge
-                            tag={singleTag}
-                            className="h-[9cqh] px-[1.5cqh] text-[6.5cqh]"
-                        />
+                            Inspection
+                        </StatusLabel>
                     )}
                 </div>
-                <div className="flex h-[9cqh] items-center justify-center">
+                <div className="flex flex-col items-center gap-[2.5cqh]">
+                    <div className="flex h-[25cqh] items-center justify-center gap-[2cqh]">
+                        {time && (
+                            <span
+                                key={penalty ?? "none"}
+                                className={cn(
+                                    "font-bold leading-none tracking-[-0.02em] tabular-nums",
+                                    timeSize(time),
+                                    penalty != null &&
+                                        penalty !== 0 &&
+                                        "penalty-in",
+                                    penalty === DNF_VALUE
+                                        ? "text-destructive"
+                                        : phase === "solving"
+                                          ? "text-success"
+                                          : phase === "inspection"
+                                            ? "text-warning"
+                                            : "text-foreground"
+                                )}
+                            >
+                                {time}
+                            </span>
+                        )}
+                        {penalty === 2 && (
+                            <span className="penalty-in rounded-[1cqh] bg-destructive-soft px-[2cqh] py-[0.5cqh] text-[8cqh] font-bold text-destructive">
+                                +2
+                            </span>
+                        )}
+                        {singleTag && (
+                            <RecordBadge
+                                tag={singleTag}
+                                className="h-[9cqh] px-[1.5cqh] text-[6.5cqh]"
+                            />
+                        )}
+                    </div>
+                    <div className="flex h-[9cqh] items-center justify-center">
+                        {round && (
+                            <ForecastLine
+                                station={station}
+                                round={round}
+                                recordFor={recordFor}
+                            />
+                        )}
+                    </div>
+                </div>
+                <div className="flex flex-col gap-[3cqh]">
                     {round && (
-                        <ForecastLine
+                        <SolvesLine
                             station={station}
                             round={round}
                             recordFor={recordFor}
                         />
                     )}
+                    {cumulativeLeft != null &&
+                        station.cumulativeLimitCentiseconds && (
+                            <CumulativeLine
+                                left={cumulativeLeft}
+                                limit={station.cumulativeLimitCentiseconds}
+                            />
+                        )}
                 </div>
-            </div>
-            <div className="flex flex-col gap-[3cqh]">
-                {round && (
-                    <SolvesLine
-                        station={station}
-                        round={round}
-                        recordFor={recordFor}
-                    />
-                )}
-                {cumulativeLeft != null &&
-                    station.cumulativeLimitCentiseconds && (
-                        <CumulativeLine
-                            left={cumulativeLeft}
-                            limit={station.cumulativeLimitCentiseconds}
-                        />
-                    )}
             </div>
         </article>
     );
