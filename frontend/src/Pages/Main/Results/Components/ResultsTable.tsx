@@ -282,6 +282,18 @@ const ResultsTable = ({
                 </Table>
             </div>
 
+            {!isH2h && rows.length > 0 && (
+                <div
+                    className="flex items-center gap-2 border-b py-1.5 pl-4 pr-1.5 text-xs text-faint md:hidden"
+                    aria-hidden
+                >
+                    <span className="w-6">#</span>
+                    <span className="flex-1">Competitor</span>
+                    <span className="w-16 text-right">Average</span>
+                    <span className="w-14 text-right">Best</span>
+                    <span className="w-11" />
+                </div>
+            )}
             <ul className="flex flex-col divide-y md:hidden">
                 {rows.map((row) =>
                     isH2h ? (
