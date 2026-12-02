@@ -91,6 +91,13 @@ test.describe("public display (signed out)", () => {
             const card = page.getByRole("article", { name: "Station 41" });
             await expect(card).toContainText("14.34");
             await expect(card).toContainText("+2");
+            // The card's contents scale with the card: the time takes a
+            // quarter of its height, not a sliver (a padding measured
+            // against the viewport once shrank everything to a few pixels)
+            const cardBox = await card.boundingBox();
+            const timeBox = await card.getByText("14.34").boundingBox();
+            expect(cardBox && timeBox).toBeTruthy();
+            expect(timeBox!.height / cardBox!.height).toBeGreaterThan(0.21);
         } finally {
             station.close();
         }
