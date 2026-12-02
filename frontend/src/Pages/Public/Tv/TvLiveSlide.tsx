@@ -1,11 +1,12 @@
 import { WifiOff } from "lucide-react";
 import { useMemo } from "react";
 
+import RecordBadge from "@/Components/shared/RecordBadge";
 import { StatusLabel } from "@/Components/shared/StatusBadge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/Components/ui/avatar";
 import useStationTimer from "@/hooks/useStationTimer";
 import { DNF_VALUE } from "@/lib/constants";
-import { getForecast } from "@/lib/liveForecast";
+import { droppedSolves, getForecast, solveSlots } from "@/lib/liveForecast";
 import { RecordLookup } from "@/lib/liveRecords";
 import {
     groupStationsByRoom,
@@ -18,8 +19,6 @@ import {
     resultToString,
 } from "@/lib/resultFormatters";
 import { cn, getInitials, shortName } from "@/lib/utils";
-
-import RecordBadge from "./RecordBadge";
 
 /** A card at its designed size; the grid scales it to fill the stage */
 const CARD = { width: 380, height: 210 };
@@ -291,25 +290,8 @@ const ForecastLine = ({ station, round, recordFor }: RoundProps) => {
  * the "now". A record solve's badge sits on the line above it.
  */
 const SolvesLine = ({ station, round, recordFor }: RoundProps) => {
-    const slots =
-        round.format === "a"
-            ? 5
-            : round.format === "m"
-              ? 3
-              : Number(round.format) || 5;
-    const counted = round.format === "a" && round.attempts.length === 5;
-    const sortKey = (value: number) => (value > 0 ? value : Infinity);
-    const indexed = round.attempts.map((value, index) => ({ value, index }));
-    const best = counted
-        ? indexed.reduce((a, b) =>
-              sortKey(b.value) < sortKey(a.value) ? b : a
-          ).index
-        : -1;
-    const worst = counted
-        ? indexed.reduce((a, b) =>
-              sortKey(b.value) >= sortKey(a.value) ? b : a
-          ).index
-        : -1;
+    const slots = solveSlots(round.format);
+    const dropped = droppedSolves(round.format, round.attempts);
 
     return (
         <ol
@@ -330,7 +312,7 @@ const SolvesLine = ({ station, round, recordFor }: RoundProps) => {
                               station.countryIso2
                           )
                         : null;
-                const dropped = index === best || index === worst;
+                const isDropped = dropped.includes(index);
                 return (
                     <li
                         key={index}
@@ -348,10 +330,10 @@ const SolvesLine = ({ station, round, recordFor }: RoundProps) => {
                                 className={cn(
                                     "font-semibold",
                                     value < 0 && "text-destructive",
-                                    dropped && "text-muted-foreground"
+                                    isDropped && "text-muted-foreground"
                                 )}
                             >
-                                {dropped
+                                {isDropped
                                     ? `(${resultToString(value)})`
                                     : resultToString(value)}
                             </span>

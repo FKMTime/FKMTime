@@ -60,3 +60,24 @@ export const getForecast = (format: string, attempts: number[]): Forecast => {
     }
     return { kind: "none" };
 };
+
+/** How many solves a round format has: 5 for Ao5, 3 for Mo3, n for Bo n */
+export const solveSlots = (format: string) =>
+    format === "a" ? 5 : format === "m" ? 3 : Number(format) || 5;
+
+/**
+ * The solves an Ao5 drops once all five are in, shown in brackets: the best
+ * and the worst (a DNF counts as the worst). None for other formats.
+ */
+export const droppedSolves = (format: string, attempts: number[]) => {
+    if (format !== "a" || attempts.length !== 5) return [];
+    const rank = (result: number) => (result > 0 ? result : Infinity);
+    const indexed = attempts.map((result, index) => ({ result, index }));
+    const best = indexed.reduce((a, b) =>
+        rank(b.result) < rank(a.result) ? b : a
+    );
+    const worst = indexed.reduce((a, b) =>
+        rank(b.result) >= rank(a.result) ? b : a
+    );
+    return [best.index, worst.index];
+};

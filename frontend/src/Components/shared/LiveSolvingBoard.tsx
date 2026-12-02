@@ -3,29 +3,26 @@ import { useCallback, useMemo, useState } from "react";
 import EmptyState from "@/Components/shared/EmptyState";
 import LiveStationCard from "@/Components/shared/LiveStationCard";
 import SegmentedControl from "@/Components/shared/SegmentedControl";
-import { StatusTone } from "@/Components/shared/status";
-import { StatusDot } from "@/Components/shared/StatusBadge";
 import { useIsMobile } from "@/hooks/useMobile";
 import { activityCodeToName } from "@/lib/activities";
+import { createRecordLookup, RecordLookup } from "@/lib/liveRecords";
 import {
     groupStationsByRoom,
     isOnAnotherRound,
     OTHER_STATIONS_ID,
+    StationIncident,
     StationInfo,
     StationPhase,
     StationRoom,
 } from "@/lib/liveSolving";
 
 const ALL_ROOMS = "all";
+const NO_RECORDS = createRecordLookup(undefined);
 
-const COUNTED_PHASES: {
-    phase: StationPhase;
-    label: string;
-    tone: StatusTone;
-}[] = [
-    { phase: "solving", label: "solving", tone: "success" },
-    { phase: "inspection", label: "in inspection", tone: "warning" },
-    { phase: "offline", label: "offline", tone: "neutral" },
+const COUNTED_PHASES: { phase: StationPhase; label: string }[] = [
+    { phase: "solving", label: "solving" },
+    { phase: "inspection", label: "in inspection" },
+    { phase: "offline", label: "offline" },
 ];
 
 const formatRounds = (roundIds: string[]) =>
@@ -40,8 +37,10 @@ const formatRounds = (roundIds: string[]) =>
 interface LiveSolvingBoardProps {
     stations: StationInfo[];
     rooms: StationRoom[];
-    /** Staff only: device names with an incident not yet cleared */
-    incidentDevices?: Set<string>;
+    /** Staff only: the stations waiting for a delegate (SPEC-017) */
+    incidents?: StationIncident[];
+    /** Record tags; none until the records load */
+    recordFor?: RecordLookup;
     /** Staff only: count offline stations beside solving and inspection */
     showOfflineCount?: boolean;
     allRoomsLabel?: string;
@@ -57,7 +56,8 @@ interface LiveSolvingBoardProps {
 const LiveSolvingBoard = ({
     stations,
     rooms,
-    incidentDevices,
+    incidents = [],
+    recordFor = NO_RECORDS,
     showOfflineCount = false,
     allRoomsLabel = "All",
     showRoomFilter = true,
@@ -93,6 +93,17 @@ const LiveSolvingBoard = ({
     const countedPhases = COUNTED_PHASES.filter(
         ({ phase }) => showOfflineCount || phase !== "offline"
     );
+    const incidentByDevice = new Map(
+        incidents.map((incident) => [incident.deviceName, incident])
+    );
+    const shownDevices = new Set(
+        shownGroups.flatMap((group) =>
+            group.stations.map((station) => station.deviceName)
+        )
+    );
+    const unresolved = incidents.filter((incident) =>
+        shownDevices.has(incident.deviceName)
+    ).length;
 
     if (groups.length === 0)
         return (
@@ -120,17 +131,19 @@ const LiveSolvingBoard = ({
                         fullWidth={isMobile}
                     />
                 )}
-                <div className="flex flex-wrap items-center gap-3.5 text-[13px] text-muted-foreground md:ml-auto md:gap-4">
-                    {countedPhases.map(({ phase, label, tone }) => (
-                        <span key={phase} className="flex items-center gap-1.5">
-                            <StatusDot tone={tone} className="size-2" />
-                            <b className="font-bold text-foreground">
-                                {countPhase(phase)}
-                            </b>
-                            {label}
-                        </span>
-                    ))}
-                </div>
+                <p className="text-[13px] text-muted-foreground md:ml-auto">
+                    {unresolved > 0 && (
+                        <b className="font-semibold text-destructive">
+                            {unresolved} unresolved,{" "}
+                        </b>
+                    )}
+                    {countedPhases
+                        .map(
+                            ({ phase, label }) =>
+                                `${countPhase(phase)} ${label}`
+                        )
+                        .join(", ")}
+                </p>
             </div>
             {shownGroups.map((group) => (
                 <section
@@ -148,7 +161,8 @@ const LiveSolvingBoard = ({
                             </span>
                         )}
                     </div>
-                    <div className="grid grid-cols-1 gap-2 md:grid-cols-[repeat(auto-fill,minmax(220px,1fr))] md:gap-3">
+                    {/* Every card in a room as tall as the tallest */}
+                    <div className="grid grid-cols-1 gap-2 md:auto-rows-fr md:grid-cols-[repeat(auto-fill,minmax(300px,1fr))] md:gap-3">
                         {group.stations.map((station) => (
                             <LiveStationCard
                                 key={station.espId}
@@ -157,10 +171,10 @@ const LiveSolvingBoard = ({
                                     group.roundIds.length > 1 ||
                                     isOnAnotherRound(station, group.roundIds)
                                 }
-                                hasIncident={
-                                    incidentDevices?.has(station.deviceName) ??
-                                    false
-                                }
+                                incident={incidentByDevice.get(
+                                    station.deviceName
+                                )}
+                                recordFor={recordFor}
                                 onPhaseChange={handlePhaseChange}
                             />
                         ))}

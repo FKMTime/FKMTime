@@ -82,9 +82,12 @@ is in the tooltip on the staff and public pages.
 - A competitor between solves recedes to a tinted card. A station with no
   competitor, or offline, keeps its card with a dashed outline, its name and
   "No competitor".
-- No middle-dot strings: the WCA ID and country sit apart, counts read
-  "2 solving, 1 in inspection, 1 offline", rooms read "3x3x3 Cube, Round 1",
-  an incident reads "Delegate called by judge, 2 min ago".
+- No middle-dot strings: counts read "2 solving, 1 in inspection, 1
+  offline", and an incident reads "Waiting for a delegate, 2 min ago".
+- The card names the competitor with their avatar; the station packet
+  carries no WCA ID, so the card shows none.
+- Once the competitor has left the station, "Last solve" says who solved
+  there last; while they're there, their solves show it already.
 
 ### The TV fits the screen
 
@@ -290,9 +293,13 @@ Today `LiveSolving.tsx` keeps incident devices in local state, adds one on
 - The card keeps a 2 px red border and pulses (`incident-pulse`, infinite)
   until then. With reduced motion it gets a steady red tint instead. The alert
   sound plays once, on `newIncident`, as today.
-- The card stays where it is in its room and shows the reason and a
-  "Resolve" button that opens the incident's page. The header counts
+- The card stays where it is in its room and shows how long the attempt has
+  waited ("Waiting for a delegate, 2 min ago"; the list carries no reason)
+  and a "Resolve" button that opens the incident's page. The header counts
   "2 unresolved" in red before "2 solving, 1 offline".
+- The panel joins the incidents room on sign-in, before the live solving
+  page opens, so the page joins it again on opening: that is harmless and
+  sends the current list.
 - Staff only, as today: the public page and the TV never see incidents.
 
 ## Acceptance criteria

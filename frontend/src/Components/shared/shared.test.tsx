@@ -165,7 +165,7 @@ describe("RowActions", () => {
 });
 
 describe("StationCard", () => {
-    it("shows the running time while solving", () => {
+    it("shows the running time while solving, without saying so", () => {
         render(
             <StationCard
                 deviceName="Station 1"
@@ -174,16 +174,15 @@ describe("StationCard", () => {
                 time="12.34"
             />
         );
-        expect(screen.getByText("Solving")).toBeTruthy();
         expect(screen.getByText("12.34")).toBeTruthy();
         expect(screen.getByText("AE")).toBeTruthy();
+        expect(screen.queryByText("Solving")).toBeNull();
     });
 
     it("hides the time while waiting or offline", () => {
         const { rerender } = render(
             <StationCard deviceName="Station 2" phase="idle" time="0.00" />
         );
-        expect(screen.getByText("Waiting")).toBeTruthy();
         expect(screen.getByText("Waiting for competitor")).toBeTruthy();
         expect(screen.queryByText("0.00")).toBeNull();
 
@@ -194,20 +193,54 @@ describe("StationCard", () => {
         expect(screen.queryByText("9.99")).toBeNull();
     });
 
-    it("flags incidents and shows the cumulative limit", () => {
-        render(
+    it("shows the judge's +2 once, and a DNF in place of the time", () => {
+        const { rerender } = render(
             <StationCard
                 deviceName="Station 3"
                 competitorName="Jan Test"
                 phase="finished"
-                time="15.74"
-                hasIncident
-                cumulative={{ remaining: "3:12.00", limit: "5:00.00" }}
+                time="14.34"
+                pendingPenalty="+2"
             />
         );
+        expect(screen.getByText("14.34")).toBeTruthy();
+        expect(screen.getAllByText("+2")).toHaveLength(1);
+
+        rerender(
+            <StationCard
+                deviceName="Station 3"
+                competitorName="Jan Test"
+                phase="finished"
+                time="12.34"
+                pendingPenalty="DNF"
+            />
+        );
+        expect(screen.getByText("DNF")).toBeTruthy();
+        expect(screen.queryByText("12.34")).toBeNull();
+    });
+
+    it("keeps an incident on the card, with a way to resolve it", () => {
+        render(
+            <MemoryRouter>
+                <StationCard
+                    deviceName="Station 3"
+                    competitorName="Jan Test"
+                    phase="idle"
+                    incident={{ since: "2 min ago", href: "/incidents/a-1" }}
+                    cumulative={{
+                        left: "3:12.00",
+                        limit: "5:00.00",
+                        fraction: 0.64,
+                    }}
+                />
+            </MemoryRouter>
+        );
         expect(screen.getByText("Incident")).toBeTruthy();
-        expect(screen.getByText("Finished")).toBeTruthy();
-        expect(screen.getByText("Cumulative limit")).toBeTruthy();
+        expect(screen.getByText(/2 min ago/)).toBeTruthy();
+        expect(
+            screen.getByRole("link", { name: "Resolve" }).getAttribute("href")
+        ).toBe("/incidents/a-1");
+        expect(screen.getByText("Cumulative limit left")).toBeTruthy();
         expect(screen.getByText("3:12.00")).toBeTruthy();
     });
 
