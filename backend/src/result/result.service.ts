@@ -1229,13 +1229,26 @@ export class ResultService {
     if (!competitor) {
       throw new HttpException('Competitor not found', 404);
     }
-    const result = await this.getResultOrCreate(competitor.id, roundId);
-    const attempts = await this.prisma.attempt.findMany({
-      where: {
-        resultId: result.id,
-      },
-      include: { extraGrant: { select: { useFreshSet: true } } },
+    // Only reads: a station asks this for whoever scans, judges included, so
+    // creating the result here left an empty one in the round for each judge
+    const result = await this.prisma.result.findUnique({
+      where: { personId_roundId: { personId: competitor.id, roundId } },
+      select: { id: true, removedAt: true },
     });
+    if (result?.removedAt) {
+      throw new HttpException(
+        'Removed from this round (Regulation 9t)',
+        HttpStatus.CONFLICT,
+      );
+    }
+    const attempts = result
+      ? await this.prisma.attempt.findMany({
+          where: {
+            resultId: result.id,
+          },
+          include: { extraGrant: { select: { useFreshSet: true } } },
+        })
+      : [];
     const sortedAttempts = getSortedStandardAttempts(attempts);
     const sortedExtraAttempts = getSortedExtraAttempts(attempts);
     if (sortedAttempts.length === 0 && sortedExtraAttempts.length === 0) {
