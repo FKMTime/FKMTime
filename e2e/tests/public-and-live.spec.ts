@@ -47,14 +47,13 @@ test.describe("public display (signed out)", () => {
 
     test("runs the TV view", async ({ page, api }) => {
         await setCurrentGroups(api, {});
+        const joined = socketEventSent(page, "joinLiveSolving");
         await page.goto("/public/tv");
+        await joined;
         await expect(page).toHaveTitle(/TV/);
-        // Live solving alone: the stations get the whole screen (SPEC-017)
-        await expect(
-            page.getByText(
-                "Times will appear here once stations start sending data."
-            )
-        ).toBeVisible();
+        // Live solving alone: the stations get the whole screen, no header
+        // (SPEC-017). Stations other tests left behind may still show.
+        await expect(page.getByRole("heading", { level: 1 })).toHaveCount(0);
     });
 
     test("fits the TV to the screen, light even when the panel is dark", async ({

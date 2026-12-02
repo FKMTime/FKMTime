@@ -34,9 +34,9 @@ const formatCs = (cs: number) => {
     }
 };
 
-/** "7", "12" from "Station 7"; the whole name when it has no number */
+/** "7", "12" from "Station 7"; null for a name without a number */
 const stationNumber = (deviceName: string) =>
-    deviceName.match(/\d+$/)?.[0] ?? deviceName;
+    deviceName.match(/\d+$/)?.[0] ?? null;
 
 /** Smaller type for longer times, so they stay inside the card */
 const timeSize = (text: string) =>
@@ -57,6 +57,8 @@ interface CardProps {
  */
 const TvStationCard = ({ station, width, height, recordFor }: CardProps) => {
     const { phase, displayTime, displayInspection } = useStationTimer(station);
+    // A station named without a number ("Judge table") shows its name,
+    // smaller, where a number would go
     const number = stationNumber(station.deviceName);
     const isEmpty = phase === "offline" || !station.personName;
 
@@ -67,8 +69,13 @@ const TvStationCard = ({ station, width, height, recordFor }: CardProps) => {
                 style={{ width, height, containerType: "size" }}
                 className="flex flex-col items-center justify-center gap-[3cqh] rounded-2xl border border-dashed"
             >
-                <span className="text-[30cqh] font-bold leading-none tabular-nums text-faint">
-                    {number}
+                <span
+                    className={cn(
+                        "max-w-full truncate px-[6cqh] font-bold leading-none text-faint",
+                        number ? "text-[30cqh] tabular-nums" : "text-[12cqh]"
+                    )}
+                >
+                    {number ?? station.deviceName}
                 </span>
                 <span className="text-[8cqh] text-muted-foreground">
                     {phase === "offline" ? "Offline" : "Free"}
@@ -130,13 +137,18 @@ const TvStationCard = ({ station, width, height, recordFor }: CardProps) => {
         >
             <span
                 aria-hidden
-                className="absolute left-0 top-0 flex h-[15cqh] min-w-[16cqh] items-center justify-center rounded-br-[5cqh] rounded-tl-2xl bg-secondary px-[4cqh] text-[9cqh] font-bold leading-none tabular-nums text-muted-foreground"
+                className={cn(
+                    "absolute left-0 top-0 flex h-[15cqh] min-w-[16cqh] max-w-[45cqw] items-center justify-center rounded-br-[5cqh] rounded-tl-2xl bg-secondary px-[4cqh] font-bold leading-none text-muted-foreground",
+                    number ? "text-[9cqh] tabular-nums" : "text-[6.5cqh]"
+                )}
             >
-                {number}
+                <span className="truncate">{number ?? station.deviceName}</span>
             </span>
             <div
                 className={cn(
-                    "flex min-w-0 items-center gap-[4cqh] pl-[12cqh]",
+                    "flex min-w-0 items-center gap-[4cqh]",
+                    // A name in the tab is wider than a number: start below it
+                    number ? "pl-[12cqh]" : "pt-[9cqh]",
                     !isLive && "opacity-80"
                 )}
             >

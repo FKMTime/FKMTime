@@ -147,6 +147,20 @@ describe("TV live solving slide (SPEC-017)", () => {
         expect(within(shown).queryByText("Mira Quellbrook")).toBeNull();
     });
 
+    it("shows a station named without a number by its name", () => {
+        renderSlide([
+            station({
+                espId: 9,
+                deviceName: "Judge table",
+                serverReceivedAt: NOW - 60_000,
+            }),
+        ]);
+
+        expect(
+            within(card("Judge table: offline")).getByText("Judge table")
+        ).toBeTruthy();
+    });
+
     it("shortens a long name to the first initial and surname", () => {
         renderSlide([
             station({ personName: "Wilhelmina Castellanos-Brightwater" }),
