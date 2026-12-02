@@ -26,6 +26,7 @@ import { IncidentModule } from './incident/incident.module';
 import { ServerLogModule } from './logging/serverLog.module';
 import { LoggerMiddleware } from './middleware/logger.middleware';
 import { PersonModule } from './person/person.module';
+import { RecordsModule } from './records/records.module';
 import { ResultModule } from './result/result.module';
 import { ScrambleSetModule } from './scramble-set/scramble-set.module';
 import { ScramblingModule } from './scrambling/scrambling.module';
@@ -68,6 +69,7 @@ import { WcaModule } from './wca/wca.module';
     AttendanceModule,
     AttendanceScopeModule,
     WcaModule,
+    RecordsModule,
     SocketModule,
     StationTesterModule,
     EventsModule,

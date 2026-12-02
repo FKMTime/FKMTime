@@ -81,6 +81,10 @@ describe('AppGateway last solve', () => {
     roomId: 'room-1',
     personName: null,
     registrantId: null,
+    avatarUrl: null,
+    countryIso2: null,
+    round: null,
+    pendingPenalty: null,
     groupId: null,
     time: null,
     inspection: null,
@@ -160,5 +164,72 @@ describe('AppGateway last solve', () => {
     gateway.forgetStation(2);
 
     expect(emit).not.toHaveBeenCalled();
+  });
+});
+
+describe('AppGateway station incidents (SPEC-017)', () => {
+  let gateway: AppGateway;
+  let emit: jest.Mock;
+  let to: jest.Mock;
+
+  const incident = (deviceName: string) => ({
+    espId: 7,
+    deviceName,
+    attemptId: `attempt-${deviceName}`,
+    createdAt: '2026-03-14T10:00:00.000Z',
+  });
+
+  beforeEach(() => {
+    gateway = new AppGateway();
+    emit = jest.fn();
+    to = jest.fn(() => ({ emit }));
+    gateway.server = { to } as any;
+  });
+
+  it('sends the stations with an incident to staff only', () => {
+    gateway.setStationIncidents([incident('Station 3')]);
+
+    expect(to).toHaveBeenCalledWith('incidents');
+    expect(to).not.toHaveBeenCalledWith('live-solving');
+    expect(emit).toHaveBeenCalledWith('stationIncidents', [
+      incident('Station 3'),
+    ]);
+  });
+
+  it('sends nothing when the stations with an incident stay the same', () => {
+    gateway.setStationIncidents([incident('Station 3')]);
+    gateway.setStationIncidents([incident('Station 3')]);
+
+    expect(emit).toHaveBeenCalledTimes(1);
+  });
+
+  it('sends an empty list once the last incident is resolved', () => {
+    gateway.setStationIncidents([incident('Station 3')]);
+    gateway.setStationIncidents([]);
+
+    expect(emit).toHaveBeenLastCalledWith('stationIncidents', []);
+  });
+
+  it('gives whoever joins the incidents room the current list', async () => {
+    gateway.setStationIncidents([incident('Station 3')]);
+    const socket = { join: jest.fn(), emit: jest.fn() };
+
+    await gateway.handleJoinIncidents(socket as any);
+
+    expect(socket.join).toHaveBeenCalledWith('incidents');
+    expect(socket.emit).toHaveBeenCalledWith('stationIncidents', [
+      incident('Station 3'),
+    ]);
+  });
+
+  it('tells listeners when attempts may have changed', () => {
+    const listener = jest.fn();
+    gateway.onAttemptsChanged(listener);
+
+    gateway.handleAttemptUpdated();
+    gateway.handleNewIncident('Station 3', 'Ada Example', 'attempt-1');
+    gateway.handleIncidentsChanged();
+
+    expect(listener).toHaveBeenCalledTimes(3);
   });
 });

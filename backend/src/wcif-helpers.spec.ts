@@ -1,6 +1,10 @@
 import { Competition } from 'wcif-helpers';
 
-import { getFirstGroupInRoom, isCumulativeLimit } from './wcif-helpers';
+import {
+  avatarUrlFromWcif,
+  getFirstGroupInRoom,
+  isCumulativeLimit,
+} from './wcif-helpers';
 
 describe('getFirstGroupInRoom', () => {
   const group = (activityCode: string, startTime: string) => ({
@@ -126,5 +130,29 @@ describe('isCumulativeLimit', () => {
 
   it('is not for a round the WCIF does not have', () => {
     expect(isCumulativeLimit('333mbf-r2', wcif([]))).toBe(false);
+  });
+});
+describe('avatarUrlFromWcif (SPEC-017)', () => {
+  it("uses the WCA avatar's thumbnail", () => {
+    expect(
+      avatarUrlFromWcif({
+        avatar: {
+          url: 'https://avatars.example.com/full.jpg',
+          thumbUrl: 'https://avatars.example.com/thumb.jpg',
+        },
+      }),
+    ).toBe('https://avatars.example.com/thumb.jpg');
+  });
+
+  it("treats the WCA's default avatar as none", () => {
+    const missing =
+      'https://www.worldcubeassociation.org/assets/missing_avatar_thumb.png';
+    expect(
+      avatarUrlFromWcif({ avatar: { url: missing, thumbUrl: missing } }),
+    ).toBeNull();
+  });
+
+  it('has none for a newcomer', () => {
+    expect(avatarUrlFromWcif({ avatar: null })).toBeNull();
   });
 });

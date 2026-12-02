@@ -135,6 +135,11 @@ describe('Live solving (e2e)', () => {
       roomId,
       personName: competitor.name,
       registrantId: 10,
+      // The dummy WCA gives everyone its default avatar, which counts as none
+      avatarUrl: null,
+      countryIso2: competitor.countryIso2,
+      round: { eventId: '333', format: 'a', attempts: [] },
+      pendingPenalty: null,
       groupId: '333-r1-g3',
       time: 1234,
       inspection: 3000,
@@ -156,6 +161,10 @@ describe('Live solving (e2e)', () => {
       roomId: null,
       personName: null,
       registrantId: null,
+      avatarUrl: null,
+      countryIso2: null,
+      round: null,
+      pendingPenalty: null,
       groupId: null,
       time: null,
       inspection: null,
@@ -356,6 +365,39 @@ describe('Live solving (e2e)', () => {
       attemptNumber: expect.any(Number),
       isExtra: false,
     });
+
+    // The next packet already counts it, +2 added, without waiting for the
+    // cache to expire (SPEC-017)
+    const next = await sendLivePacket({
+      espId: ESP.stationA,
+      competitor: CARD.competitor,
+      groupId: '333-r1-g3',
+    });
+    expect(next.round).toEqual({
+      eventId: '333',
+      format: 'a',
+      attempts: expect.arrayContaining([1900]),
+    });
+  });
+
+  it('relays the penalty the judge picked before submitting (SPEC-017)', async () => {
+    const plusTwo = await sendLivePacket({
+      espId: ESP.stationA,
+      time: 1234,
+      competitor: CARD.competitor,
+      groupId: '333-r1-g3',
+      penalty: 2,
+    });
+    expect(plusTwo.pendingPenalty).toBe(2);
+
+    const dnf = await sendLivePacket({
+      espId: ESP.stationA,
+      time: 1234,
+      competitor: CARD.competitor,
+      groupId: '333-r1-g3',
+      penalty: -1,
+    });
+    expect(dnf.pendingPenalty).toBe(-1);
   });
 
   it('takes a retired station off live solving, even while it keeps sending', async () => {
@@ -387,6 +429,77 @@ describe('Live solving (e2e)', () => {
     await sendLivePacket({ espId: ESP.stationB, time: 500 });
     expect(packets.received.map((s) => s.espId)).not.toContain(ESP.stationA);
     packets.stop();
+  });
+
+  describe('stations waiting for a delegate (SPEC-017)', () => {
+    type StationIncident = { deviceName: string; attemptId: string };
+    let staff: Socket;
+    let attemptId: string;
+
+    beforeAll(async () => {
+      staff = await connectSocketIo(url, adminToken);
+      sockets.push(staff);
+      const joined = waitForEvent<StationIncident[]>(staff, 'stationIncidents');
+      staff.emit('joinIncidents');
+      await joined;
+      await waitForRoomMembership(gateway, 'incidents', staff);
+
+      const result = await db.result.upsert({
+        where: {
+          personId_roundId: { personId: competitor.id, roundId: '333-r1' },
+        },
+        update: {},
+        create: { personId: competitor.id, roundId: '333-r1', eventId: '333' },
+      });
+      ({ id: attemptId } = await db.attempt.create({
+        data: {
+          resultId: result.id,
+          attemptNumber: 5,
+          value: 1500,
+          penalty: 0,
+          status: AttemptStatus.UNRESOLVED,
+          type: AttemptType.STANDARD_ATTEMPT,
+          deviceId: stationAId,
+        },
+      }));
+    });
+
+    it('tells staff which station has one, and the public nothing', async () => {
+      const publicView = recordEvents(viewer, 'stationIncidents');
+      const listed = waitForEvent<StationIncident[]>(
+        staff,
+        'stationIncidents',
+        (list) => list.some((i) => i.attemptId === attemptId),
+      );
+
+      // What the panel sends after any attempt change
+      staff.emit('attemptUpdated');
+
+      expect(await listed).toContainEqual(
+        expect.objectContaining({
+          deviceName: 'e2e-rt-live-station-a',
+          attemptId,
+        }),
+      );
+      publicView.stop();
+      expect(publicView.received).toEqual([]);
+    });
+
+    it('takes the station off once the attempt is resolved', async () => {
+      await db.attempt.update({
+        where: { id: attemptId },
+        data: { status: AttemptStatus.RESOLVED },
+      });
+      const cleared = waitForEvent<StationIncident[]>(
+        staff,
+        'stationIncidents',
+        (list) => !list.some((i) => i.attemptId === attemptId),
+      );
+
+      staff.emit('attemptUpdated');
+
+      await cleared;
+    });
   });
 
   describe('public competition endpoints used by the live pages', () => {

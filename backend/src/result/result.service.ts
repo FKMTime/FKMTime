@@ -27,6 +27,7 @@ import { isH2hRound } from 'src/h2h/h2hRound';
 import { IntegratedLiveService } from 'src/integrated-live/integratedLive.service';
 import { PersonService } from 'src/person/person.service';
 import { getOfficialResultsDestination } from 'src/results-destination';
+import { LIVE_LOOKUP_TTL_MS, TtlCache } from 'src/ttl-cache';
 import { getMaxAttempts, isCumulativeLimit } from 'src/wcif-helpers';
 import { Event, Round, TimeLimit } from 'wcif-helpers';
 import {
@@ -55,11 +56,20 @@ import {
   getNextExtraNumber,
   getSortedExtraAttempts,
   getSortedStandardAttempts,
+  toAttemptResult,
 } from './helpers';
 import { getStaffingWarnings, StaffingWarning } from './staffingWarnings';
 
+const liveRoundKey = (personId: string, roundId: string) =>
+  `${personId}:${roundId}`;
+
 @Injectable()
 export class ResultService {
+  /** Counted attempts per person and round, for live solving (SPEC-017) */
+  private readonly liveRoundAttempts = new TtlCache<string, number[]>(
+    LIVE_LOOKUP_TTL_MS,
+  );
+
   constructor(
     private readonly prisma: DbService,
     private readonly appGateway: AppGateway,
@@ -75,6 +85,31 @@ export class ResultService {
     private readonly storedWcif: StoredWcifService,
     private readonly h2hMatchService: H2hMatchService,
   ) {}
+
+  /**
+   * A competitor's attempts that count in a round so far, as WCA encodes them
+   * (centiseconds with the +2 added, -1 DNF, -2 DNS), for the live solving
+   * board's solves and forecast (SPEC-017). Called for every station packet,
+   * so it is cached; entering an attempt from a station drops the entry, and
+   * the TTL covers edits made in the panel.
+   */
+  async getLiveRoundAttempts(personId: string, roundId: string) {
+    return this.liveRoundAttempts.getOrLoad(
+      liveRoundKey(personId, roundId),
+      async () => {
+        const result = await this.prisma.result.findUnique({
+          where: { personId_roundId: { personId, roundId } },
+          include: { attempts: true },
+        });
+        if (!result) return [];
+        return getCountingAttempts(result.attempts).map(toAttemptResult);
+      },
+    );
+  }
+
+  forgetLiveRoundAttempts(personId: string, roundId: string) {
+    this.liveRoundAttempts.delete(liveRoundKey(personId, roundId));
+  }
 
   /** Results as anyone may read them, the public results page included */
   resultsInclude = {

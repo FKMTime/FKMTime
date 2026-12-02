@@ -287,6 +287,21 @@ const getMeanOf3 = (results: number[]) => {
 };
 
 /**
+ * A result's single and average as WCA encodes them: the best solve (DNF
+ * when none), and the Ao5 or Mo3 once all its attempts are in, null before
+ * that or for a best-of round
+ */
+export const getSingleAndAverage = (results: number[], format: string) => ({
+  single: getBest(results),
+  average:
+    format === 'a' && results.length === 5
+      ? getAverageOf5(results)
+      : format === 'm' && results.length === 3
+        ? getMeanOf3(results)
+        : null,
+});
+
+/**
  * What a competitor's round came to once they have no attempts left, e.g.
  * "Ao5: 12.20" or "Best: 21.37". Rounds cut off before the average is
  * complete show the best, as the official result does. Always two words:

@@ -58,6 +58,9 @@ model Person {
   birthdate         DateTime?
   checkedInAt       DateTime?        @map("checked_in_at")
   cardId            String?          @unique @map("card_id")
+  /// The WCA avatar thumbnail from the WCIF; null for newcomers, people
+  /// created on site and the WCA's default avatar (SPEC-017)
+  avatarUrl         String?          @map("avatar_url")
   results           Result[]
   judgedAttempts    Attempt[]        @relation(name: "attempt_judge")
   StaffActivity     StaffActivity[]  @relation(name: "staff_activity_person")
@@ -749,6 +752,25 @@ model LiveSync {
 
   @@index([status])
   @@map("live_sync")
+}
+
+/// A WCA record from /api/v0/records, kept so live solving can tag records
+/// without internet at the venue (SPEC-017). Replaced as a whole on refresh.
+model WcaRecord {
+  id        String   @id @default(uuid())
+  eventId   String   @map("event_id")
+  /// "single" or "average"
+  type      String
+  /// "world", "continent" or "country"
+  scope     String
+  /// "world", a WCA continent id ("_Europe") or a country's ISO2 code ("PL")
+  regionId  String   @map("region_id")
+  /// Centiseconds, or the event's own unit (moves, multi-blind points)
+  value     Int
+  fetchedAt DateTime @map("fetched_at")
+
+  @@unique([eventId, type, scope, regionId])
+  @@map("wca_record")
 }
 
 /// A result deleted in FKMTime whose WCA Integrated Live Results copy still

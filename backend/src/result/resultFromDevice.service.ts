@@ -556,6 +556,10 @@ export class ResultFromDeviceService {
     tx.afterCommit(() => {
       this.appGateway.handleResultEntered(result.roundId);
       this.competitionService.requestGroupChangeCheck(result.roundId);
+      this.resultService.forgetLiveRoundAttempts(
+        result.personId,
+        result.roundId,
+      );
       this.appGateway.recordLastSolve(data.espId, {
         personName: competitor.name,
         value: finalData.value,
@@ -669,6 +673,10 @@ export class ResultFromDeviceService {
     tx.afterCommit(() => {
       this.appGateway.handleResultEntered(result.roundId);
       this.competitionService.requestGroupChangeCheck(result.roundId);
+      this.resultService.forgetLiveRoundAttempts(
+        result.personId,
+        result.roundId,
+      );
       this.appGateway.recordLastSolve(data.espId, {
         personName: competitor.name,
         value: attempt.value,

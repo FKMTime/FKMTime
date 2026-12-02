@@ -357,6 +357,7 @@ export class PersonService {
         countryIso2: true,
         gender: true,
         canCompete: true,
+        avatarUrl: true,
       },
     });
   }

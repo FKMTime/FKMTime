@@ -4,7 +4,7 @@ import { PersonForDeviceService } from 'src/person/personForDevice.service';
 import { ResultFromDeviceService } from 'src/result/resultFromDevice.service';
 import { getRoundInfoFromWcif } from 'wcif-helpers';
 
-import { AppGateway } from '../app.gateway';
+import { AppGateway, LiveRound, PendingPenalty } from '../app.gateway';
 import { AttendanceService } from '../attendance/attendance.service';
 import { CreateAttendaceDto } from '../attendance/dto/createAttendance.dto';
 import { CompetitionService } from '../competition/competition.service';
@@ -22,6 +22,15 @@ import { CheckIfAttemptEnteredDto } from '../result/dto/checkIfAttemptEntered.dt
 import { EnterAttemptDto } from '../result/dto/enterAttempt.dto';
 import { ResultService } from '../result/result.service';
 import { CurrentTimeInfoDto } from './dto/currentTimeInfo.dto';
+
+/**
+ * The judge's pick as the board shows it: anything but 0, +2 or DNF (a
+ * corrupt or future value) shows no penalty rather than a wrong one
+ */
+export const toPendingPenalty = (
+  penalty: number | null | undefined,
+): PendingPenalty | null =>
+  penalty === 0 || penalty === 2 || penalty === -1 ? penalty : null;
 
 @Injectable()
 export class SocketService {
@@ -120,6 +129,8 @@ export class SocketService {
     let personName: string | null = null;
     let registrantId: number | null = null;
     let personId: string | null = null;
+    let avatarUrl: string | null = null;
+    let countryIso2: string | null = null;
 
     if (data.competitor != null) {
       const person = await this.personService.getPersonByCardIdCached(
@@ -129,16 +140,30 @@ export class SocketService {
         personName = person.name;
         registrantId = person.registrantId ?? null;
         personId = person.id;
+        avatarUrl = person.avatarUrl ?? null;
+        countryIso2 = person.countryIso2 ?? null;
       }
     }
 
     let cumulativeLimitCentiseconds: number | null = null;
     let cumulativeRemainingCentiseconds: number | null = null;
+    let round: LiveRound | null = null;
 
     if (data.groupId && personId) {
       const roundId = data.groupId.split('-g')[0];
       const wcif = await this.competitionService.getWcifCached();
       const roundInfo = getRoundInfoFromWcif(roundId, wcif);
+
+      if (roundInfo) {
+        round = {
+          eventId: roundId.split('-r')[0],
+          format: roundInfo.format,
+          attempts: await this.resultService.getLiveRoundAttempts(
+            personId,
+            roundId,
+          ),
+        };
+      }
 
       const timeLimit = roundInfo?.timeLimit;
       const cumulativeRoundIds = timeLimit?.cumulativeRoundIds ?? [];
@@ -164,6 +189,10 @@ export class SocketService {
       roomId: device?.roomId ?? null,
       personName,
       registrantId,
+      avatarUrl,
+      countryIso2,
+      round,
+      pendingPenalty: toPendingPenalty(data.penalty),
       groupId: data.groupId ?? null,
       time: data.time ?? null,
       inspection: data.inspection ?? null,

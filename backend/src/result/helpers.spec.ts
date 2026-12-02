@@ -15,6 +15,7 @@ import {
   getFinalExtraAttempt,
   getNextExtraNumber,
   getRoundResultText,
+  getSingleAndAverage,
   isRedoNotStarted,
   isSameAttemptResent,
   sortByPosition,
@@ -528,5 +529,28 @@ describe('isSameAttemptResent', () => {
         sent,
       ),
     ).toBe(false);
+  });
+});
+
+describe('getSingleAndAverage (SPEC-017)', () => {
+  it('gives the best single and the Ao5 once five attempts are in', () => {
+    expect(getSingleAndAverage([1210, 1030, 990, 1105, 1400], 'a')).toEqual({
+      single: 990,
+      average: 1115,
+    });
+  });
+
+  it('has no average before the last attempt', () => {
+    expect(getSingleAndAverage([1210, 1030, 990], 'a')).toEqual({
+      single: 990,
+      average: null,
+    });
+  });
+
+  it('gives a Mo3 and a DNF single when nothing was solved', () => {
+    expect(getSingleAndAverage([3010, 2950, 3100], 'm').average).toBe(3020);
+    expect(getSingleAndAverage([DNF_VALUE, DNS_VALUE], '3').single).toBe(
+      DNF_VALUE,
+    );
   });
 });
