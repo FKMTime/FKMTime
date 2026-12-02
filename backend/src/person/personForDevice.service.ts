@@ -117,12 +117,8 @@ export class PersonForDeviceService {
       };
     }
     const wcif = await this.storedWcif.getOrThrow();
-    // A station pointed at a round offers only that round (SPEC-007)
-    const possibleGroups = getStationGroupIds(
-      device,
-      person.registrantId,
-      wcif,
-    );
+    // A station pointed at a group offers only that group (SPEC-007)
+    const possibleGroups = getStationGroupIds(device);
     // Someone added on site has no registrant id, so no WCIF entry or
     // assignments: they can compete in what they're registered for here
     const competitorWcifInfo =

@@ -293,7 +293,7 @@ reasons in the table.
   that day, every station in that room that is in tutorial mode leaves it.
   "That day" is the venue's local date (the WCIF venue's timezone). "Hasn't
   started any group" means none of the room's `startedGroupIds` is scheduled
-  on that date. A station pointed at a round (SPEC-007) counts as part of its
+  on that date. A station pointed at a group (SPEC-007) counts as part of its
   room here too. Ending it this way clears `tutorialEndsAt` as "End tutorial"
   does, and emits `deviceUpdated`.
 - A tutorial started after the day's first group (a latecomer) is ended only

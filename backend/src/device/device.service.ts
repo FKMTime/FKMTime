@@ -1,7 +1,14 @@
-import { forwardRef, HttpException, Inject, Injectable } from '@nestjs/common';
+import {
+  forwardRef,
+  HttpException,
+  Inject,
+  Injectable,
+  Logger,
+  OnModuleInit,
+} from '@nestjs/common';
 import { AppGateway } from 'src/app.gateway';
 import { isH2hRound } from 'src/h2h/h2hRound';
-import { Competition as WCIF, getRoundInfoFromWcif } from 'wcif-helpers';
+import { Competition as WCIF, getActivityInfoFromSchedule } from 'wcif-helpers';
 
 import { DbService, Tx } from '../db/db.service';
 import { DeviceType, Prisma } from '../generated/prisma/client';
@@ -14,16 +21,19 @@ import {
   isWellFormedConnectRequest,
   RequestToConnectDto,
 } from './dto/requestToConnect.dto';
-import { SetCustomRoundDto } from './dto/setCustomRound.dto';
+import { SetCustomGroupDto } from './dto/setCustomGroup.dto';
 import { UpdateBatteryPercentageDto } from './dto/updateBatteryPercentage.dto';
 import { UploadFirmwareDto } from './dto/uploadFirmware.dto';
 import { StationErrorService } from './stationError.service';
+import { getLastGroupOfRound, groupIdToRoundId } from './stationRounds';
 import { StationSignalService } from './stationSignal.service';
 import { tutorialEndsAtFrom, TutorialNotice } from './tutorial';
 import { TutorialIncidentService } from './tutorialIncident.service';
 
 @Injectable()
-export class DeviceService {
+export class DeviceService implements OnModuleInit {
+  private readonly logger = new Logger(DeviceService.name);
+
   constructor(
     private readonly prisma: DbService,
     private readonly appGateway: AppGateway,
@@ -33,6 +43,37 @@ export class DeviceService {
     private readonly stationErrors: StationErrorService,
     private readonly tutorialIncidents: TutorialIncidentService,
   ) {}
+
+  /**
+   * Stations pointed at a round before pointing moved to groups (SPEC-007)
+   * keep taking that round: they move to its last group, as the redo they
+   * were pointed for usually belongs to the round's end
+   */
+  async onModuleInit() {
+    const pointedAtRound = await this.prisma.device.findMany({
+      where: { customRoundId: { not: null } },
+      select: { id: true, customRoundId: true, customGroupId: true },
+    });
+    if (pointedAtRound.length === 0) return;
+    const competition = await this.prisma.competition.findFirst();
+    const wcif = competition?.wcif as unknown as WCIF | undefined;
+    for (const device of pointedAtRound) {
+      const roundId = device.customRoundId;
+      if (roundId === null) continue;
+      await this.prisma.device.update({
+        where: { id: device.id },
+        data: {
+          customRoundId: null,
+          customGroupId:
+            device.customGroupId ??
+            (wcif ? getLastGroupOfRound(roundId, wcif) : null),
+        },
+      });
+    }
+    this.logger.log(
+      `Moved ${pointedAtRound.length} station(s) pointed at a round to a group`,
+    );
+  }
 
   private readonly stationsByEspId = new TtlCache<
     number,
@@ -295,20 +336,19 @@ export class DeviceService {
   }
 
   /**
-   * Points stations at a round, or sends them back to their room's groups
-   * with a null round (SPEC-007)
+   * Points stations at a group, or sends them back to their room's groups
+   * with a null group (SPEC-007)
    */
-  async setCustomRound(data: SetCustomRoundDto, userId: string) {
+  async setCustomGroup(data: SetCustomGroupDto, userId: string) {
     const deviceIds = [...new Set(data.deviceIds)];
-    if (data.roundId !== null) {
+    if (data.groupId !== null) {
       const competition = await this.prisma.competition.findFirst();
       const wcif = competition?.wcif as unknown as WCIF | undefined;
-      const round = wcif && getRoundInfoFromWcif(data.roundId, wcif);
-      if (!round) {
-        throw new HttpException({ message: 'Round not found' }, 400);
+      if (!wcif || !getActivityInfoFromSchedule(data.groupId, wcif)) {
+        throw new HttpException({ message: 'Group not found' }, 400);
       }
       // Head-to-head stations pair competitors by stage (SPEC-001)
-      if (isH2hRound(data.roundId, wcif)) {
+      if (isH2hRound(groupIdToRoundId(data.groupId), wcif)) {
         throw new HttpException(
           { message: "Head-to-head rounds can't run on a single station" },
           400,
@@ -325,21 +365,21 @@ export class DeviceService {
     });
     if (stations.length !== deviceIds.length) {
       throw new HttpException(
-        { message: 'Only stations in use can run a different round' },
+        { message: 'Only stations in use can run a different group' },
         400,
       );
     }
     const { count } = await this.prisma.device.updateMany({
       where: { id: { in: deviceIds } },
       data:
-        data.roundId === null
+        data.groupId === null
           ? {
-              customRoundId: null,
+              customGroupId: null,
               customRoundSetAt: null,
               customRoundSetById: null,
             }
           : {
-              customRoundId: data.roundId,
+              customGroupId: data.groupId,
               customRoundSetAt: new Date(),
               customRoundSetById: userId,
             },

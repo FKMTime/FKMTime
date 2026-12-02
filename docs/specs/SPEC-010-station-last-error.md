@@ -72,7 +72,7 @@ Each error has a **kind**:
 | Key | Kind | When | What the panel tells the delegate |
 |---|---|---|---|
 | `competitionNotFound` | problem | No competition imported | Import the competition. |
-| `noGroups` | problem | The station's room has no group running, and the station isn't pointed at a round | Start a group in the station's room, or point the station at a round. |
+| `noGroups` | problem | The station's room has no group running, and the station isn't pointed at a group | Start a group in the station's room, or point the station at a group. |
 | `groupNotFound` | problem | The solve came without a round, and the room runs several | Ask the competitor to scan their card again and choose the round. |
 | `stationRoundChanged` | problem | The room's group, or the station's round, changed during the solve (SPEC-007) | The solve was not saved. Enter it by hand in Results, or give an extra. |
 | `competitorNotFound` | problem | The scanned card belongs to nobody | Card {cardId} isn't assigned. Assign it on the Cards page. |

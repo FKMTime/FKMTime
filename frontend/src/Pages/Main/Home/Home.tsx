@@ -19,7 +19,7 @@ import { getStartedRounds } from "@/lib/currentGroups";
 import { uncoveredGroupsQuery } from "@/lib/delegateGrants";
 import {
     getPointedStations,
-    setStationsRound,
+    setStationsGroup,
     stationDevicesQuery,
 } from "@/lib/devices";
 import { isUnofficialEvent } from "@/lib/events";
@@ -286,10 +286,10 @@ const Home = () => {
     };
 
     const handleBackToRoom = async (station: Device) => {
-        const status = await setStationsRound([station.id], null);
+        const status = await setStationsGroup([station.id], null);
         if (status === 200) {
             toast({
-                title: `${station.name} is back on its room's round`,
+                title: `${station.name} is back on its room's group`,
                 variant: "success",
             });
             void queryClient.invalidateQueries({

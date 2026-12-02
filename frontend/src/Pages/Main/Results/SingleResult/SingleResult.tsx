@@ -485,6 +485,7 @@ const SingleResult = () => {
                     resultId={result.id}
                     roundId={result.roundId}
                     personName={result.person.name}
+                    registrantId={result.person.registrantId}
                     attempts={result.attempts}
                     lockedAttempt={openIncident}
                     beforeGrant={

@@ -133,7 +133,7 @@ describe('PersonForDeviceService on a station in tutorial mode (SPEC-012)', () =
         findFirst: jest.fn().mockResolvedValue({
           id: 'device-1',
           tutorialEndsAt,
-          customRoundId: null,
+          customGroupId: null,
           room: { currentGroupIds: [] },
         }),
       },
@@ -241,7 +241,7 @@ describe('PersonForDeviceService with data the WCIF does not have', () => {
           findFirst: jest.fn().mockResolvedValue({
             id: 'device-1',
             tutorialEndsAt: null,
-            customRoundId: null,
+            customGroupId: null,
             room: { currentGroupIds: ['333mbf-r1-g1'] },
           }),
         },
