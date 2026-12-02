@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Competition as WCIF } from "wcif-helpers";
 
-import { createDevice, setStationsRound } from "@/lib/devices";
+import { createDevice, setStationsGroup } from "@/lib/devices";
 import { Device, Person, Room } from "@/lib/interfaces";
 import { assignCard } from "@/lib/persons";
 import { clearQueryCache } from "@/lib/queryCache";
@@ -16,7 +16,7 @@ import FillGroupForm, { FILLER_STATION_NAME } from "./FillGroupForm";
 vi.mock("@/lib/devices", async (importOriginal) => ({
     ...(await importOriginal<typeof import("@/lib/devices")>()),
     createDevice: vi.fn(),
-    setStationsRound: vi.fn(),
+    setStationsGroup: vi.fn(),
 }));
 vi.mock("@/lib/persons", async (importOriginal) => ({
     ...(await importOriginal<typeof import("@/lib/persons")>()),
@@ -146,7 +146,7 @@ describe("FillGroupForm", () => {
         vi.clearAllMocks();
         vi.mocked(getResultsByRoundId).mockResolvedValue([]);
         vi.mocked(assignCard).mockResolvedValue(200);
-        vi.mocked(setStationsRound).mockResolvedValue(200);
+        vi.mocked(setStationsGroup).mockResolvedValue(200);
         vi.mocked(createDevice).mockResolvedValue({
             status: 201,
             device: {
@@ -182,8 +182,8 @@ describe("FillGroupForm", () => {
                 roomId: "r1",
             })
         );
-        expect(vi.mocked(setStationsRound).mock.calls).toEqual([
-            [["d9"], "333-r1"],
+        expect(vi.mocked(setStationsGroup).mock.calls).toEqual([
+            [["d9"], "333-r1-g1"],
             [["d9"], null],
         ]);
         const packets = vi
@@ -234,7 +234,7 @@ describe("FillGroupForm", () => {
         expect(onExchange).toHaveBeenLastCalledWith(refused);
         // The station already existed, and goes back to its room afterwards
         expect(createDevice).not.toHaveBeenCalled();
-        expect(setStationsRound).toHaveBeenLastCalledWith(["d1"], null);
+        expect(setStationsGroup).toHaveBeenLastCalledWith(["d1"], null);
     });
 
     it("stops when cancelled", async () => {

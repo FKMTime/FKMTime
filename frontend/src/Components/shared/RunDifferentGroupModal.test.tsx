@@ -4,12 +4,12 @@ import { createStore, Provider } from "jotai";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { competitionAtom } from "@/lib/atoms";
-import { setStationsRound } from "@/lib/devices";
+import { setStationsGroup } from "@/lib/devices";
 import { Competition, DeviceType } from "@/lib/interfaces";
 import { clearQueryCache } from "@/lib/queryCache";
 import { renderWithQueryClient } from "@/test/queryClient";
 
-import RunDifferentRoundModal from "./RunDifferentRoundModal";
+import RunDifferentGroupModal from "./RunDifferentGroupModal";
 
 const station = (id: string, name: string, roomId: string, extra = {}) => ({
     id,
@@ -24,13 +24,13 @@ vi.mock("@/lib/devices", async (importOriginal) => {
     const actual = await importOriginal<typeof import("@/lib/devices")>();
     return {
         ...actual,
-        setStationsRound: vi.fn(),
+        setStationsGroup: vi.fn(),
         devicesQuery: {
             key: "device",
             fetch: async () => [
                 station("s1", "Station 1", "main"),
                 station("s2", "Station 2", "main", {
-                    customRoundId: "pyram-r1",
+                    customGroupId: "pyram-r1-g1",
                 }),
                 station("s3", "Station 3", "side"),
                 {
@@ -54,8 +54,22 @@ vi.mock("@/hooks/useToast", () => ({
     useToast: () => ({ toast: vi.fn() }),
 }));
 
+const round = (id: number, code: string, time: string, groups: number) => ({
+    id,
+    activityCode: code,
+    startTime: `2026-05-01T${time}:00Z`,
+    endTime: `2026-05-01T${time}:30Z`,
+    childActivities: Array.from({ length: groups }, (_, i) => ({
+        id: id + i + 1,
+        activityCode: `${code}-g${i + 1}`,
+        startTime: `2026-05-01T${time}:00Z`,
+        endTime: `2026-05-01T${time}:30Z`,
+        childActivities: [],
+    })),
+});
+
 const renderModal = (
-    props: Partial<Parameters<typeof RunDifferentRoundModal>[0]> = {}
+    props: Partial<Parameters<typeof RunDifferentGroupModal>[0]> = {}
 ) => {
     const store = createStore();
     store.set(competitionAtom, {
@@ -64,12 +78,27 @@ const renderModal = (
                 { id: "333", rounds: [{ id: "333-r1" }, { id: "333-r2" }] },
                 { id: "pyram", rounds: [{ id: "pyram-r1" }] },
             ],
+            schedule: {
+                venues: [
+                    {
+                        rooms: [
+                            {
+                                activities: [
+                                    round(10, "333-r1", "09:00", 2),
+                                    round(20, "333-r2", "11:00", 1),
+                                    round(30, "pyram-r1", "13:00", 1),
+                                ],
+                            },
+                        ],
+                    },
+                ],
+            },
         },
     } as unknown as Competition);
     const onClose = vi.fn();
     renderWithQueryClient(
         <Provider store={store}>
-            <RunDifferentRoundModal isOpen onClose={onClose} {...props} />
+            <RunDifferentGroupModal isOpen onClose={onClose} {...props} />
         </Provider>
     );
     return { onClose };
@@ -77,12 +106,12 @@ const renderModal = (
 
 beforeEach(() => {
     clearQueryCache();
-    vi.mocked(setStationsRound).mockReset();
+    vi.mocked(setStationsGroup).mockReset();
 });
 
-describe("RunDifferentRoundModal", () => {
+describe("RunDifferentGroupModal", () => {
     it("lists only stations, by room, with the one it was opened from ticked", async () => {
-        renderModal({ initialStationIds: ["s1"], initialRoundId: "333-r1" });
+        renderModal({ initialStationIds: ["s1"], initialGroupId: "333-r1-g2" });
 
         const ticked = await screen.findByRole("checkbox", {
             name: "Station 1",
@@ -90,60 +119,63 @@ describe("RunDifferentRoundModal", () => {
         expect(ticked.getAttribute("data-state")).toBe("checked");
         expect(screen.getByText("Side Room")).toBeTruthy();
         expect(screen.queryByText("Attendance")).toBeNull();
-        expect(screen.getByText(/now Pyraminx, Round 1/)).toBeTruthy();
+        expect(screen.getByText(/now Pyraminx, Round 1, Group 1/)).toBeTruthy();
         expect(
             screen.getByText(
-                "Station 1 will only take attempts for 3x3x3 Cube, Round 1. Other stations carry on with their room's groups."
+                "Station 1 will only take attempts for 3x3x3 Cube, Round 1, Group 2. Other stations carry on with their room's groups."
             )
         ).toBeTruthy();
     });
 
-    it("points every ticked station at the round", async () => {
-        vi.mocked(setStationsRound).mockResolvedValue(200);
+    it("points every ticked station at the group", async () => {
+        vi.mocked(setStationsGroup).mockResolvedValue(200);
         const { onClose } = renderModal({
             initialStationIds: ["s1"],
-            initialRoundId: "333-r1",
+            initialGroupId: "333-r1-g2",
         });
 
         await userEvent.click(
             await screen.findByRole("checkbox", { name: "Station 3" })
         );
         await userEvent.click(
-            screen.getByRole("button", { name: "Run this round" })
+            screen.getByRole("button", { name: "Run this group" })
         );
 
-        expect(setStationsRound).toHaveBeenCalledWith(["s1", "s3"], "333-r1");
+        expect(setStationsGroup).toHaveBeenCalledWith(
+            ["s1", "s3"],
+            "333-r1-g2"
+        );
         await waitFor(() => expect(onClose).toHaveBeenCalled());
     });
 
-    it("needs a round and a station", async () => {
+    it("needs a group and a station", async () => {
         renderModal();
 
         await screen.findByRole("checkbox", { name: "Station 1" });
         expect(
             (
                 screen.getByRole("button", {
-                    name: "Run this round",
+                    name: "Run this group",
                 }) as HTMLButtonElement
             ).disabled
         ).toBe(true);
     });
 
     it("explains a refusal for someone who isn't a delegate", async () => {
-        vi.mocked(setStationsRound).mockResolvedValue(403);
+        vi.mocked(setStationsGroup).mockResolvedValue(403);
         const { onClose } = renderModal({
             initialStationIds: ["s1"],
-            initialRoundId: "333-r1",
+            initialGroupId: "333-r1-g2",
         });
 
         await screen.findByRole("checkbox", { name: "Station 1" });
         await userEvent.click(
-            screen.getByRole("button", { name: "Run this round" })
+            screen.getByRole("button", { name: "Run this group" })
         );
 
         expect(
             await screen.findByText(
-                "Only a delegate can change which round a station runs"
+                "Only a delegate can change which group a station runs"
             )
         ).toBeTruthy();
         expect(onClose).not.toHaveBeenCalled();

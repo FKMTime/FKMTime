@@ -13,45 +13,44 @@ import { competitionAtom } from "@/lib/atoms";
 import {
     devicesQuery,
     joinNames,
-    runDifferentRoundSummary,
-    setStationsRound,
+    runDifferentGroupSummary,
+    setStationsGroup,
     sortDevicesByName,
 } from "@/lib/devices";
 import { Device, DeviceType } from "@/lib/interfaces";
 import { roomsQuery } from "@/lib/rooms";
-import { getLiveRoundIds } from "@/lib/roundOptions";
 
-import RoundPicker from "./RoundPicker";
+import GroupPicker from "./GroupPicker";
 
-interface RunDifferentRoundModalProps {
+interface RunDifferentGroupModalProps {
     isOpen: boolean;
     onClose: () => void;
     /** Stations ticked when it opens */
     initialStationIds?: string[];
-    /** Round chosen when it opens, e.g. from a result that needs a redo */
-    initialRoundId?: string;
+    /** Group chosen when it opens, e.g. from a result that needs a redo */
+    initialGroupId?: string;
 }
 
-/** Points one or more stations at a round, apart from their room (SPEC-007) */
-const RunDifferentRoundModal = ({
+/** Points one or more stations at a group, apart from their room (SPEC-007) */
+const RunDifferentGroupModal = ({
     isOpen,
     onClose,
     initialStationIds = [],
-    initialRoundId = "",
-}: RunDifferentRoundModalProps) => {
+    initialGroupId = "",
+}: RunDifferentGroupModalProps) => {
     const [error, setError] = useDialogError(isOpen);
     return (
         <Modal
             error={error}
             isOpen={isOpen}
             onClose={onClose}
-            title="Run a different round"
+            title="Run a different group"
         >
             {/* Mounted only while open, so it starts from the opener's choice */}
             {isOpen && (
-                <RunDifferentRoundForm
+                <RunDifferentGroupForm
                     initialStationIds={initialStationIds}
-                    initialRoundId={initialRoundId}
+                    initialGroupId={initialGroupId}
                     onDone={onClose}
                     onError={setError}
                 />
@@ -60,23 +59,23 @@ const RunDifferentRoundModal = ({
     );
 };
 
-interface RunDifferentRoundFormProps {
+interface RunDifferentGroupFormProps {
     initialStationIds: string[];
-    initialRoundId: string;
+    initialGroupId: string;
     onDone: () => void;
     onError: (error: string) => void;
 }
 
-const RunDifferentRoundForm = ({
+const RunDifferentGroupForm = ({
     initialStationIds,
-    initialRoundId,
+    initialGroupId,
     onDone,
     onError,
-}: RunDifferentRoundFormProps) => {
+}: RunDifferentGroupFormProps) => {
     const competition = useAtomValue(competitionAtom);
     const { toast } = useToast();
     const [isLoading, setIsLoading] = useState(false);
-    const [roundId, setRoundId] = useState(initialRoundId);
+    const [groupId, setGroupId] = useState(initialGroupId);
     const [stationIds, setStationIds] = useState<string[]>(initialStationIds);
     const { data: devices = [] } = useLiveQuery(devicesQuery);
     const { data: rooms = [] } = useLiveQuery(roomsQuery);
@@ -104,16 +103,16 @@ const RunDifferentRoundForm = ({
 
     const handleSubmit = async () => {
         setIsLoading(true);
-        const status = await setStationsRound(stationIds, roundId);
+        const status = await setStationsGroup(stationIds, groupId);
         setIsLoading(false);
         if (status === 200) {
             toast({
-                title: `${joinNames(chosenNames)} now running ${activityCodeToName(roundId)}`,
+                title: `${joinNames(chosenNames)} now running ${activityCodeToName(groupId)}`,
                 variant: "success",
             });
             onDone();
         } else if (status === 403) {
-            onError("Only a delegate can change which round a station runs");
+            onError("Only a delegate can change which group a station runs");
         } else {
             onError("Something went wrong");
         }
@@ -122,13 +121,14 @@ const RunDifferentRoundForm = ({
     return (
         <>
             <fieldset className="flex min-w-0 flex-col gap-1.5">
-                <legend className="mb-1.5 text-sm font-medium">Round</legend>
+                <legend className="mb-1.5 text-sm font-medium">Group</legend>
                 {competition && (
-                    <RoundPicker
+                    <GroupPicker
                         wcif={competition.wcif}
-                        liveRoundIds={getLiveRoundIds(rooms)}
-                        value={roundId}
-                        onValueChange={setRoundId}
+                        rooms={rooms}
+                        timeline={false}
+                        value={groupId}
+                        onValueChange={setGroupId}
                     />
                 )}
             </fieldset>
@@ -153,11 +153,11 @@ const RunDifferentRoundForm = ({
                                     }
                                 />
                                 {station.name}
-                                {station.customRoundId && (
+                                {station.customGroupId && (
                                     <span className="text-xs text-muted-foreground">
                                         · now{" "}
                                         {activityCodeToName(
-                                            station.customRoundId
+                                            station.customGroupId
                                         )}
                                     </span>
                                 )}
@@ -166,21 +166,21 @@ const RunDifferentRoundForm = ({
                     </div>
                 ))}
             </fieldset>
-            {roundId && chosenNames.length > 0 && (
+            {groupId && chosenNames.length > 0 && (
                 <p className="text-sm text-muted-foreground">
-                    {runDifferentRoundSummary(chosenNames, roundId)}
+                    {runDifferentGroupSummary(chosenNames, groupId)}
                 </p>
             )}
             <ModalActions>
                 <Button
                     onClick={handleSubmit}
-                    disabled={isLoading || !roundId || stationIds.length === 0}
+                    disabled={isLoading || !groupId || stationIds.length === 0}
                 >
-                    Run this round
+                    Run this group
                 </Button>
             </ModalActions>
         </>
     );
 };
 
-export default RunDifferentRoundModal;
+export default RunDifferentGroupModal;

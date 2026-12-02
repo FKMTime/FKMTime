@@ -1,7 +1,6 @@
 import { Competition } from 'wcif-helpers';
 
 import {
-  getCompetitorGroupInRound,
   getLastGroupOfRound,
   getStationGroupIds,
   getStationRoundIds,
@@ -71,10 +70,10 @@ describe('station rounds (SPEC-007)', () => {
   } as unknown as Competition;
 
   const station = (
-    customRoundId: string | null,
+    customGroupId: string | null,
     currentGroupIds: string[],
   ) => ({
-    customRoundId,
+    customGroupId,
     room: { currentGroupIds },
   });
 
@@ -87,23 +86,11 @@ describe('station rounds (SPEC-007)', () => {
       ).toEqual(['333-r1', 'pyram-r1']);
     });
 
-    it('takes only its own round once pointed, whatever the room runs', () => {
-      expect(getStationRoundIds(station('333-r1', ['pyram-r1-g1']))).toEqual([
-        '333-r1',
-      ]);
-      expect(getStationRoundIds(station('333-r1', []))).toEqual(['333-r1']);
-    });
-  });
-
-  describe('getCompetitorGroupInRound', () => {
-    it("finds the competitor's own group, ignoring staff assignments", () => {
-      expect(getCompetitorGroupInRound('333-r1', 1, wcif)).toBe('333-r1-g2');
-      expect(getCompetitorGroupInRound('pyram-r1', 1, wcif)).toBeNull();
-    });
-
-    it('has nothing for someone without an assignment', () => {
-      expect(getCompetitorGroupInRound('333-r1', 2, wcif)).toBeNull();
-      expect(getCompetitorGroupInRound('333-r1', null, wcif)).toBeNull();
+    it("takes only its own group's round once pointed, whatever the room runs", () => {
+      expect(getStationRoundIds(station('333-r1-g2', ['pyram-r1-g1']))).toEqual(
+        ['333-r1'],
+      );
+      expect(getStationRoundIds(station('333-r1-g2', []))).toEqual(['333-r1']);
     });
   });
 
@@ -119,15 +106,18 @@ describe('station rounds (SPEC-007)', () => {
 
   describe('getStationGroupIds', () => {
     it("offers the room's groups while following the room", () => {
-      expect(
-        getStationGroupIds(station(null, ['pyram-r1-g1']), 1, wcif),
-      ).toEqual(['pyram-r1-g1']);
+      expect(getStationGroupIds(station(null, ['pyram-r1-g1']))).toEqual([
+        'pyram-r1-g1',
+      ]);
     });
 
-    it("offers one group of its round once pointed: the competitor's own, else the last", () => {
-      const pointed = station('333-r1', ['pyram-r1-g1']);
-      expect(getStationGroupIds(pointed, 1, wcif)).toEqual(['333-r1-g2']);
-      expect(getStationGroupIds(pointed, 2, wcif)).toEqual(['333-r1-g3']);
+    it('offers only its own group once pointed, whatever the room runs', () => {
+      expect(
+        getStationGroupIds(station('333-r1-g2', ['pyram-r1-g1', '333-r1-g1'])),
+      ).toEqual(['333-r1-g2']);
+      expect(getStationGroupIds(station('333-r1-g2', []))).toEqual([
+        '333-r1-g2',
+      ]);
     });
   });
 });

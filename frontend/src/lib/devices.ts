@@ -67,16 +67,16 @@ export const restoreDevice = async (id: string) => {
 };
 
 /**
- * Points stations at a round, or sends them back to their room's groups with
- * a null round (SPEC-007)
+ * Points stations at a group, or sends them back to their room's groups with
+ * a null group (SPEC-007)
  */
-export const setStationsRound = async (
+export const setStationsGroup = async (
     deviceIds: string[],
-    roundId: string | null
+    groupId: string | null
 ) => {
-    const response = await backendRequest("device/custom-round", "PUT", true, {
+    const response = await backendRequest("device/custom-group", "PUT", true, {
         deviceIds,
-        roundId,
+        groupId,
     });
     return response.status;
 };
@@ -87,20 +87,20 @@ export const joinNames = (names: string[]) =>
         ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`
         : names[0] ?? "";
 
-/** What pointing stations at a round does, in the delegate's words */
-export const runDifferentRoundSummary = (
+/** What pointing stations at a group does, in the delegate's words */
+export const runDifferentGroupSummary = (
     stationNames: string[],
-    roundId: string
+    groupId: string
 ) =>
-    `${joinNames(stationNames)} will only take attempts for ${activityCodeToName(roundId)}. Other stations carry on with their room's groups.`;
+    `${joinNames(stationNames)} will only take attempts for ${activityCodeToName(groupId)}. Other stations carry on with their room's groups.`;
 
-/** Stations pointed at another round than their room's */
+/** Stations pointed at another group than their room's */
 export const getPointedStations = (devices: Device[]) =>
     devices.filter(
         (device) =>
             device.type === DeviceType.STATION &&
             !device.retiredAt &&
-            !!device.customRoundId
+            !!device.customGroupId
     );
 
 export const uploadFirmware = async (fileName: string, fileData: string) => {

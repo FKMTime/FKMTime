@@ -4,6 +4,7 @@ import { useCallback, useEffect } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 
 import EmptyState from "@/Components/shared/EmptyState";
+import GroupPicker from "@/Components/shared/GroupPicker";
 import RefreshingRegion from "@/Components/shared/RefreshingRegion";
 import RequestError from "@/Components/shared/RequestError";
 import SectionLoading from "@/Components/shared/SectionLoading";
@@ -29,7 +30,6 @@ import { queryClient } from "@/lib/queryClient";
 import { roomsQuery } from "@/lib/rooms";
 
 import AttendanceTabs from "./Components/AttendanceTabs";
-import GroupPicker from "./Components/GroupPicker";
 import RoleCard from "./Components/RoleCard";
 
 const ROLES = [

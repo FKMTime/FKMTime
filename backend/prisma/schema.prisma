@@ -346,9 +346,13 @@ model Device {
   firmwareVersion     String?          @map("firmware_version")
   // Set instead of deleting a device that has history, so its attempts keep their station
   retiredAt           DateTime?        @map("retired_at")
-  /// The round this station takes attempts for instead of its room's groups,
-  /// e.g. "333-r1" (SPEC-007). Null while it follows its room.
+  /// The group this station takes attempts for instead of its room's groups,
+  /// e.g. "333-r1-g2" (SPEC-007). Null while it follows its room.
+  customGroupId       String?          @map("custom_group_id")
+  /// Replaced by customGroupId: a station pointed at a round before the
+  /// upgrade is moved to the round's last group at boot, and this is cleared
   customRoundId       String?          @map("custom_round_id")
+  /// When and by whom customGroupId was set
   customRoundSetAt    DateTime?        @map("custom_round_set_at")
   customRoundSetById  String?          @map("custom_round_set_by_id")
   customRoundSetBy    User?            @relation("device_custom_round_set_by", fields: [customRoundSetById], references: [id], onDelete: SetNull)

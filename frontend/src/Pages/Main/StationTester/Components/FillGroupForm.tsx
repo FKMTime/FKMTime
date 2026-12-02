@@ -14,7 +14,7 @@ import {
     SelectTrigger,
     SelectValue,
 } from "@/Components/ui/select";
-import { createDevice, setStationsRound } from "@/lib/devices";
+import { createDevice, setStationsGroup } from "@/lib/devices";
 import {
     Device,
     DeviceType,
@@ -257,17 +257,19 @@ const FillGroupForm = ({
             person: { ...job.person, cardId: cards.get(job.person.id) },
         }));
 
-        // Pointed at the round, the station takes any of its groups (SPEC-007)
-        const previousRoundId = station.customRoundId ?? null;
-        if (previousRoundId !== roundId) {
+        // Pointed at a group, the station takes solves from any group of its
+        // round, so a whole round fills through its first group (SPEC-007)
+        const targetGroupId = groupId ?? groups[0]?.groupId ?? `${roundId}-g1`;
+        const previousGroupId = station.customGroupId ?? null;
+        if (previousGroupId !== targetGroupId) {
             setPhase({
                 kind: "preparing",
-                message: "Pointing the station at the round...",
+                message: "Pointing the station at the group...",
             });
-            const status = await setStationsRound([station.id], roundId);
+            const status = await setStationsGroup([station.id], targetGroupId);
             if (status !== 200) {
                 setError(
-                    `Couldn't point "${station.name}" at the round (${status}).`
+                    `Couldn't point "${station.name}" at the group (${status}).`
                 );
                 return setPhase({ kind: "idle" });
             }
@@ -308,8 +310,8 @@ const FillGroupForm = ({
             setError(String(thrown));
             setPhase({ kind: "idle" });
         } finally {
-            if (previousRoundId !== roundId)
-                await setStationsRound([station.id], previousRoundId);
+            if (previousGroupId !== targetGroupId)
+                await setStationsGroup([station.id], previousGroupId);
         }
     };
 

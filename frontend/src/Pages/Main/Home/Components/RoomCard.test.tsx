@@ -393,13 +393,13 @@ describe("RoomCard", () => {
         expect(screen.queryByRole("progressbar")).toBeNull();
     });
 
-    describe("stations running another round (SPEC-007)", () => {
+    describe("stations running another group (SPEC-007)", () => {
         const pointed = {
             id: "dev3",
             name: "Station 3",
             roomId: "room1",
             type: DeviceType.STATION,
-            customRoundId: "pyram-r1",
+            customGroupId: "pyram-r1-g1",
         } as unknown as Device;
 
         it("lists each one, with a way back for a delegate", async () => {
@@ -407,10 +407,12 @@ describe("RoomCard", () => {
             renderCard({ pointedStations: [pointed], onBackToRoom });
 
             expect(
-                screen.getByText("Station 3 is running Pyraminx · Round 1")
+                screen.getByText(
+                    "Station 3 is running Pyraminx · Round 1 · Group 1"
+                )
             ).toBeTruthy();
             await userEvent.click(
-                screen.getByRole("button", { name: "Back to the room's round" })
+                screen.getByRole("button", { name: "Back to the room's group" })
             );
             expect(onBackToRoom).toHaveBeenCalledWith(pointed);
         });
@@ -421,7 +423,7 @@ describe("RoomCard", () => {
             expect(screen.getByText(/Station 3 is running/)).toBeTruthy();
             expect(
                 screen.queryByRole("button", {
-                    name: "Back to the room's round",
+                    name: "Back to the room's group",
                 })
             ).toBeNull();
         });

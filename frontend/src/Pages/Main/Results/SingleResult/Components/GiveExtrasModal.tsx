@@ -4,7 +4,7 @@ import { getNumberOfAttemptsForRound } from "wcif-helpers";
 
 import { Modal } from "@/Components/Modal.tsx";
 import QuickActions from "@/Components/QuickActions";
-import RunDifferentRoundModal from "@/Components/shared/RunDifferentRoundModal";
+import RunDifferentGroupModal from "@/Components/shared/RunDifferentGroupModal";
 import SegmentedControl from "@/Components/shared/SegmentedControl";
 import { Button } from "@/Components/ui/button";
 import { Checkbox } from "@/Components/ui/checkbox";
@@ -13,6 +13,7 @@ import { Label } from "@/Components/ui/label";
 import { useDialogError } from "@/hooks/useDialogError";
 import { useLiveQuery } from "@/hooks/useLiveQuery";
 import { useToast } from "@/hooks/useToast";
+import { getRedoGroupId } from "@/lib/activities";
 import { competitionAtom } from "@/lib/atoms";
 import { ExtrasContext, extrasContextQuery, giveExtras } from "@/lib/attempt";
 import {
@@ -39,6 +40,8 @@ interface GiveExtrasModalProps {
     resultId: string;
     roundId: string;
     personName: string;
+    /** Opens "Run a different group" on the competitor's own group */
+    registrantId?: number;
     attempts: Attempt[];
     /** An open incident always gets its extra, on top of what is ticked */
     lockedAttempt?: Attempt;
@@ -54,6 +57,7 @@ const GiveExtrasModal = ({
     resultId,
     roundId,
     personName,
+    registrantId,
     attempts,
     lockedAttempt,
     beforeGrant,
@@ -253,11 +257,18 @@ const GiveExtrasModal = ({
                     Give extras
                 </Button>
             </form>
-            <RunDifferentRoundModal
-                isOpen={isRunRoundOpen}
-                onClose={() => setIsRunRoundOpen(false)}
-                initialRoundId={roundId}
-            />
+            {/* Mounted when asked for, so the competitor's group is looked up once */}
+            {competition && isRunRoundOpen && (
+                <RunDifferentGroupModal
+                    isOpen
+                    onClose={() => setIsRunRoundOpen(false)}
+                    initialGroupId={getRedoGroupId(
+                        roundId,
+                        registrantId,
+                        competition.wcif
+                    )}
+                />
+            )}
         </Modal>
     );
 };

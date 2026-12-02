@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
     getPointedStations,
     joinNames,
-    runDifferentRoundSummary,
+    runDifferentGroupSummary,
 } from "@/lib/devices";
 import { Device, DeviceType } from "@/lib/interfaces";
 
@@ -12,27 +12,27 @@ const device = (overrides: Partial<Device>) =>
         id: "d",
         name: "Station",
         type: DeviceType.STATION,
-        customRoundId: null,
+        customGroupId: null,
         retiredAt: null,
         ...overrides,
     }) as Device;
 
-describe("stations running another round (SPEC-007)", () => {
-    it("finds stations pointed at a round, ignoring retired devices", () => {
-        const pointed = device({ id: "1", customRoundId: "333-r1" });
+describe("stations running another group (SPEC-007)", () => {
+    it("finds stations pointed at a group, ignoring retired devices", () => {
+        const pointed = device({ id: "1", customGroupId: "333-r1-g2" });
         expect(
             getPointedStations([
                 pointed,
                 device({ id: "2" }),
                 device({
                     id: "3",
-                    customRoundId: "333-r1",
+                    customGroupId: "333-r1-g2",
                     retiredAt: "2026-05-01T10:00:00Z",
                 }),
                 device({
                     id: "4",
                     type: DeviceType.ATTENDANCE_RUNNER,
-                    customRoundId: "333-r1",
+                    customGroupId: "333-r1-g2",
                 }),
             ])
         ).toEqual([pointed]);
@@ -47,8 +47,8 @@ describe("stations running another round (SPEC-007)", () => {
     });
 
     it("says what pointing does", () => {
-        expect(runDifferentRoundSummary(["Station 3"], "333-r1")).toBe(
-            "Station 3 will only take attempts for 3x3x3 Cube, Round 1. Other stations carry on with their room's groups."
+        expect(runDifferentGroupSummary(["Station 3"], "333-r1-g2")).toBe(
+            "Station 3 will only take attempts for 3x3x3 Cube, Round 1, Group 2. Other stations carry on with their room's groups."
         );
     });
 });

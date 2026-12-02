@@ -1,7 +1,8 @@
 import { INestApplication } from '@nestjs/common';
 import { sha512 } from 'js-sha512';
 import { DbService } from 'src/db/db.service';
-import { getCompetitorGroupInRound } from 'src/device/stationRounds';
+import { DeviceService } from 'src/device/device.service';
+import { getLastGroupOfRound } from 'src/device/stationRounds';
 import { getTranslation } from 'src/translations/translations';
 import * as request from 'supertest';
 import { Competition as WCIF } from 'wcif-helpers';
@@ -26,8 +27,8 @@ import {
 } from './helpers/station-socket.helper';
 
 /**
- * SPEC-007: a delegate points a station at a round, and it takes attempts
- * for that round while the rest of its room carries on.
+ * SPEC-007: a delegate points a station at a group, and it takes attempts
+ * for that group while the rest of its room carries on.
  */
 
 // Invented hardware ids, RFID card numbers and device token, unique to this spec
@@ -42,15 +43,15 @@ const CARD = {
   other: 7720011,
   judge: 7720012,
 };
-const SCRAMBLING_TOKEN = 'e2e-custom-round-scrambling-token';
-const PREFIX = 'e2e-custom-round';
+const SCRAMBLING_TOKEN = 'e2e-custom-group-scrambling-token';
+const PREFIX = 'e2e-custom-group';
 const ROOM_GROUP = 'skewb-r1-g1';
 const POINTED_ROUND = '333-r1';
 
 let sessionCounter = 0;
 const newSession = () => `${PREFIX}-session-${++sessionCounter}`;
 
-describe('Stations running a different round (e2e)', () => {
+describe('Stations running a different group (e2e)', () => {
   let app: INestApplication;
   let db: DbService;
   let fixtures: StationFixtures;
@@ -59,6 +60,8 @@ describe('Stations running a different round (e2e)', () => {
   let delegateToken: string;
   let organizerToken: string;
   let wcif: WCIF;
+  /** A group of POINTED_ROUND from the seeded schedule */
+  let pointedGroup: string;
   let defaultLocale: string;
   /** The language of replies to the other competitor and the judge */
   let readerLocale: string;
@@ -77,15 +80,15 @@ describe('Stations running a different round (e2e)', () => {
 
   const server = () => app.getHttpServer();
 
-  const setRound = (
+  const setGroup = (
     deviceIds: string[],
-    roundId: string | null,
+    groupId: string | null,
     token = delegateToken,
   ) =>
     request(server())
-      .put('/device/custom-round')
+      .put('/device/custom-group')
       .set('Authorization', `Bearer ${token}`)
-      .send({ deviceIds, roundId });
+      .send({ deviceIds, groupId });
 
   const attempt = (overrides: Record<string, unknown> = {}) => ({
     value: 1234,
@@ -129,6 +132,7 @@ describe('Stations running a different round (e2e)', () => {
       'competition default locale',
     );
     wcif = competition.wcif as unknown as WCIF;
+    pointedGroup = getLastGroupOfRound(POINTED_ROUND, wcif);
 
     const room = await fixtures.createRoom('room', [ROOM_GROUP]);
     roomId = room.id;
@@ -164,13 +168,8 @@ describe('Stations running a different round (e2e)', () => {
     const pick = seededPersonPicker(competition.wcif as unknown as WcifLike);
     const inBoth = (p: WcifPerson) =>
       ['333', 'skewb'].every((id) => p.registration.eventIds.includes(id));
-    const hasGroupIn333 = (p: WcifPerson) =>
-      getCompetitorGroupInRound(POINTED_ROUND, p.registrantId, wcif) !== null;
     competitor = await fixtures.giveCard(
-      pick(
-        'in 333 and skewb, with a 333 group',
-        (p) => inBoth(p) && hasGroupIn333(p),
-      ),
+      pick('in 333 and skewb', inBoth),
       CARD.competitor,
     );
     // From the host country, like the judge, so replies are in their language
@@ -212,28 +211,33 @@ describe('Stations running a different round (e2e)', () => {
     await app.close();
   }, 30000);
 
-  describe('PUT /device/custom-round', () => {
+  describe('PUT /device/custom-group', () => {
     it('is for delegates only', async () => {
-      await setRound([pointedId], POINTED_ROUND, organizerToken).expect(403);
+      await setGroup([pointedId], pointedGroup, organizerToken).expect(403);
     });
 
-    it('refuses a round the competition does not have', async () => {
-      await setRound([pointedId], '333-r9').expect(400);
+    it('refuses a group the competition does not have', async () => {
+      await setGroup([pointedId], '333-r1-g99').expect(400);
+      await setGroup([pointedId], '333-r9-g1').expect(400);
+    });
+
+    it('refuses a round id without a group', async () => {
+      await setGroup([pointedId], POINTED_ROUND).expect(400);
     });
 
     it('refuses anything but stations in use, changing nothing', async () => {
-      await setRound([pointedId, attendanceId], POINTED_ROUND).expect(400);
-      await setRound([pointedId, retiredId], POINTED_ROUND).expect(400);
+      await setGroup([pointedId, attendanceId], pointedGroup).expect(400);
+      await setGroup([pointedId, retiredId], pointedGroup).expect(400);
 
       const pointed = found(
         await db.device.findUnique({ where: { id: pointedId } }),
         'pointed station',
       );
-      expect(pointed.customRoundId).toBeNull();
+      expect(pointed.customGroupId).toBeNull();
     });
 
-    it('points a station at a round and lists it', async () => {
-      const res = await setRound([pointedId], POINTED_ROUND).expect(200);
+    it('points a station at a group and lists it', async () => {
+      const res = await setGroup([pointedId], pointedGroup).expect(200);
 
       expect(res.body).toEqual({ updated: 1 });
       const devices = await request(server())
@@ -243,32 +247,27 @@ describe('Stations running a different round (e2e)', () => {
         .expect(200);
       const pointed = devices.body.find((d: any) => d.id === pointedId);
       expect(pointed).toMatchObject({
-        customRoundId: POINTED_ROUND,
+        customGroupId: pointedGroup,
         customRoundSetAt: expect.any(String),
       });
       expect(
-        devices.body.find((d: any) => d.id === followingId).customRoundId,
+        devices.body.find((d: any) => d.id === followingId).customGroupId,
       ).toBeNull();
     });
   });
 
   describe('a pointed station', () => {
-    it('offers only its round at the card scan', async () => {
+    it('offers only its group at the card scan', async () => {
       const res = await scanCard(ESP.pointed, CARD.competitor);
 
       expect(res.type).toBe('PersonInfoResp');
       expect(res.data.possibleGroups.map((g: any) => g.groupId)).toEqual([
-        getCompetitorGroupInRound(POINTED_ROUND, competitor.registrantId, wcif),
+        pointedGroup,
       ]);
     });
 
     it('files the attempt in its round, while the room keeps its own', async () => {
-      const groupId = getCompetitorGroupInRound(
-        POINTED_ROUND,
-        competitor.registrantId,
-        wcif,
-      );
-      const pointedAttempt = attempt({ groupId });
+      const pointedAttempt = attempt({ groupId: pointedGroup });
       pointedSessionId = pointedAttempt.sessionId;
       const pointedRes = await station.request('EnterAttempt', pointedAttempt);
       const roomRes = await station.request(
@@ -282,31 +281,20 @@ describe('Stations running a different round (e2e)', () => {
       expect(await attemptsOf(competitor.id, 'skewb-r1')).toHaveLength(1);
     });
 
-    it("marks the competitor in their own group, and doesn't mark the judge", async () => {
-      const groupId = found(
-        getCompetitorGroupInRound(POINTED_ROUND, competitor.registrantId, wcif),
-        'competitor group in the pointed round',
-      );
-      const competitorPresence = await db.staffActivity.findUnique({
-        where: {
-          personId_groupId_role: {
-            personId: competitor.id,
-            groupId,
-            role: StaffRole.COMPETITOR,
+    it('marks the competitor and the judge present in its group', async () => {
+      const presence = (personId: string, role: StaffRole) =>
+        db.staffActivity.findUnique({
+          where: {
+            personId_groupId_role: { personId, groupId: pointedGroup, role },
           },
-        },
-      });
-      const judgeInPointedRound = await db.staffActivity.count({
-        where: {
-          personId: judge.id,
-          role: StaffRole.JUDGE,
-          groupId: { startsWith: `${POINTED_ROUND}-g` },
-          deviceId: pointedId,
-        },
-      });
+        });
 
-      expect(competitorPresence).toMatchObject({ deviceId: pointedId });
-      expect(judgeInPointedRound).toBe(0);
+      expect(await presence(competitor.id, StaffRole.COMPETITOR)).toMatchObject(
+        { deviceId: pointedId },
+      );
+      expect(await presence(judge.id, StaffRole.JUDGE)).toMatchObject({
+        deviceId: pointedId,
+      });
     });
 
     it('files a solve sent without a group in its round', async () => {
@@ -351,12 +339,12 @@ describe('Stations running a different round (e2e)', () => {
   });
 
   describe('back to the room', () => {
-    it("clears the round, so the station takes the room's groups again", async () => {
-      await setRound([pointedId], null).expect(200);
+    it("clears the group, so the station takes the room's groups again", async () => {
+      await setGroup([pointedId], null).expect(200);
 
       const pointed = await db.device.findUnique({ where: { id: pointedId } });
       expect(pointed).toMatchObject({
-        customRoundId: null,
+        customGroupId: null,
         customRoundSetAt: null,
         customRoundSetById: null,
       });
@@ -371,7 +359,7 @@ describe('Stations running a different round (e2e)', () => {
         'EnterAttempt',
         attempt({
           competitorId: CARD.other,
-          groupId: `${POINTED_ROUND}-g1`,
+          groupId: pointedGroup,
         }),
       );
 
@@ -384,11 +372,7 @@ describe('Stations running a different round (e2e)', () => {
         'EnterAttempt',
         attempt({
           sessionId: pointedSessionId,
-          groupId: getCompetitorGroupInRound(
-            POINTED_ROUND,
-            competitor.registrantId,
-            wcif,
-          ),
+          groupId: pointedGroup,
         }),
       );
 
@@ -408,6 +392,24 @@ describe('Stations running a different round (e2e)', () => {
 
       expect(res.data).toMatchObject({ status: 200, error: false });
       expect(await attemptsOf(other.id, 'skewb-r1')).toHaveLength(1);
+    });
+  });
+
+  describe('a station pointed at a round before the upgrade', () => {
+    it("moves to the round's last group at boot", async () => {
+      await db.device.update({
+        where: { id: followingId },
+        data: { customRoundId: POINTED_ROUND, customGroupId: null },
+      });
+
+      await app.get(DeviceService).onModuleInit();
+
+      const moved = await db.device.findUnique({ where: { id: followingId } });
+      expect(moved).toMatchObject({
+        customRoundId: null,
+        customGroupId: pointedGroup,
+      });
+      await setGroup([followingId], null).expect(200);
     });
   });
 });

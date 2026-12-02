@@ -17,10 +17,9 @@ import { DbService, runInTransaction, Tx } from 'src/db/db.service';
 import { StoredWcifService } from 'src/db/storedWcif.service';
 import { DeviceService } from 'src/device/device.service';
 import {
-  getCompetitorGroupInRound,
+  getStationGroupIds,
   getStationRoundIds,
   groupIdToRoundId,
-  isPointedStation,
 } from 'src/device/stationRounds';
 import { isUnofficialEvent } from 'src/events';
 import { H2hMatchService, H2hRefusal } from 'src/h2h/h2hMatch.service';
@@ -166,6 +165,7 @@ export class ResultFromDeviceService {
         errorDetails: { key: 'stationNotFound' },
       };
     }
+    const stationGroupIds = getStationGroupIds(device);
     const stationRoundIds = getStationRoundIds(device);
     if (stationRoundIds.length === 0) {
       return {
@@ -176,7 +176,6 @@ export class ResultFromDeviceService {
         errorDetails: { key: 'noGroups' },
       };
     }
-    const isPointed = isPointedStation(device);
     // The station sends the group it was given at the card scan. A solve from
     // a round the station no longer takes (its room or a delegate changed it
     // mid-solve) must not land in the new round (SPEC-007)
@@ -250,14 +249,9 @@ export class ResultFromDeviceService {
         errorDetails: { key: 'competitionNotFound' },
       };
     }
-    // A pointed station times a round whose groups are over: the competitor
-    // counts only in their own group, and nobody new is added to it
-    const groupId = isPointed
-      ? getCompetitorGroupInRound(roundId, competitor.registrantId, wcif)
-      : (device.room.currentGroupIds.find((g) => g === data.groupId) ??
-        device.room.currentGroupIds.find(
-          (g) => groupIdToRoundId(g) === roundId,
-        ));
+    const groupId =
+      stationGroupIds.find((g) => g === data.groupId) ??
+      stationGroupIds.find((g) => groupIdToRoundId(g) === roundId);
     if (groupId) {
       await this.attendanceService.markCompetitorAsPresent(
         competitor.id,
@@ -355,8 +349,7 @@ export class ResultFromDeviceService {
     }
 
     if (judge) {
-      // The judge of a redo is usually staffing the room's current group
-      if (!isPointed && groupId) {
+      if (groupId) {
         await this.attendanceService.markJudgeAsPresent(
           judge.id,
           groupId,
