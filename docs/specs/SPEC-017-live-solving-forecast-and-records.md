@@ -97,7 +97,8 @@ than about six stations scrolls off the bottom, where nobody can scroll.
   a fifth larger. (C keeps today's header above the grid.) `getTvZoom` scales
   the stage both up and down, so a smaller screen also shows all of it.
 - Without the header, the "Reconnecting · updated …" warning floats in the
-  bottom-right corner, and only while the socket is down. The slide dots
+  bottom-left corner (the fullscreen button has the right), and only while
+  the socket is down. The slide dots
   aren't needed there: on the live-only TV there is one slide, and on the
   rotating TV the results slides keep their header.
 - The grid picks its columns and rows from the station count: it tries every

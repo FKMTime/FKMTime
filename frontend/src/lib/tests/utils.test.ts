@@ -14,6 +14,7 @@ import {
     prettyRoundFormat,
     prettyUserRoleName,
     regionNameByIso2,
+    shortName,
 } from "@/lib/utils.ts";
 
 describe("calculateTotalPages", () => {
@@ -163,5 +164,23 @@ describe("scramble set letters", () => {
 describe("prettyRoundFormat", () => {
     it("names a head-to-head round", () => {
         expect(prettyRoundFormat("h")).toBe("Head to head");
+    });
+});
+
+describe("shortName (SPEC-017)", () => {
+    it("keeps a name of up to 20 characters", () => {
+        expect(shortName("Mira Quellbrook")).toBe("Mira Quellbrook");
+    });
+
+    it("shortens the first name of a longer one to its initial", () => {
+        expect(shortName("Wilhelmina Castellanos-Brightwater")).toBe(
+            "W. Castellanos-Brightwater"
+        );
+    });
+
+    it("keeps a long single name, which has nothing to shorten", () => {
+        expect(shortName("Aaaaaaaaaaaaaaaaaaaaaaaaa")).toBe(
+            "Aaaaaaaaaaaaaaaaaaaaaaaaa"
+        );
     });
 });

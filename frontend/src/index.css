@@ -281,6 +281,28 @@ body,
     animation: incident-flash 1.8s ease-out forwards;
 }
 
+/* A penalty the judge just picked on the station lands once (SPEC-017) */
+@keyframes penalty-in {
+    from {
+        transform: scale(1.25);
+        opacity: 0;
+    }
+    to {
+        transform: scale(1);
+        opacity: 1;
+    }
+}
+
+.penalty-in {
+    animation: penalty-in 0.35s ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .penalty-in {
+        animation: none;
+    }
+}
+
 /* Reduced motion: one steady highlight instead of repeated flashing */
 @media (prefers-reduced-motion: reduce) {
     .incident-flash {

@@ -443,6 +443,20 @@ export const getAdvancementText = (roundId: string, event?: Event) => {
     return advancementText;
 };
 
+/** Names longer than this show the first name as an initial (SPEC-017) */
+export const SHORT_NAME_AFTER = 20;
+
+/**
+ * A name that fits a live solving card: past 20 characters the first name
+ * becomes its initial, "Wilhelmina Castellanos-Brightwater" becomes
+ * "W. Castellanos-Brightwater". What still doesn't fit, the card cuts.
+ */
+export const shortName = (fullName: string) => {
+    if (fullName.length <= SHORT_NAME_AFTER) return fullName;
+    const [first, ...rest] = fullName.trim().split(/\s+/);
+    return rest.length ? `${first[0]}. ${rest.join(" ")}` : fullName;
+};
+
 export const getInitials = (fullName?: string) => {
     const parts = (fullName ?? "").trim().split(/\s+/).filter(Boolean);
     if (parts.length === 0) return "?";
