@@ -523,6 +523,8 @@ export interface Attempt {
     type: AttemptType;
     inspectionTime?: number;
     solvedAt: Date;
+    /** When the attempt was entered, which orders a round's latest results */
+    createdAt?: Date | string;
     value: number;
     originalTime?: number;
     sessionId?: string;

@@ -231,3 +231,24 @@ export const deleteAttempt = async (id: string) => {
         data: await response.json(),
     };
 };
+
+/** The attempt solved last, which the quick +2 and DNF buttons change */
+export const getLastAttempt = (attempts: Attempt[]) =>
+    attempts.length
+        ? attempts.reduce((latest, attempt) =>
+              new Date(attempt.solvedAt) > new Date(latest.solvedAt)
+                  ? attempt
+                  : latest
+          )
+        : null;
+
+/** The attempt entered last, by when it was created; null with none */
+export const getLastEnteredAttempt = (attempts: Attempt[]) => {
+    const enteredAt = (attempt: Attempt) =>
+        new Date(attempt.createdAt ?? attempt.solvedAt).getTime();
+    return attempts.length
+        ? attempts.reduce((latest, attempt) =>
+              enteredAt(attempt) > enteredAt(latest) ? attempt : latest
+          )
+        : null;
+};

@@ -3,11 +3,39 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 
-import { Result } from "@/lib/interfaces";
+import { updateAttempt } from "@/lib/attempt";
+import { Attempt, Result } from "@/lib/interfaces";
 import { RankedResult } from "@/lib/ranking";
 import { ConfirmProvider } from "@/providers/ConfirmProvider";
 
 import ResultsTable, { ResultsTableLive } from "./ResultsTable";
+
+vi.mock("@/lib/attempt", async (importOriginal) => ({
+    ...(await importOriginal<object>()),
+    updateAttempt: vi.fn(async () => ({ status: 200 })),
+}));
+vi.mock("@/hooks/useDelegateAccess", () => ({
+    useDelegateAccess: () => ({ can: () => true }),
+}));
+
+/** The phone row's own button, which opens its attempts */
+const rowToggle = () =>
+    screen
+        .getAllByRole("button")
+        .find((button) => button.hasAttribute("aria-controls"))!;
+
+const attempt = (attemptNumber: number, value: number, minute: number) =>
+    ({
+        id: `a${attemptNumber}`,
+        attemptNumber,
+        value,
+        penalty: 0,
+        type: "STANDARD_ATTEMPT",
+        status: "STANDARD",
+        replacedBy: null,
+        solvedAt: `2026-05-01T10:${String(minute).padStart(2, "0")}:00Z`,
+        createdAt: `2026-05-01T10:${String(minute).padStart(2, "0")}:00Z`,
+    }) as unknown as Attempt;
 
 const row = {
     result: {
@@ -33,7 +61,8 @@ describe("ResultsTable", () => {
                                 <ResultsTable
                                     rows={[row]}
                                     maxAttempts={5}
-                                    onDeleted={vi.fn()}
+                                    format="a"
+                                    onChanged={vi.fn()}
                                 />
                             }
                         />
@@ -100,7 +129,8 @@ describe("ResultsTable", () => {
                     <ResultsTable
                         rows={[row]}
                         maxAttempts={5}
-                        onDeleted={vi.fn()}
+                        format="a"
+                        onChanged={vi.fn()}
                         live={live}
                     />
                 </MemoryRouter>
@@ -129,5 +159,99 @@ describe("ResultsTable", () => {
             })
         );
         expect(onClearOnlyInWca).toHaveBeenCalledWith(live.onlyInWca[0]);
+    });
+
+    it("opens a phone row's attempts in place and adds +2 to the last one", async () => {
+        const attempts = [
+            attempt(1, 912, 1),
+            attempt(2, 1044, 3),
+            attempt(3, 876, 5),
+            attempt(4, 1101, 7),
+            attempt(5, 958, 9),
+        ];
+        const onChanged = vi.fn();
+        render(
+            <ConfirmProvider>
+                <MemoryRouter initialEntries={["/results/round/333-r1"]}>
+                    <Routes>
+                        <Route
+                            path="/results/round/:id"
+                            element={
+                                <ResultsTable
+                                    rows={[
+                                        {
+                                            ...row,
+                                            result: { ...row.result, attempts },
+                                            submitted: attempts,
+                                            average: 971,
+                                        },
+                                    ]}
+                                    maxAttempts={5}
+                                    format="a"
+                                    onChanged={onChanged}
+                                />
+                            }
+                        />
+                        <Route
+                            path="/results/:id"
+                            element={<p>Result page</p>}
+                        />
+                    </Routes>
+                </MemoryRouter>
+            </ConfirmProvider>
+        );
+        const toggle = rowToggle();
+        expect(toggle.textContent).toContain("Anna Example");
+        expect(toggle.textContent).not.toContain("(7)");
+
+        await userEvent.click(toggle);
+        expect(toggle.getAttribute("aria-expanded")).toBe("true");
+        const strip = screen.getByRole("list", {
+            name: "Attempts of Anna Example",
+        });
+        expect(
+            within(strip)
+                .getAllByRole("listitem")
+                .map((item) => item.textContent)
+        ).toEqual(["19.12", "210.44", "3(8.76)", "4(11.01)", "59.58"]);
+        expect(screen.getByText("Last attempt: 9.58")).toBeTruthy();
+
+        await userEvent.click(screen.getByRole("button", { name: "+2" }));
+        expect(updateAttempt).toHaveBeenCalledWith(
+            expect.objectContaining({ id: "a5", penalty: 2 })
+        );
+        expect(onChanged).toHaveBeenCalled();
+
+        await userEvent.click(
+            screen.getByRole("button", { name: "All attempts of Anna Example" })
+        );
+        expect(await screen.findByText("Result page")).toBeTruthy();
+    });
+
+    it("says which attempt was entered last in Latest order", () => {
+        vi.useFakeTimers({ now: new Date("2026-05-01T10:16:00Z") });
+        const attempts = [attempt(1, 912, 1), attempt(2, 1044, 9)];
+        render(
+            <ConfirmProvider>
+                <MemoryRouter>
+                    <ResultsTable
+                        rows={[
+                            {
+                                ...row,
+                                result: { ...row.result, attempts },
+                                submitted: attempts,
+                                average: null,
+                            },
+                        ]}
+                        maxAttempts={5}
+                        format="a"
+                        onChanged={vi.fn()}
+                        showLastEntered
+                    />
+                </MemoryRouter>
+            </ConfirmProvider>
+        );
+        vi.useRealTimers();
+        expect(rowToggle().textContent).toContain("Attempt 2, 7 min ago");
     });
 });
