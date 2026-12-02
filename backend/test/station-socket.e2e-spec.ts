@@ -228,8 +228,12 @@ describe('Station socket protocol (e2e)', () => {
       });
       expect(status.data.devices).toEqual(
         expect.arrayContaining([
-          { espId: ESP.stationA, signKey: ESP.stationA },
-          { espId: ESP.runnerAttendance, signKey: ESP.runnerAttendance },
+          { espId: ESP.stationA, signKey: ESP.stationA, soundEnabled: true },
+          {
+            espId: ESP.runnerAttendance,
+            signKey: ESP.runnerAttendance,
+            soundEnabled: true,
+          },
         ]),
       );
     });
@@ -243,6 +247,7 @@ describe('Station socket protocol (e2e)', () => {
       expect(res.data.devices).toContainEqual({
         espId: ESP.stationB,
         signKey: ESP.stationB,
+        soundEnabled: true,
       });
     });
 
@@ -1523,6 +1528,31 @@ describe('Station socket protocol (e2e)', () => {
       ).toEqual(['skewb-r1-g1']);
     });
 
+    it('mutes the stations of a room running only blindfolded groups', async () => {
+      const setRoomA = (currentGroupIds: string[]) =>
+        request(app.getHttpServer())
+          .put('/competition/rooms')
+          .set('Authorization', `Bearer ${adminToken}`)
+          .send({ rooms: [{ id: roomAId, currentGroupIds }] })
+          .expect(200);
+      const soundOf = (m: any, espId: number) =>
+        m.data.devices.find((d: any) => d.espId === espId)?.soundEnabled;
+
+      try {
+        station.clear();
+        await setRoomA(['333bf-r1-g1']);
+        const muted = await station.waitForType('ServerStatus');
+        expect(soundOf(muted, ESP.stationA)).toBe(false);
+        // Room B also runs sighted rounds, so its stations still beep
+        expect(soundOf(muted, ESP.stationB)).toBe(muted.data.soundEnabled);
+      } finally {
+        station.clear();
+        await setRoomA(['333-r1-g1']);
+      }
+      const restored = await station.waitForType('ServerStatus');
+      expect(soundOf(restored, ESP.stationA)).toBe(restored.data.soundEnabled);
+    });
+
     it('sends uploaded firmware to every connected station', async () => {
       await request(app.getHttpServer())
         .post('/device/upload-firmware')
@@ -1635,6 +1665,16 @@ describe('Station socket protocol (e2e)', () => {
             'seeded competition',
           ).buzzerVolume,
         ).toBe(12);
+      });
+
+      it('sends the saved volume in the server status', async () => {
+        station.clear();
+        await saveVolume(9).expect(200);
+
+        const status = await station.waitFor(
+          (m: any) => m.type === 'ServerStatus' && m.data.buzzerVolume === 9,
+        );
+        expect(status.data.buzzerVolume).toBe(9);
       });
 
       it('sends the saved volume to a V4 station when it connects', async () => {
