@@ -346,6 +346,8 @@ export class DeviceService {
     });
     this.stationsByEspId.clear();
     this.appGateway.handleDeviceUpdated();
+    // A blindfolded round mutes the station (its sound setting is in the status)
+    await this.socketController.sendServerStatus();
     return { updated: count };
   }
 

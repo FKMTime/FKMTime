@@ -10,6 +10,8 @@ export const eventsData: {
   shortName?: string;
   shortNameForDevice?: string;
   useInspection?: boolean;
+  /** Stations beep on no card scan while running the event, e.g. blindfolded */
+  muteStations?: boolean;
   maxPenalty?: number;
   isUnofficial?: boolean;
   usualScramblesCount?: number;
@@ -75,6 +77,7 @@ export const eventsData: {
     shortName: '3BLD',
     icon: 'event-333bf',
     useInspection: false,
+    muteStations: true,
     usualScramblesCount: 3,
     usualExtraScramblesCount: 2,
   },
@@ -144,6 +147,7 @@ export const eventsData: {
     shortName: '4BLD',
     icon: 'event-444bf',
     useInspection: false,
+    muteStations: true,
     usualScramblesCount: 3,
     usualExtraScramblesCount: 2,
   },
@@ -153,6 +157,7 @@ export const eventsData: {
     shortName: '5BLD',
     icon: 'event-555bf',
     useInspection: false,
+    muteStations: true,
     usualScramblesCount: 3,
     usualExtraScramblesCount: 2,
   },
@@ -162,6 +167,7 @@ export const eventsData: {
     shortName: 'MBLD',
     icon: 'event-333mbf',
     useInspection: false,
+    muteStations: true,
   },
   {
     id: 'fto',
@@ -187,6 +193,9 @@ export const eventsData: {
 export const isUnofficialEvent = (eventId: string) => {
   return eventsData.find((event) => event.id === eventId)?.isUnofficial;
 };
+
+export const mutesStations = (eventId: string) =>
+  eventsData.find((event) => event.id === eventId)?.muteStations ?? false;
 
 export const getMaxPenalty = (eventId: string) => {
   return (
