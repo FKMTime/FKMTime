@@ -19,6 +19,7 @@ const fake = vi.hoisted(() => ({
     handlers: new Map<string, (() => void)[]>(),
     searches: [] as string[],
     isDelegate: true,
+    results: [] as unknown[],
 }));
 
 vi.mock("@/socket", () => ({
@@ -72,7 +73,7 @@ vi.mock("@/lib/results", async (importOriginal) => {
                 key,
                 fetch: () => {
                     fake.searches.push(search);
-                    return Promise.resolve([]);
+                    return Promise.resolve(fake.results);
                 },
             };
             queries.set(key, query);
@@ -124,6 +125,60 @@ describe("Results", () => {
         fake.handlers.clear();
         fake.searches = [];
         fake.isDelegate = true;
+        fake.results = [];
+    });
+
+    it("orders Latest by the attempt entered last, not the last edit", async () => {
+        const result = (
+            id: string,
+            name: string,
+            createdAt: string,
+            updatedAt: string
+        ) => ({
+            id,
+            roundId: "333-r1",
+            updatedAt,
+            person: { id: `p-${id}`, name },
+            attempts: [
+                {
+                    id: `${id}-a1`,
+                    attemptNumber: 1,
+                    type: "STANDARD_ATTEMPT",
+                    status: "STANDARD",
+                    replacedBy: null,
+                    penalty: 0,
+                    value: 1000,
+                    solvedAt: createdAt,
+                    createdAt,
+                },
+            ],
+        });
+        fake.results = [
+            // Its +2 came last, but its attempt was entered first
+            result(
+                "r1",
+                "Early Entry",
+                "2026-05-01T10:00:00Z",
+                "2026-05-01T10:20:00Z"
+            ),
+            result(
+                "r2",
+                "Late Entry",
+                "2026-05-01T10:10:00Z",
+                "2026-05-01T10:10:00Z"
+            ),
+        ];
+        renderResults();
+        await screen.findAllByText("Early Entry");
+
+        await userEvent.click(screen.getByRole("radio", { name: "Latest" }));
+
+        const names = screen
+            .getAllByRole("row")
+            .slice(1)
+            .map((row) => row.textContent);
+        expect(names[0]).toContain("Late Entry");
+        expect(names[1]).toContain("Early Entry");
     });
 
     it("stays in the round's room while searching", async () => {
