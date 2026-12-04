@@ -18,6 +18,8 @@ const ATTEMPT_FIELDS = {
   value: true,
   penalty: true,
   solvedAt: true,
+  // When an attempt typed in by hand was entered: the group's pace (groupProgress)
+  createdAt: true,
   scrambledAt: true,
   extraGrantId: true,
 } satisfies Prisma.AttemptSelect;
