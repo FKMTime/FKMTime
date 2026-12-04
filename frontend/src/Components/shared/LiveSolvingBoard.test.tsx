@@ -183,4 +183,27 @@ describe("LiveSolvingBoard", () => {
         // BPA 10.42 is on PR pace for an 11.00 average; WPA 11.15 isn't
         expect(within(card).getByTitle("On PR pace")).toBeTruthy();
     });
+
+    it("projects a Mo3's mean after two solves", () => {
+        render(
+            <LiveSolvingBoard
+                stations={[
+                    {
+                        ...station(1, "main"),
+                        personName: "Mira Quellbrook",
+                        serverReceivedAt: Date.now(),
+                        round: {
+                            eventId: "666",
+                            format: "m",
+                            attempts: [9020, 8840],
+                        },
+                    },
+                ]}
+                rooms={rooms}
+            />
+        );
+        const card = screen.getByRole("article", { name: /Station 1/ });
+        expect(within(card).getByText("Projected mean")).toBeTruthy();
+        expect(within(card).getByText("1:29.30")).toBeTruthy();
+    });
 });

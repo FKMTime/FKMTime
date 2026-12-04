@@ -81,7 +81,8 @@ export const LiveSolves = ({ round, countryIso2, recordFor }: Props) => {
 
 /**
  * BPA and WPA spelled out after four solves, the projected average after
- * three, the average or mean once final; nothing before that
+ * three (the projected mean after two of a Mo3), the average or mean once
+ * final; nothing before that
  */
 export const LiveForecast = ({ round, countryIso2, recordFor }: Props) => {
     const forecast = getForecast(round.format, round.attempts);
@@ -93,7 +94,14 @@ export const LiveForecast = ({ round, countryIso2, recordFor }: Props) => {
                   ["WPA", forecast.worst],
               ]
             : forecast.kind === "projected"
-              ? [["Projected avg", forecast.value]]
+              ? [
+                    [
+                        round.format === "m"
+                            ? "Projected mean"
+                            : "Projected avg",
+                        forecast.value,
+                    ],
+                ]
               : [[round.format === "m" ? "Mean" : "Average", forecast.value]];
     return (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
