@@ -28,6 +28,12 @@ export interface GroupProgress {
    * has done the cutoff attempts, so nobody's total can still grow
    */
   expectedIsFinal: boolean;
+  /**
+   * When the group's first counting attempt was solved (entered, for one
+   * typed in by hand), as an ISO string; null before any. The home page
+   * measures the group's pace from it.
+   */
+  firstAttemptAt: string | null;
 }
 
 interface WcifActivity {
@@ -106,6 +112,7 @@ export const calculateGroupProgress = (
   let expectedIsFinal = true;
   let entered = 0;
   let expected = 0;
+  let firstAttemptAt: number | null = null;
   for (const registrantId of competitorIds) {
     const counting = getCountingAttempts(
       attemptsByRegistrantId.get(registrantId) ?? [],
@@ -118,6 +125,12 @@ export const calculateGroupProgress = (
     const competitorEntered = isH2h
       ? counting.length
       : Math.min(counting.length, competitorExpected);
+    for (const attempt of counting) {
+      const time = (attempt.solvedAt ?? attempt.createdAt).getTime();
+      if (firstAttemptAt === null || time < firstAttemptAt) {
+        firstAttemptAt = time;
+      }
+    }
     expected += isH2h ? competitorEntered : competitorExpected;
     entered += competitorEntered;
     if (competitorEntered >= competitorExpected) finished++;
@@ -133,5 +146,7 @@ export const calculateGroupProgress = (
     entered,
     expected,
     expectedIsFinal,
+    firstAttemptAt:
+      firstAttemptAt === null ? null : new Date(firstAttemptAt).toISOString(),
   };
 };

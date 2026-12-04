@@ -712,6 +712,7 @@ describe('Competition setup (e2e)', () => {
                 entered: 0,
                 expected: competitorIds.length * 5,
                 expectedIsFinal: true,
+                firstAttemptAt: null,
                 wait: expect.objectContaining({
                   state: 'notStarted',
                   solving: 0,
