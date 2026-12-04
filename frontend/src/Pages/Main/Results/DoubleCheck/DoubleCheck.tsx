@@ -1,15 +1,19 @@
 import { useAtomValue } from "jotai";
-import { CircleCheck, Users } from "lucide-react";
+import { CircleCheck, ListChecks, Users, UserX } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 
 import AttemptWarnings from "@/Components/AttemptWarnings";
+import QuitCompetitorsModal from "@/Components/IntegratedLive/QuitCompetitorsModal";
+import { Modal } from "@/Components/Modal";
 import EmptyState from "@/Components/shared/EmptyState";
 import ProgressBar from "@/Components/shared/ProgressBar";
 import SectionLoading from "@/Components/shared/SectionLoading";
 import { StatusDot } from "@/Components/shared/StatusBadge";
 import { Button } from "@/Components/ui/button";
 import { useConfirm } from "@/hooks/useConfirm";
+import { useIntegratedLiveEnabled } from "@/hooks/useIntegratedLiveRound";
+import { QUIT_LABEL } from "@/hooks/useIntegratedLiveRoundActions";
 import { useLiveQuery } from "@/hooks/useLiveQuery";
 import { useIsMobile } from "@/hooks/useMobile";
 import { useSocketEvents } from "@/hooks/useSocketEvents";
@@ -18,6 +22,7 @@ import { useSubmissionPlatformName } from "@/hooks/useSubmissionPlatformName";
 import { useToast } from "@/hooks/useToast";
 import { competitionAtom } from "@/lib/atoms";
 import { roundIncidentsQuery } from "@/lib/incidents";
+import { integratedLiveRosterQuery, rosterStatus } from "@/lib/integratedLive";
 import {
     Attempt,
     Incident,
@@ -38,6 +43,7 @@ import {
 import RoundSubpageHeader from "../Components/RoundSubpageHeader";
 import MissingPersonsModal from "./Components/MissingPersonsModal";
 import ResultCheckCard from "./Components/ResultCheckCard";
+import RoundRoster from "./Components/RoundRoster";
 import SelectCompetitor from "./Components/SelectCompetitor";
 
 interface CheckedResult {
@@ -82,6 +88,13 @@ const DoubleCheck = () => {
         Pick<Person, "id" | "name" | "registrantId" | "wcaId">[]
     >([]);
     const [showMissingPersons, setShowMissingPersons] = useState(false);
+    const [showRoster, setShowRoster] = useState(false);
+    const usesIntegratedLive = useIntegratedLiveEnabled();
+    // Who the quit list starts with, while it is open
+    const [quitIds, setQuitIds] = useState<number[] | null>(null);
+    const { data: roster } = useLiveQuery(integratedLiveRosterQuery(roundId), {
+        enabled: !!id && usesIntegratedLive,
+    });
     const isMobile = useIsMobile();
     const competition = useAtomValue(competitionAtom);
     const idInputRef = useRef<HTMLInputElement>(null);
@@ -139,7 +152,18 @@ const DoubleCheck = () => {
     }, [fetchData, result, toast]);
 
     const handleSubmit = useCallback(async () => {
-        if (!result) return;
+        // Enter inside the quit list belongs to the list
+        if (quitIds !== null) return;
+        if (!result) {
+            // A no-show's empty scorecard: Enter opens the quit list
+            const entry = roster?.find(
+                (e) => e.registrantId === Number(inputValue)
+            );
+            if (entry?.registrantId && rosterStatus(entry) === "noAttempts") {
+                setQuitIds([entry.registrantId]);
+            }
+            return;
+        }
         const originalResult = resultsToDoubleCheck.find(
             (r) => r.id === result.id
         );
@@ -169,9 +193,12 @@ const DoubleCheck = () => {
         }
     }, [
         confirm,
+        inputValue,
         platformName,
+        quitIds,
         result,
         resultsToDoubleCheck,
+        roster,
         submitDoubleCheckedResult,
     ]);
 
@@ -230,6 +257,14 @@ const DoubleCheck = () => {
     if (!resultsToDoubleCheck || !id)
         return <SectionLoading label="Loading results to double-check" />;
 
+    // A typed ID with no scorecard to check: a no-show can quit from here
+    const typedId = /^\d+$/.test(inputValue) ? Number(inputValue) : null;
+    const typedEntry =
+        !result && !alreadyCheckedResult && typedId !== null
+            ? roster?.find((e) => e.registrantId === typedId)
+            : undefined;
+    const typedStatus = typedEntry ? rosterStatus(typedEntry) : null;
+
     const isFinished =
         doubleCheckedResults === totalResults &&
         totalResults > 0 &&
@@ -263,7 +298,29 @@ const DoubleCheck = () => {
             {progressBar}
         </div>
     );
-    const missingButton = (
+    const missingButton = usesIntegratedLive ? (
+        // The roster covers missing competitors too, and who has quit
+        <div className="flex flex-wrap gap-2">
+            <Button
+                variant="outline"
+                size="sm"
+                className="w-fit"
+                onClick={() => setShowRoster(true)}
+            >
+                <ListChecks />
+                Who's left
+            </Button>
+            <Button
+                variant="outline"
+                size="sm"
+                className="w-fit"
+                onClick={() => setQuitIds([])}
+            >
+                <UserX />
+                {QUIT_LABEL}
+            </Button>
+        </div>
+    ) : (
         <Button
             variant="outline"
             size="sm"
@@ -297,6 +354,9 @@ const DoubleCheck = () => {
                     >
                         Mark results as not double checked
                     </Button>
+                    <div className="w-full max-w-xl">
+                        <RoundRoster roundId={id} />
+                    </div>
                 </section>
             ) : (
                 // Phones: input, then the scorecard right under it, then the
@@ -419,6 +479,43 @@ const DoubleCheck = () => {
                                     </Button>
                                 </div>
                             </section>
+                        ) : typedEntry &&
+                          (typedStatus === "noAttempts" ||
+                              typedStatus === "quit") ? (
+                            <section className="flex flex-col gap-3.5 rounded-mobile-card border bg-card p-4 md:rounded-2xl md:p-[22px]">
+                                <h3 className="text-lg font-bold">
+                                    {typedEntry.name}{" "}
+                                    <span className="font-medium text-faint">
+                                        ({typedEntry.registrantId})
+                                    </span>
+                                </h3>
+                                <p className="text-sm text-muted-foreground">
+                                    {typedStatus === "quit"
+                                        ? "Already quit this round."
+                                        : "No attempts in this round. Enter opens the quit list."}
+                                </p>
+                                <div className="flex gap-2">
+                                    {typedStatus === "noAttempts" && (
+                                        <Button
+                                            variant="destructive"
+                                            onClick={() =>
+                                                setQuitIds([
+                                                    typedEntry.registrantId!,
+                                                ])
+                                            }
+                                        >
+                                            <UserX />
+                                            Quit from round
+                                        </Button>
+                                    )}
+                                    <Button
+                                        variant="ghost"
+                                        onClick={handleSkip}
+                                    >
+                                        Next
+                                    </Button>
+                                </div>
+                            </section>
                         ) : (
                             <EmptyState className="min-h-32 md:min-h-[220px]">
                                 Enter the ID from the next scorecard.
@@ -428,6 +525,22 @@ const DoubleCheck = () => {
                 </div>
             )}
 
+            <QuitCompetitorsModal
+                isOpen={quitIds !== null}
+                onClose={() => {
+                    setQuitIds(null);
+                    idInputRef.current?.focus();
+                }}
+                roundId={id}
+                initialIds={quitIds ?? []}
+            />
+            <Modal
+                isOpen={showRoster}
+                onClose={() => setShowRoster(false)}
+                title="Who's left"
+            >
+                <RoundRoster roundId={id} />
+            </Modal>
             <MissingPersonsModal
                 isOpen={showMissingPersons}
                 onClose={() => setShowMissingPersons(false)}

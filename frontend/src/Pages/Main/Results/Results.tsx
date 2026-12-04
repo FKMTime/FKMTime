@@ -5,7 +5,7 @@ import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { getLimitByRoundId, getNumberOfAttemptsForRound } from "wcif-helpers";
 
 import { LiveRoundDot } from "@/Components/IntegratedLive/LiveResultBadges";
-import WithdrawFromRoundModal from "@/Components/IntegratedLive/WithdrawFromRoundModal";
+import QuitCompetitorsModal from "@/Components/IntegratedLive/QuitCompetitorsModal";
 import EmptyState from "@/Components/shared/EmptyState";
 import PageTabs from "@/Components/shared/PageTabs";
 import RefreshingRegion from "@/Components/shared/RefreshingRegion";
@@ -123,9 +123,8 @@ const Results = () => {
     const [isRestartOpen, setIsRestartOpen] = useState(false);
     const [isCreateOpen, setIsCreateOpen] = useState(false);
     const isMobile = useIsMobile();
-    const [withdrawPersonId, setWithdrawPersonId] = useState<string | null>(
-        null
-    );
+    // The scorecard ID of the competitor quitting from a row
+    const [quitId, setQuitId] = useState<number | null>(null);
     const confirm = useConfirm();
     const { toast } = useToast();
     const liveRounds = useIntegratedLiveRounds();
@@ -214,17 +213,18 @@ const Results = () => {
                     clearInWca(view!.registrationId!, result.person.name, true),
             },
             {
-                // A later-round competitor who hasn't competed (9p3)
-                label: "Remove from round",
+                // A competitor who hasn't competed; in a later round with the
+                // WCA's next in line (9p3)
+                label: "Quit from round",
                 icon: UserMinus,
                 destructive: true,
                 hidden:
-                    roundId.endsWith("-r1") ||
+                    !result.person.registrantId ||
                     live.state !== "open" ||
                     !view ||
                     view.wcaAttempts === null ||
                     view.wcaAttempts.length > 0,
-                onSelect: () => setWithdrawPersonId(result.person.id),
+                onSelect: () => setQuitId(result.person.registrantId ?? null),
             },
         ],
     };
@@ -419,18 +419,15 @@ const Results = () => {
                             getLimitByRoundId(roundId, wcif) ?? undefined
                         }
                     />
-                    {withdrawPersonId && (
-                        <WithdrawFromRoundModal
-                            key={withdrawPersonId}
-                            isOpen
-                            onClose={() => {
-                                setWithdrawPersonId(null);
-                                refreshResults();
-                            }}
-                            roundId={roundId}
-                            personId={withdrawPersonId}
-                        />
-                    )}
+                    <QuitCompetitorsModal
+                        isOpen={quitId !== null}
+                        onClose={() => {
+                            setQuitId(null);
+                            refreshResults();
+                        }}
+                        roundId={roundId}
+                        initialIds={quitId === null ? [] : [quitId]}
+                    />
                     <RestartGroupModal
                         isOpen={isRestartOpen}
                         onClose={() => {

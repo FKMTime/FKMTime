@@ -485,8 +485,11 @@ role, because nobody clicks them.
 | First group of a round starts | `PUT /rounds/{roundId}/open` | Yes, when it is safe (see below) |
 | A round was opened by mistake | `DELETE /rounds/{roundId}/close` | No, a button |
 | A result arrives for someone not in the ILR round | `PUT /rounds/{roundId}/{registration_id}` | First rounds: yes, only when the WCA data shows they may compete in the event. Otherwise a Delegate decides. Later rounds: never |
-| A round's last group ends and some competitors never came | `DELETE /rounds/{roundId}/bulk_quit` | FKMTime finds them and asks; one confirmation removes them |
-| A competitor says before a later round that they won't compete | `GET .../next_if_quit`, then `DELETE /rounds/{roundId}/{registration_id}` | No, a button that shows who advances instead |
+| A round's last group ends and some competitors never came | `DELETE /rounds/{roundId}/bulk_quit` | FKMTime finds them and offers **Quit no-shows**, which opens the quit list with them on it |
+| A competitor says before a later round that they won't compete | `GET .../next_if_quit`, then `DELETE /rounds/{roundId}/{registration_id}` | No. The quit list with that one competitor shows who advances instead, and a person chooses |
+| A competitor says before or during a first round that they won't compete | `DELETE /rounds/{roundId}/bulk_quit`, with nobody advancing | No, the quit list; nobody moves into a first round, and a later result for them adds them back |
+| Staff quit several competitors at once | `DELETE /rounds/{roundId}/bulk_quit`, with nobody advancing | No. **Quit competitors** opens one quit list everywhere (round card and menu, Results rows, Attendance rows, Home, double check): type an ID or name and press Enter, the competitor shows below, Backspace in the empty field takes the last one off. Anyone with attempts or already out can't be picked |
+| Double check: who is left | `GET /rounds/{roundId}` (read) | **Who's left** lists who isn't double-checked yet, who has no attempts and who has quit; **Quit competitors** there opens the quit list with everyone without attempts on it. It shows by itself under "All results double-checked" |
 | A group is restarted, or a result is emptied | `PUT /rounds/{roundId}/{registration_id}/clear` | Yes |
 
 #### Opening a round

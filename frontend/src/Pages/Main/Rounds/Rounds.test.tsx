@@ -13,13 +13,15 @@ const fetchNoShows = vi.hoisted(() => vi.fn());
 const fetchBlockers = vi.hoisted(() => vi.fn());
 const openRound = vi.hoisted(() => vi.fn());
 const closeRound = vi.hoisted(() => vi.fn());
-const removeNoShows = vi.hoisted(() => vi.fn());
+const fetchRoster = vi.hoisted(() => vi.fn());
+const quitCompetitors = vi.hoisted(() => vi.fn());
 const previewWithdrawal = vi.hoisted(() => vi.fn());
 const withdrawFromRound = vi.hoisted(() => vi.fn());
 const searchPersons = vi.hoisted(() => vi.fn());
 const enabled = vi.hoisted(() => ({ value: true }));
 
-vi.mock("@/lib/integratedLive", () => ({
+vi.mock("@/lib/integratedLive", async (importActual) => ({
+    ...(await importActual<typeof import("@/lib/integratedLive")>()),
     INTEGRATED_LIVE_REFRESH: 10_000,
     integratedLiveRoundsQuery: {
         key: "competition/integrated-live/rounds",
@@ -37,9 +39,13 @@ vi.mock("@/lib/integratedLive", () => ({
         key: `competition/integrated-live/rounds/${roundId}/addable`,
         fetch: vi.fn(),
     }),
+    integratedLiveRosterQuery: (roundId: string) => ({
+        key: `competition/integrated-live/rounds/${roundId}/roster`,
+        fetch: fetchRoster,
+    }),
     openIntegratedLiveRound: openRound,
     closeIntegratedLiveRound: closeRound,
-    removeNoShows,
+    quitIntegratedLiveCompetitors: quitCompetitors,
     previewWithdrawal,
     withdrawFromRound,
     invalidateIntegratedLiveRounds: vi.fn(),
@@ -66,6 +72,16 @@ vi.mock("@/hooks/useConfirm", () => ({
             onConfirm(),
 }));
 
+const rosterEntry = (registrantId: number, name: string) => ({
+    personId: `p-${registrantId}`,
+    registrantId,
+    name,
+    inRound: true,
+    attempts: 0,
+    wcaAttempts: 0,
+    doubleChecked: false,
+});
+
 const renderPage = () =>
     renderWithQueryClient(
         <MemoryRouter>
@@ -87,7 +103,10 @@ describe("Rounds", () => {
         fetchBlockers.mockReset().mockResolvedValue([]);
         openRound.mockReset().mockResolvedValue({ ok: true, message: "" });
         closeRound.mockReset().mockResolvedValue({ ok: true, message: "" });
-        removeNoShows.mockReset().mockResolvedValue({ ok: true, message: "" });
+        fetchRoster.mockReset().mockResolvedValue([]);
+        quitCompetitors
+            .mockReset()
+            .mockResolvedValue({ ok: true, message: "", refused: [] });
     });
 
     it("shows each round with how many results are entered", async () => {
@@ -156,7 +175,7 @@ describe("Rounds", () => {
         expect(closeRound).toHaveBeenCalledWith("333-r1");
     });
 
-    it("removes the no-shows ticked, leaving out anyone unticked", async () => {
+    it("quits the no-shows, leaving out anyone taken off the list", async () => {
         fetchRounds.mockResolvedValue([
             {
                 roundId: "333-r1",
@@ -172,28 +191,42 @@ describe("Rounds", () => {
                     {
                         personId: "a",
                         name: "Absent Example",
-                        registrationId: 1,
+                        registrationId: 201,
+                        registrantId: 1,
                     },
-                    { personId: "b", name: "Late Example", registrationId: 2 },
+                    {
+                        personId: "b",
+                        name: "Late Example",
+                        registrationId: 202,
+                        registrantId: 2,
+                    },
                 ],
             },
+        ]);
+        fetchRoster.mockResolvedValue([
+            rosterEntry(1, "Absent Example"),
+            rosterEntry(2, "Late Example"),
         ]);
         renderPage();
 
         await userEvent.click(
-            await screen.findByRole("button", { name: "Remove no-shows (2)" })
+            await screen.findByRole("button", { name: "Quit no-shows (2)" })
         );
-        await userEvent.click(
-            screen.getByRole("checkbox", { name: "Late Example" })
+        const picked = await screen.findByRole("list", {
+            name: "Picked competitors",
+        });
+        expect(within(picked).getByText("Late Example")).toBeTruthy();
+        // Late Example may compete after all: off the list again
+        await userEvent.type(
+            screen.getByRole("combobox", { name: "Competitor ID or name" }),
+            "{Backspace}"
         );
-        await userEvent.click(
-            screen.getByRole("button", { name: /Remove from 333-r1/ })
-        );
+        await userEvent.click(screen.getByRole("button", { name: "Quit" }));
 
-        expect(removeNoShows).toHaveBeenCalledWith("333-r1", [1]);
+        expect(quitCompetitors).toHaveBeenCalledWith("333-r1", [1]);
     });
 
-    it("withdraws a competitor from a later round, the next in line advancing", async () => {
+    it("quits one competitor from a later round, the next in line advancing", async () => {
         fetchRounds.mockResolvedValue([
             {
                 roundId: "333-r2",
@@ -202,9 +235,7 @@ describe("Rounds", () => {
                 completedCompetitors: 0,
             },
         ]);
-        searchPersons.mockResolvedValue([
-            { id: "p2", name: "Leaving Example", registrantId: 2 },
-        ]);
+        fetchRoster.mockResolvedValue([rosterEntry(2, "Leaving Example")]);
         previewWithdrawal.mockResolvedValue({
             ok: true,
             name: "Leaving Example",
@@ -213,33 +244,30 @@ describe("Rounds", () => {
         });
         withdrawFromRound.mockResolvedValue({
             ok: true,
-            message: "Leaving Example withdrew",
+            message: "Leaving Example quit",
         });
         renderPage();
 
         await userEvent.click(
-            await screen.findByRole("button", { name: "Withdraw competitor" })
+            await screen.findByRole("button", { name: "Quit competitors" })
         );
-        await userEvent.click(screen.getByRole("combobox"));
         await userEvent.type(
-            screen.getByPlaceholderText("Search for a person..."),
-            "Leav"
+            await screen.findByRole("combobox", {
+                name: "Competitor ID or name",
+            }),
+            "2{Enter}"
         );
-        await userEvent.click(
-            await screen.findByRole("option", { name: /Leaving Example/ })
-        );
-        await userEvent.click(screen.getByRole("button", { name: "Continue" }));
         await userEvent.click(
             await screen.findByRole("button", {
-                name: "Withdraw, Next Example advances",
+                name: "Quit, Next Example advances",
             })
         );
 
-        expect(previewWithdrawal).toHaveBeenCalledWith("333-r2", "p2");
-        expect(withdrawFromRound).toHaveBeenCalledWith("333-r2", "p2", [7]);
+        expect(previewWithdrawal).toHaveBeenCalledWith("333-r2", "p-2");
+        expect(withdrawFromRound).toHaveBeenCalledWith("333-r2", "p-2", [7]);
     });
 
-    it("offers no withdrawal in a first round", async () => {
+    it("lets competitors quit a first round", async () => {
         fetchRounds.mockResolvedValue([
             {
                 roundId: "333-r1",
@@ -252,8 +280,8 @@ describe("Rounds", () => {
 
         await card("333-r1");
         expect(
-            screen.queryByRole("button", { name: "Withdraw competitor" })
-        ).toBe(null);
+            screen.getByRole("button", { name: "Quit competitors" })
+        ).toBeTruthy();
     });
 
     it("explains the page when results don't go to WCA Integrated Live Results", () => {

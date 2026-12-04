@@ -18,7 +18,7 @@ import {
 import { ReactNode, useState } from "react";
 import { Competition as WCIF } from "wcif-helpers";
 
-import WithdrawFromRoundModal from "@/Components/IntegratedLive/WithdrawFromRoundModal";
+import QuitCompetitorsModal from "@/Components/IntegratedLive/QuitCompetitorsModal";
 import RowActions, { RowAction } from "@/Components/shared/RowActions";
 import { StatusBadge } from "@/Components/shared/StatusBadge";
 import { Button } from "@/Components/ui/button";
@@ -73,7 +73,7 @@ const PRESENT_STATUSES = [
 
 type Dialog =
     | {
-          type: "comment" | "warning" | "group" | "replaced" | "withdraw";
+          type: "comment" | "warning" | "group" | "replaced" | "quit";
           activity: StaffActivity;
       }
     | { type: "add" };
@@ -110,10 +110,9 @@ const RoleCard = ({
     const roundId = groupId.split("-g")[0];
     const isLaterRound = Number(roundId.split("-r")[1]) > 1;
     const competition = useAtomValue(competitionAtom);
-    // Withdrawing from a later round, with the WCA's next in line (9p3)
-    const canWithdraw =
+    // Quitting the round; in a later round with the WCA's next in line (9p3)
+    const canQuit =
         isCompetitor &&
-        isLaterRound &&
         isOrganizerOrDelegate() &&
         competition?.officialResultsDestination === "WCA_INTEGRATED_LIVE" &&
         competition.integratedLiveConnection === "CONNECTED";
@@ -196,11 +195,10 @@ const RoleCard = ({
                 items={[
                     ...(canChangeGroup ? [noShowAction(activity)] : []),
                     {
-                        label: "Remove from round",
+                        label: "Quit from round",
                         icon: UserMinus,
-                        hidden: !canWithdraw,
-                        onSelect: () =>
-                            setDialog({ type: "withdraw", activity }),
+                        hidden: !canQuit || !activity.person.registrantId,
+                        onSelect: () => setDialog({ type: "quit", activity }),
                     },
                 ]}
             />
@@ -446,12 +444,16 @@ const RoleCard = ({
                     activity={dialog.activity}
                 />
             )}
-            {dialog?.type === "withdraw" && (
-                <WithdrawFromRoundModal
+            {dialog?.type === "quit" && (
+                <QuitCompetitorsModal
                     isOpen
                     onClose={closeDialog}
                     roundId={roundId}
-                    personId={dialog.activity.person.id}
+                    initialIds={
+                        dialog.activity.person.registrantId
+                            ? [dialog.activity.person.registrantId]
+                            : []
+                    }
                 />
             )}
         </section>

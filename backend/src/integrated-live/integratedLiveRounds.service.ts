@@ -98,6 +98,30 @@ export interface NoShow {
   personId: string;
   name: string;
   registrationId: number;
+  /** The ID on their scorecard, for quitting them */
+  registrantId: number | null;
+}
+
+/** One competitor of a round, for the double check's roster */
+export interface RosterEntry {
+  personId: string | null;
+  /** The ID on their scorecard */
+  registrantId: number | null;
+  name: string;
+  /** In the WCA's round; false once they were quit */
+  inRound: boolean;
+  /** FKMTime's attempts */
+  attempts: number;
+  /** The WCA's attempts */
+  wcaAttempts: number;
+  doubleChecked: boolean;
+}
+
+/** Why one competitor can't be quit, by the ID typed for them */
+export interface QuitRefusal {
+  registrantId: number;
+  name: string | null;
+  reason: string;
 }
 
 export interface NextInLine {
@@ -638,55 +662,9 @@ export class IntegratedLiveRoundsService {
   }
 
   /**
-   * Removes them all in one call, with nobody moving up: the round is over.
-   * Only people the no-shows list names right now, so a stale list or a
-   * hand-made request can't quit someone whose group hasn't run.
-   */
-  async removeNoShows(roundId: string, registrationIds: number[]) {
-    const base = await this.base();
-    if (!base) {
-      return {
-        ok: false,
-        message: 'Not connected to WCA Integrated Live Results',
-      };
-    }
-    const [listed] = await this.getNoShows(roundId);
-    const noShowIds = new Set(
-      (listed?.competitors ?? []).map((c) => c.registrationId),
-    );
-    if (
-      registrationIds.length === 0 ||
-      registrationIds.some((id) => !noShowIds.has(id))
-    ) {
-      return {
-        ok: false,
-        message:
-          "Only competitors who didn't come to a finished round can be removed. Check the list again.",
-      };
-    }
-    const response = await this.connection
-      .authorizedFetch(
-        `${base}/rounds/${encodeURIComponent(roundId)}/bulk_quit`,
-        {
-          method: 'DELETE',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ registration_ids: registrationIds }),
-        },
-      )
-      .catch(() => null);
-    if (!response?.ok) {
-      return { ok: false, message: await this.reason(response) };
-    }
-    this.appGateway.handleIntegratedLiveRoundsChanged();
-    return {
-      ok: true,
-      message: `${registrationIds.length} removed from ${activityName(roundId)}`,
-    };
-  }
-
-  /**
    * Who would take a withdrawing competitor's place (Regulation 9p3), as the
-   * WCA works it out. FKMTime only shows it; the person chooses.
+   * WCA works it out. FKMTime only shows it; the person chooses. Nobody moves
+   * into a first round, so there is nobody to ask about.
    */
   async previewWithdrawal(roundId: string, personId: string) {
     const person = await this.prisma.person.findUnique({
@@ -708,7 +686,18 @@ export class IntegratedLiveRoundsService {
         ok: true,
         name: person.name,
         roundOpen: false,
+        firstRound: roundNumber(roundId) === 1,
         roundState: round?.state ?? null,
+      };
+    }
+    if (roundNumber(roundId) === 1) {
+      return {
+        ok: true,
+        name: person.name,
+        roundOpen: true,
+        firstRound: true,
+        next: [],
+        nobodyReason: null,
       };
     }
     const preview = await this.getJson(
@@ -725,6 +714,7 @@ export class IntegratedLiveRoundsService {
       ok: true,
       name: person.name,
       roundOpen: true,
+      firstRound: false,
       next,
       nobodyReason: next.length === 0 ? await this.nobodyReason(roundId) : null,
     };
@@ -742,6 +732,12 @@ export class IntegratedLiveRoundsService {
     const base = await this.base();
     if (!person?.wcaRegistrationId || !base) {
       return { ok: false, message: 'Not connected, or no WCA registration' };
+    }
+    if (roundNumber(roundId) === 1 && advancingIds.length > 0) {
+      return {
+        ok: false,
+        message: 'Nobody can take their place in a first round',
+      };
     }
     const response = await this.connection
       .authorizedFetch(
@@ -786,12 +782,173 @@ export class IntegratedLiveRoundsService {
     });
     return {
       ok: true,
-      message: `${person.name} withdrew from ${activityName(roundId)}`,
+      message: `${person.name} quit ${activityName(roundId)}`,
       replacements: replacements.map((replacement) => ({
         personId: replacement.id,
         name: replacement.name,
         suggestedGroupId: group?.groupId ?? null,
       })),
+    };
+  }
+
+  /**
+   * Everyone in the round: assigned to its groups in FKMTime, with a result
+   * in FKMTime, or in the WCA's round. Someone assigned but missing from the
+   * WCA's round was quit. Null without a working connection.
+   */
+  async getRoster(roundId: string): Promise<RosterEntry[] | null> {
+    const base = await this.base();
+    if (!base) return null;
+    const [live, results, activities] = await Promise.all([
+      this.getJson(`${base}/rounds/${encodeURIComponent(roundId)}`),
+      this.prisma.result.findMany({
+        where: { roundId },
+        include: { attempts: true, person: true },
+      }),
+      this.prisma.staffActivity.findMany({
+        where: {
+          role: StaffRole.COMPETITOR,
+          groupId: { startsWith: `${roundId}-g` },
+        },
+        include: { person: true },
+      }),
+    ]);
+    if (!live) return null;
+    type LiveResult = { registration_id: number; attempts?: unknown[] };
+    type LiveCompetitor = { id: number; name?: string };
+    const liveResults = new Map<number, LiveResult>(
+      ((live.results ?? []) as LiveResult[]).map((r) => [r.registration_id, r]),
+    );
+    const liveNames = new Map<number, string | undefined>(
+      ((live.competitors ?? []) as LiveCompetitor[]).map((c) => [c.id, c.name]),
+    );
+
+    const people = new Map<
+      string,
+      {
+        id: string;
+        name: string;
+        registrantId: number | null;
+        wcaRegistrationId: number | null;
+      }
+    >();
+    for (const { person } of [...activities, ...results]) {
+      people.set(person.id, person);
+    }
+    const ourRegistrations = new Set<number>();
+    const entries: RosterEntry[] = [...people.values()].map((person) => {
+      const result = results.find((r) => r.personId === person.id);
+      const inWca =
+        person.wcaRegistrationId !== null
+          ? liveResults.get(person.wcaRegistrationId)
+          : undefined;
+      if (person.wcaRegistrationId !== null) {
+        ourRegistrations.add(person.wcaRegistrationId);
+      }
+      return {
+        personId: person.id,
+        registrantId: person.registrantId,
+        name: person.name,
+        inRound: !!inWca,
+        // A result removed under Regulation 9t has no attempts left
+        attempts: result && !result.removedAt ? result.attempts.length : 0,
+        wcaAttempts: (inWca?.attempts ?? []).length,
+        doubleChecked: !!result?.isDoubleChecked,
+      };
+    });
+    // In the WCA's round without anything in FKMTime
+    for (const [registrationId, liveResult] of liveResults) {
+      if (ourRegistrations.has(registrationId)) continue;
+      entries.push({
+        personId: null,
+        registrantId: null,
+        name: liveNames.get(registrationId) ?? `Registration ${registrationId}`,
+        inRound: true,
+        attempts: 0,
+        wcaAttempts: (liveResult.attempts ?? []).length,
+        doubleChecked: false,
+      });
+    }
+    return entries.sort(
+      (a, b) =>
+        (a.registrantId ?? Number.MAX_SAFE_INTEGER) -
+        (b.registrantId ?? Number.MAX_SAFE_INTEGER),
+    );
+  }
+
+  /**
+   * Quits competitors from an open round by the IDs on their scorecards, the
+   * way WCA Live did, with nobody moving up. All or nothing: anyone who
+   * can't be quit (has attempts, isn't in the round) stops the whole call.
+   */
+  async quitCompetitors(roundId: string, registrantIds: number[]) {
+    const base = await this.base();
+    if (!base) {
+      return {
+        ok: false,
+        message: 'Not connected to WCA Integrated Live Results',
+        refused: [] as QuitRefusal[],
+      };
+    }
+    const ids = [...new Set(registrantIds)];
+    if (ids.length === 0) {
+      return { ok: false, message: 'No competitor IDs', refused: [] };
+    }
+    const round = (await this.getRounds()).find((r) => r.roundId === roundId);
+    if (round?.state !== 'open') {
+      return {
+        ok: false,
+        message: `${activityName(roundId)} isn't open in WCA Integrated Live Results`,
+        refused: [],
+      };
+    }
+    const roster = await this.getRoster(roundId);
+    const persons = await this.prisma.person.findMany({
+      where: { registrantId: { in: ids } },
+      select: { registrantId: true, name: true, wcaRegistrationId: true },
+    });
+    const refused: QuitRefusal[] = [];
+    const registrationIds: number[] = [];
+    for (const registrantId of ids) {
+      const person = persons.find((p) => p.registrantId === registrantId);
+      const entry = roster?.find((e) => e.registrantId === registrantId);
+      const refuse = (reason: string) =>
+        refused.push({ registrantId, name: person?.name ?? null, reason });
+      if (!person) refuse('No competitor with this ID');
+      else if (person.wcaRegistrationId === null) refuse('No WCA registration');
+      else if (!entry?.inRound) refuse('Not in the round');
+      else if (entry.attempts > 0 || entry.wcaAttempts > 0) {
+        refuse('Has attempts');
+      } else registrationIds.push(person.wcaRegistrationId);
+    }
+    if (refused.length > 0) {
+      return {
+        ok: false,
+        message:
+          refused.length === 1
+            ? "1 competitor can't be quit"
+            : `${refused.length} competitors can't be quit`,
+        refused,
+      };
+    }
+    const response = await this.connection
+      .authorizedFetch(
+        `${base}/rounds/${encodeURIComponent(roundId)}/bulk_quit`,
+        {
+          method: 'DELETE',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ registration_ids: registrationIds }),
+        },
+      )
+      .catch(() => null);
+    if (!response?.ok) {
+      return { ok: false, message: await this.reason(response), refused };
+    }
+    this.appGateway.handleIntegratedLiveRoundsChanged();
+    return {
+      ok: true,
+      message: `${registrationIds.length} quit from ${activityName(roundId)}`,
+      refused,
     };
   }
 
@@ -830,7 +987,14 @@ export class IntegratedLiveRoundsService {
       return list.every((a) => a.status === StaffActivityStatus.ABSENT) &&
         !competed.has(personId) &&
         registrationId !== null
-        ? [{ personId, name: person.name, registrationId }]
+        ? [
+            {
+              personId,
+              name: person.name,
+              registrationId,
+              registrantId: person.registrantId,
+            },
+          ]
         : [];
     });
   }

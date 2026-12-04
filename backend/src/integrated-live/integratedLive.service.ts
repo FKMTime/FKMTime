@@ -359,7 +359,7 @@ export class IntegratedLiveService {
             await this.setStatus(
               [sync],
               LiveSyncStatus.REJECTED,
-              `Emptied, but not removed from the round: ${body?.status ?? body?.error ?? `the WCA answered ${quit.status}`}`,
+              `Emptied, but not quit from the round: ${body?.status ?? body?.error ?? `the WCA answered ${quit.status}`}`,
             );
           }
           continue;

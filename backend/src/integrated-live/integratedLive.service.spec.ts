@@ -568,7 +568,7 @@ describe('IntegratedLiveService', () => {
       expect(store.syncs.get('r1')).toMatchObject({
         status: LiveSyncStatus.REJECTED,
         error:
-          'Emptied, but not removed from the round: Cannot quit competitor with results',
+          'Emptied, but not quit from the round: Cannot quit competitor with results',
       });
     });
   });
