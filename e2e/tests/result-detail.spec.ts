@@ -99,9 +99,10 @@ test.describe("a competitor's result", () => {
         await reorder
             .getByRole("button", { name: "Move attempt 2 up" })
             .click();
-        await expect(reorder.getByRole("status")).toHaveText(
-            "Attempt 1: 21.00 → 22.00. Attempt 2: 22.00 → 21.00"
-        );
+        // The drag library adds a status region of its own
+        await expect(
+            reorder.getByRole("status", { name: "Time changes" })
+        ).toHaveText("Attempt 1: 21.00 → 22.00. Attempt 2: 22.00 → 21.00");
         await reorder.getByRole("button", { name: "Done" }).click();
         await expectToast(page, "Attempts saved");
         await expect(attemptTime(page, "Attempt 1")).toHaveText("22.00");
