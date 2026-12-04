@@ -710,6 +710,8 @@ export class ResultService {
         'DNS auto-assigned',
       );
     }
+    // The DNS attempts change the result: live results need them too
+    await this.sendScorecardUnlessNever(result.id);
     this.appGateway.handleResultEntered(result.roundId);
     this.competitionService.requestGroupChangeCheck(result.roundId);
     return {
