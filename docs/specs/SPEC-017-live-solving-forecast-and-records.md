@@ -1,6 +1,6 @@
 # SPEC-017: Live solving with avatars, a forecast, record tags and live penalties
 
-- **Status:** Accepted
+- **Status:** Implemented
 - **Created:** 2026-12-01
 - **Related:** [mockup](mockups/live-solving-forecast/index.html) (preview link on
   the PR that adds it), SPEC-006 (WCA live results), SPEC-007 (stations on
@@ -118,8 +118,8 @@ than about six stations scrolls off the bottom, where nobody can scroll.
   station number. In D each card shows only its station number; the room and
   round aren't shown on the live slide.
 - Up to 16 stations must stay readable from the back of a venue on a 1080p
-  screen, which is the target D is designed for. Past 24 the TV pages through
-  the stations, 16 at a time, on the slide timer.
+  screen, which is the target D is designed for. With more, the grid keeps
+  shrinking to fit; paging through them was not built (see open questions).
 - Stations that are solving, in inspection or stopped with a time keep a
   white card. A competitor between solves recedes: a tinted card and a dimmed
   name, so the eye goes to what is happening.
@@ -352,8 +352,9 @@ Today `LiveSolving.tsx` keeps incident devices in local state, adds one on
 
 ## Open questions
 
-- From how many stations should the TV page through them instead of shrinking
-  further? This spec says more than 24.
+- Should the TV page through the stations past a count (24, say), 16 at a
+  time on the slide timer, instead of shrinking further? Not built: today the
+  grid shrinks to fit any number.
 - Should personal records (PR) get a tag too? It needs one WCA persons call
   per competitor at import, and is most of what spectators react to.
 - Mo3 rounds: show a projected mean after two solves?
