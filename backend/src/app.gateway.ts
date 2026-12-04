@@ -54,8 +54,11 @@ export interface StationIncident {
   createdAt: string;
 }
 
-/** A penalty the judge picked on the station, not submitted yet (SPEC-017) */
-export type PendingPenalty = 0 | 2 | -1;
+/**
+ * A penalty the judge picked on the station, not submitted yet (SPEC-017):
+ * seconds added (0, 2, 4, … up to the event's maximum) or -1 for DNF
+ */
+export type PendingPenalty = number;
 
 export interface StationInfo {
   espId: number;

@@ -208,9 +208,14 @@ describe('SocketService', () => {
 
     it.each([
       [2, 2],
+      [4, 4],
+      [16, 16],
       [-1, -1],
       [0, 0],
       [5, null],
+      [-2, null],
+      [128, null],
+      [2.5, null],
       [undefined, null],
       [null, null],
     ])(

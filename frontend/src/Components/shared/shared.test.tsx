@@ -219,6 +219,20 @@ describe("StationCard", () => {
         expect(screen.queryByText("12.34")).toBeNull();
     });
 
+    it("shows a larger penalty the judge picked as its own mark", () => {
+        render(
+            <StationCard
+                deviceName="Station 3"
+                competitorName="Jan Test"
+                phase="finished"
+                time="16.34"
+                pendingPenalty="+4"
+            />
+        );
+        expect(screen.getByText("16.34")).toBeTruthy();
+        expect(screen.getByText("+4")).toBeTruthy();
+    });
+
     it("keeps an incident on the card, with a way to resolve it", () => {
         render(
             <MemoryRouter>

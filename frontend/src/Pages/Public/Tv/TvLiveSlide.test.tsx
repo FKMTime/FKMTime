@@ -87,6 +87,14 @@ describe("TV live solving slide (SPEC-017)", () => {
         expect(within(shown).getAllByText("+2")).toHaveLength(1);
     });
 
+    it("adds a +4 the judge picked, shown as +4", () => {
+        renderSlide([station({ pendingPenalty: 4 })]);
+
+        const shown = card("Station 1");
+        expect(within(shown).getByText("16.34")).toBeTruthy();
+        expect(within(shown).getByText("+4")).toBeTruthy();
+    });
+
     it("shows a DNF the judge picked in place of the time", () => {
         renderSlide([station({ pendingPenalty: -1 })]);
 

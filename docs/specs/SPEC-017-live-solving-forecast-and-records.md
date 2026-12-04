@@ -263,17 +263,22 @@ attempt; the board only shows it.
 
 ### +2 and DNF before submitting
 
-The station packet gets an optional `penalty` field (`0`, `2`, `-1`) carrying
-what the judge has picked on the station's screen before submitting. The
-backend passes it through as `pendingPenalty`. The card:
+The station packet gets an optional `penalty` field carrying what the judge
+has picked on the station's screen before submitting: seconds added, in the
+steps the station's penalty button cycles through (0, +2, +4, … up to the
+event's maximum, +16 by default), or -1 for DNF. The backend passes it through
+as `pendingPenalty`, and drops anything else (an odd number, below -1, above
+126) rather than show a wrong penalty. The card:
 
-- shows the time with the +2 added and one "+2" mark beside it, or "DNF" in
-  red in place of the time, with no separate label,
+- shows the time with the penalty added and one mark beside it ("+2",
+  "+4"…), or "DNF" in red in place of the time, with no separate label,
 - animates the change once (scale-in; nothing for reduced motion).
 
 Firmware without the field keeps today's behaviour: the penalty shows once
-the attempt is entered. This needs a firmware change in the firmware repo,
-behind a version check like `timerRunning`.
+the attempt is entered. The station sends it in its live header, with a flag
+bit and the value at byte 87 (FKMTime/firmware#57). The connector forwards it
+only when the flag is set, as older firmware zero-fills that byte
+(FKMTime/micro-connector#34).
 
 ### Incidents stay until resolved
 

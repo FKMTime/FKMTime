@@ -4,6 +4,7 @@ import useStationTimer from "@/hooks/useStationTimer";
 import { activityCodeToName } from "@/lib/activities";
 import { RecordLookup } from "@/lib/liveRecords";
 import {
+    describePendingPenalty,
     formatLastSolveAttempt,
     formatLastSolveTime,
     StationIncident,
@@ -74,13 +75,13 @@ const LiveStationCard = ({
     const isOffline = phase === "offline";
     const round = !isOffline ? station.round ?? null : null;
     const penalty =
-        phase === "finished" && station.pendingPenalty === 2
-            ? "+2"
-            : phase === "finished" && station.pendingPenalty === -1
-              ? "DNF"
-              : null;
+        phase === "finished"
+            ? describePendingPenalty(station.pendingPenalty)
+            : null;
     const stoppedTime =
-        displayTime != null ? displayTime + (penalty === "+2" ? 200 : 0) : null;
+        displayTime != null
+            ? displayTime + (penalty?.addCentiseconds ?? 0)
+            : null;
     const time =
         phase === "inspection"
             ? displayInspection
@@ -110,9 +111,9 @@ const LiveStationCard = ({
             avatarUrl={station.avatarUrl}
             phase={phase}
             time={time != null ? formatCs(time) : null}
-            pendingPenalty={penalty}
+            pendingPenalty={penalty?.label ?? null}
             timeTag={
-                phase === "finished" && penalty !== "DNF" && round
+                phase === "finished" && !penalty?.isDnf && round
                     ? recordFor(
                           round.eventId,
                           "single",
