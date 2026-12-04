@@ -9,6 +9,7 @@ import { WcaService } from 'src/wca/wca.service';
 import {
   AttemptStatus,
   AttemptType,
+  SendingResultsFrequency,
   StaffActivityStatus,
   StaffRole,
 } from '../generated/prisma/client';
@@ -809,7 +810,9 @@ describe('ResultService deleting a result', () => {
 });
 
 describe('ResultService assigning DNS to the remaining attempts', () => {
-  it('asks for a group change check once the DNS attempts are saved', async () => {
+  const setup = (
+    sendingResultsFrequency: SendingResultsFrequency = SendingResultsFrequency.AFTER_SOLVE,
+  ) => {
     const request = competitionStub.requestGroupChangeCheck as jest.Mock;
     request.mockClear();
     const created: number[] = [];
@@ -833,6 +836,7 @@ describe('ResultService assigning DNS to the remaining attempts', () => {
       },
       competition: {
         findFirstOrThrow: jest.fn().mockResolvedValue({
+          sendingResultsFrequency,
           wcif: {
             events: [{ id: '333', rounds: [{ id: '333-r1', format: 'a' }] }],
           },
@@ -857,11 +861,38 @@ describe('ResultService assigning DNS to the remaining attempts', () => {
       eventId: '333',
       roundId: '333-r1',
     } as never);
+    const sendResult = jest
+      .spyOn(service, 'sendResult')
+      .mockImplementation(async () => {
+        expect(created).toEqual([2, 3, 4, 5]);
+        return { message: 'Sent' };
+      });
+    return { service, created, request, sendResult };
+  };
+
+  it('asks for a group change check once the DNS attempts are saved', async () => {
+    const { service, created, request } = setup();
 
     await service.assignDnsOnRemainingAttempts('result-1');
 
     expect(created).toEqual([2, 3, 4, 5]);
     expect(request).toHaveBeenCalledWith('333-r1');
+  });
+
+  it('sends the result with its DNS attempts to live results', async () => {
+    const { service, sendResult } = setup();
+
+    await service.assignDnsOnRemainingAttempts('result-1');
+
+    expect(sendResult).toHaveBeenCalledWith('result-1');
+  });
+
+  it('sends nothing when the competition never sends results', async () => {
+    const { service, sendResult } = setup(SendingResultsFrequency.NEVER);
+
+    await service.assignDnsOnRemainingAttempts('result-1');
+
+    expect(sendResult).not.toHaveBeenCalled();
   });
 });
 
