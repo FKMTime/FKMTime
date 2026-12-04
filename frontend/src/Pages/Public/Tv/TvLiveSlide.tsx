@@ -15,7 +15,7 @@ import {
     StationInfo,
     StationRoom,
 } from "@/lib/liveSolving";
-import { fitGrid } from "@/lib/publicTv";
+import { fitGrid, getStationPage, getStationPageSize } from "@/lib/publicTv";
 import {
     centisecondsToClockFormat,
     resultToString,
@@ -407,14 +407,25 @@ interface TvLiveSlideProps {
     stations: StationInfo[];
     rooms: StationRoom[];
     recordFor: RecordLookup;
+    /** The page shown, from 0, of `pages` (one per 16 stations) */
+    page?: number;
+    pages?: number;
 }
 
 /**
  * The TV's live solving slide (SPEC-017): the whole stage, no header, the
  * grid fitted to the number of stations so nothing ever scrolls. Stations
- * go by room, then by name.
+ * go by room, then by name. Past 16, they are split evenly over `pages`,
+ * and every page gets the grid of the fullest one, so cards keep their
+ * size from page to page.
  */
-const TvLiveSlide = ({ stations, rooms, recordFor }: TvLiveSlideProps) => {
+const TvLiveSlide = ({
+    stations,
+    rooms,
+    recordFor,
+    page = 0,
+    pages = 1,
+}: TvLiveSlideProps) => {
     const ordered = useMemo(
         () =>
             groupStationsByRoom(stations, rooms).flatMap(
@@ -422,7 +433,8 @@ const TvLiveSlide = ({ stations, rooms, recordFor }: TvLiveSlideProps) => {
             ),
         [stations, rooms]
     );
-    const grid = fitGrid(ordered.length, CARD, AREA);
+    const shown = getStationPage(ordered, page, pages);
+    const grid = fitGrid(getStationPageSize(ordered.length, pages), CARD, AREA);
 
     if (ordered.length === 0) {
         return (
@@ -442,7 +454,7 @@ const TvLiveSlide = ({ stations, rooms, recordFor }: TvLiveSlideProps) => {
                 gridAutoRows: grid.cardHeight,
             }}
         >
-            {ordered.map((station) => (
+            {shown.map((station) => (
                 <TvStationCard
                     key={station.espId}
                     station={station}

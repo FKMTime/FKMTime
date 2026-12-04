@@ -59,13 +59,25 @@ const rooms = [
     { id: "main", name: "Main hall", currentGroupIds: ["333-r1-g1"] },
 ];
 
-const renderSlide = (stations: StationInfo[]) =>
+const renderSlide = (
+    stations: StationInfo[],
+    page?: { page: number; pages: number }
+) =>
     render(
         <TvLiveSlide
             stations={stations}
             rooms={rooms}
             recordFor={createRecordLookup(records)}
+            {...page}
         />
+    );
+
+const numbered = (count: number) =>
+    Array.from({ length: count }, (_, index) =>
+        station({
+            espId: index + 1,
+            deviceName: `Station ${index + 1}`,
+        })
     );
 
 const card = (name: string) => screen.getByRole("article", { name });
@@ -201,5 +213,22 @@ describe("TV live solving slide (SPEC-017)", () => {
 
         const grid = container.firstElementChild as HTMLElement;
         expect(grid.style.gridTemplateColumns).toMatch(/^repeat\(4, /);
+    });
+
+    it("shows the second page of 20 stations at the first page's size", () => {
+        const first = renderSlide(numbered(20), { page: 0, pages: 2 });
+        const firstGrid = first.container.firstElementChild as HTMLElement;
+        const firstColumns = firstGrid.style.gridTemplateColumns;
+        first.unmount();
+
+        const { container } = renderSlide(numbered(20), { page: 1, pages: 2 });
+        const cards = screen.getAllByRole("article");
+        expect(cards).toHaveLength(10);
+        expect(cards[0].getAttribute("aria-label")).toMatch(/^Station 11\b/);
+        expect(screen.queryByRole("article", { name: /^Station 1\b/ })).toBe(
+            null
+        );
+        const grid = container.firstElementChild as HTMLElement;
+        expect(grid.style.gridTemplateColumns).toBe(firstColumns);
     });
 });

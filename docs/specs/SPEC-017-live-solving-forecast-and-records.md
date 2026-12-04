@@ -118,8 +118,13 @@ than about six stations scrolls off the bottom, where nobody can scroll.
   station number. In D each card shows only its station number; the room and
   round aren't shown on the live slide.
 - Up to 16 stations must stay readable from the back of a venue on a 1080p
-  screen, which is the target D is designed for. With more, the grid keeps
-  shrinking to fit; paging through them was not built (see open questions).
+  screen, which is the target D is designed for, so a slide shows at most
+  16. With more, live solving takes a slide per 16 stations, and the TV
+  pages through them on the slide timer (15 s each), like the other slides.
+  The stations are split evenly, in the same order, and every page uses the
+  grid of the fullest one, so cards keep their size from page to page: 17
+  stations go 9 and 8, not 16 and 1. Dots in the stage's bottom padding say
+  which page is up. The arrow keys step through the pages too.
 - Stations that are solving, in inspection or stopped with a time keep a
   white card. A competitor between solves recedes: a tinted card and a dimmed
   name, so the eye goes to what is happening.
@@ -410,6 +415,4 @@ Today `LiveSolving.tsx` keeps incident devices in local state, adds one on
 
 ## Open questions
 
-- Should the TV page through the stations past a count (24, say), 16 at a
-  time on the slide timer, instead of shrinking further? Not built: today the
-  grid shrinks to fit any number.
+- None open.

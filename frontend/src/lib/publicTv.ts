@@ -6,8 +6,12 @@ export const TV_SLIDE_MS = 15_000;
 /** Rows shown per results slide, so a round fits on one screen */
 export const TV_RESULT_ROWS = 10;
 
+/** Most stations one live solving slide shows (SPEC-017) */
+export const TV_STATIONS_PER_PAGE = 16;
+
 export type TvSlide =
-    | { type: "live" }
+    /** One page of the stations, from 0 */
+    | { type: "live"; page: number }
     | { type: "results"; roundId: string }
     /** A head-to-head round between matches */
     | { type: "h2hBracket"; roundId: string }
@@ -54,7 +58,39 @@ export const getTvH2hRounds = (
         : [];
 
 /**
- * Live solving first, then each round in progress. A head-to-head round
+ * How many live solving slides the stations take: past 16, the TV pages
+ * through them on the slide timer rather than shrink the cards further
+ */
+export const getLivePageCount = (stationCount: number) =>
+    Math.max(1, Math.ceil(stationCount / TV_STATIONS_PER_PAGE));
+
+/**
+ * The stations on one live solving page. They are split evenly, so every
+ * page has cards of the same size: 17 stations go 9 and 8, not 16 and 1.
+ */
+export const getStationPage = <T>(
+    stations: T[],
+    page: number,
+    pages: number
+) => {
+    const size = getStationPageSize(stations.length, pages);
+    return stations.slice(page * size, (page + 1) * size);
+};
+
+/** The most stations on any of the pages, which sizes the grid on all of them */
+export const getStationPageSize = (stationCount: number, pages: number) =>
+    Math.ceil(stationCount / Math.max(1, pages));
+
+/** One slide per page of live solving, in order */
+export const getLiveSlides = (pages: number): TvSlide[] =>
+    Array.from({ length: Math.max(1, pages) }, (_, page) => ({
+        type: "live" as const,
+        page,
+    }));
+
+/**
+ * Live solving first (a slide per page of stations), then each round in
+ * progress. A head-to-head round
  * shows its bracket instead of its results, ahead of live solving, so the
  * bracket is what comes up when a match ends. While one of its matches is
  * being played, that match's scoreboard replaces the whole rotation.
@@ -65,7 +101,8 @@ export const getTvH2hRounds = (
 export const getTvSlides = (
     liveRoundIds: string[],
     h2hRounds: TvH2hRound[] = [],
-    h2hRoundIds: string[] = []
+    h2hRoundIds: string[] = [],
+    livePages = 1
 ): TvSlide[] => {
     const playing = h2hRounds.flatMap(({ roundId, playingMatchNumbers }) =>
         playingMatchNumbers.map((matchNumber) => ({
@@ -81,7 +118,7 @@ export const getTvSlides = (
         ...liveRoundIds
             .filter(isH2h)
             .map((roundId) => ({ type: "h2hBracket" as const, roundId })),
-        { type: "live" },
+        ...getLiveSlides(livePages),
         ...liveRoundIds
             .filter(
                 (roundId) => !isH2h(roundId) && !h2hRoundIds.includes(roundId)
