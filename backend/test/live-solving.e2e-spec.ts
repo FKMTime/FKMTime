@@ -2,6 +2,7 @@ import { INestApplication } from '@nestjs/common';
 import { Socket } from 'socket.io-client';
 import { AppGateway, StationInfo } from 'src/app.gateway';
 import { DbService } from 'src/db/db.service';
+import { found } from 'src/test-utils/found';
 import * as request from 'supertest';
 
 import {
@@ -32,6 +33,7 @@ const ESP = {
 const CARD = {
   competitor: 7730010,
   judge: 7730012,
+  withPersonalBest: 7730013,
   unknown: 7730999,
 };
 
@@ -120,6 +122,33 @@ describe('Live solving (e2e)', () => {
     expect(stations.some((s) => s.espId === ESP.stationA)).toBe(false);
   });
 
+  type WcifPerson = {
+    registrantId: number | null;
+    personalBests?: { eventId: string; type: string; best: number }[];
+  };
+
+  /** The seeded competitors as the WCIF has them */
+  const wcifPersons = async () => {
+    const { wcif } = await db.competition.findFirstOrThrow();
+    return (wcif as { persons: WcifPerson[] }).persons;
+  };
+
+  /** A competitor's WCA personal best in an event, null where none */
+  const personalBestOf = (person: WcifPerson | undefined, eventId: string) => {
+    const best = (type: string) =>
+      person?.personalBests?.find(
+        (pb) => pb.eventId === eventId && pb.type === type,
+      )?.best ?? null;
+    return { single: best('single'), average: best('average') };
+  };
+
+  /** A registrant's WCA personal best in an event, from the seeded WCIF */
+  const wcifPersonalBest = async (registrantId: number, eventId: string) =>
+    personalBestOf(
+      (await wcifPersons()).find((p) => p.registrantId === registrantId),
+      eventId,
+    );
+
   it('relays what a station shows, with the competitor and round', async () => {
     const info = await sendLivePacket({
       espId: ESP.stationA,
@@ -138,7 +167,13 @@ describe('Live solving (e2e)', () => {
       // The dummy WCA gives everyone its default avatar, which counts as none
       avatarUrl: null,
       countryIso2: competitor.countryIso2,
-      round: { eventId: '333', format: 'a', attempts: [] },
+      round: {
+        eventId: '333',
+        format: 'a',
+        attempts: [],
+        // What a PR has to beat: no rounds here yet, so the WCA's (SPEC-017)
+        personalBest: await wcifPersonalBest(10, '333'),
+      },
       pendingPenalty: null,
       groupId: '333-r1-g3',
       time: 1234,
@@ -150,6 +185,30 @@ describe('Live solving (e2e)', () => {
       serverReceivedAt: expect.any(Number),
       lastSolve: null,
     });
+  });
+
+  it("sends the competitor's WCA personal best for PR tags (SPEC-017)", async () => {
+    const withPb = (await wcifPersons()).find(
+      (p) =>
+        p.registrantId !== null &&
+        p.registrantId !== 10 &&
+        p.registrantId !== 12 &&
+        personalBestOf(p, '333').single !== null,
+    );
+    const registrantId = found(
+      withPb?.registrantId,
+      'a seeded competitor with a 3x3x3 personal best',
+    );
+    await fixtures.giveCard(registrantId, CARD.withPersonalBest);
+
+    const info = await sendLivePacket({
+      espId: ESP.stationB,
+      competitor: CARD.withPersonalBest,
+      groupId: '333-r1-g3',
+    });
+
+    expect(info.round?.personalBest).toEqual(personalBestOf(withPb, '333'));
+    expect(info.round?.personalBest.single).toEqual(expect.any(Number));
   });
 
   it('relays an idle packet from an unregistered station with placeholders', async () => {
@@ -377,6 +436,8 @@ describe('Live solving (e2e)', () => {
       eventId: '333',
       format: 'a',
       attempts: expect.arrayContaining([1900]),
+      // The round in progress isn't "before" itself
+      personalBest: await wcifPersonalBest(10, '333'),
     });
   });
 

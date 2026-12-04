@@ -168,6 +168,12 @@ export class SocketService {
             personId,
             roundId,
           ),
+          personalBest: await this.resultService.getLivePersonalBest(
+            personId,
+            registrantId,
+            roundId,
+            wcif,
+          ),
         };
       }
 

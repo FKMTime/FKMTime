@@ -38,7 +38,8 @@ busy, but not for anyone following a competitor:
   possible average (BPA/WPA) after the 4th, like WCA Live's forecast.
 - Tag solves and averages that would set a world, continental or national
   record (WR, ER/AsR/NAR/SAR/AfR/OcR, NR), using records fetched from the WCA
-  and kept in the database so the board works without internet at the venue.
+  and kept in the database so the board works without internet at the venue,
+  and personal records (PR), from the personal bests in the WCIF.
 - Count the cumulative time limit down while the solve runs.
 - Show a +2 or DNF on the board as soon as the judge sets it on the station,
   before the attempt is submitted.
@@ -46,8 +47,6 @@ busy, but not for anyone following a competitor:
 
 ## Non-goals
 
-- Personal records (PRs). The WCA persons API has them, but they aren't asked
-  for here; see open questions.
 - Head-to-head rounds: they have their own scoreboard (SPEC-001).
 - Sending records anywhere or marking them official. A tag here is a hint for
   spectators; the WCA decides what is a record.
@@ -203,6 +202,29 @@ model WcaRecord {
   gets a solid tag if it would set a single record. It goes if the judge sets
   a DNF.
 
+### Personal records
+
+A solve or average that beats the competitor's own best gets a **PR** tag,
+in the panel's blue. It needs no new table and no WCA call: the WCIF the
+import and sync already store has each person's `personalBests`.
+
+- The backend sends, with the round, what the competitor had before it:
+  their WCIF personal bests for the event, lowered by their singles and
+  averages in the event's earlier rounds here, which the WCA doesn't count
+  until the competition's results are posted. Null where they have none.
+  It's cached per person and round like the attempts.
+- A single gets PR when it is **strictly better** than that best and every
+  solve before it in the round: equalling your best isn't a new one. Two
+  solves that each improve on the last both get it. The time on a stopped
+  station is compared with every solve entered.
+- An average (and a projected average, BPA or WPA, as coloured letters) gets
+  PR when strictly better than the average before the round.
+- A record outranks a PR: the card shows only the highest tag.
+- A competitor with no earlier result in the event (a newcomer, or their
+  first round of it) gets no PR tags: their first result has nothing to beat.
+- People created on site have no WCIF entry; only their earlier rounds here
+  count.
+
 ### Solves and forecast
 
 `StationInfo` gets the competitor's round so far:
@@ -212,6 +234,7 @@ round: {
   eventId: string;
   format: "a" | "m" | "1" | "2" | "3"; // the WCIF round format
   attempts: number[]; // entered results in order, penalties applied; -1 DNF, -2 DNS
+  personalBest: { single: number | null; average: number | null }; // before this round, for PR tags
 } | null;
 ```
 
@@ -322,6 +345,9 @@ Today `LiveSolving.tsx` keeps incident devices in local state, adds one on
       tests cover DNFs in each.
 - [ ] Projected, BPA and WPA values under a record show the tag as coloured
       letters, without the solid box.
+- [ ] A solve below the competitor's WCIF personal best, or their best in
+      an earlier round here, is tagged PR; one equal to it isn't, and a
+      newcomer's solves aren't.
 - [ ] During a cumulative-limit solve the remaining time counts down with the
       timer and isn't counted twice after the attempt is entered.
 - [ ] With new firmware, a +2 or DNF picked on the station shows on the board
@@ -355,8 +381,6 @@ Today `LiveSolving.tsx` keeps incident devices in local state, adds one on
 - Should the TV page through the stations past a count (24, say), 16 at a
   time on the slide timer, instead of shrinking further? Not built: today the
   grid shrinks to fit any number.
-- Should personal records (PR) get a tag too? It needs one WCA persons call
-  per competitor at import, and is most of what spectators react to.
 - Mo3 rounds: show a projected mean after two solves?
 - Should avatars be cached by the backend so they show at venues without
   internet, or is the initials fallback enough?
