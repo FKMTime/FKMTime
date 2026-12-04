@@ -253,6 +253,7 @@ const ReorderView = ({
             </div>
             <p
                 role="status"
+                aria-label="Time changes"
                 className={cn(
                     "border-y px-4 py-2 text-[13px] md:px-5",
                     message.length
