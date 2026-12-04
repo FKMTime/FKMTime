@@ -1,3 +1,4 @@
+import { LiveRound } from "./liveSolving";
 import { backendQuery } from "./request";
 
 export type RecordType = "single" | "average";
@@ -31,7 +32,8 @@ export type RecordTag =
     | "SAR"
     | "AfR"
     | "OcR"
-    | "NR";
+    | "NR"
+    | "PR";
 
 const CONTINENT_TAGS: Record<string, RecordTag> = {
     _Europe: "ER",
@@ -42,14 +44,46 @@ const CONTINENT_TAGS: Record<string, RecordTag> = {
     _Oceania: "OcR",
 };
 
-/** Whether a tag marks a world, continental or national record */
+/** Whether a tag marks a world, continental, national or personal record */
 export const recordTagLevel = (tag: RecordTag) =>
-    tag === "WR" ? "world" : tag === "NR" ? "national" : "continental";
+    tag === "WR"
+        ? "world"
+        : tag === "NR"
+          ? "national"
+          : tag === "PR"
+            ? "personal"
+            : "continental";
+
+const lowest = (values: (number | null | undefined)[]) => {
+    const solved = values.filter((v): v is number => v != null && v > 0);
+    return solved.length > 0 ? Math.min(...solved) : null;
+};
+
+/**
+ * The single a solve has to beat for a PR: the competitor's best before the
+ * round, lowered by the round's solves before it (all of them for the time
+ * on the station). Null for a competitor with no earlier result in the
+ * event: their first one has nothing to beat, so it isn't tagged.
+ */
+export const singleToBeat = (
+    round: LiveRound,
+    index: number = round.attempts.length
+) => {
+    const before = round.personalBest?.single;
+    if (before == null) return null;
+    return lowest([before, ...round.attempts.slice(0, index)]);
+};
+
+/** The average a round's average has to beat for a PR, or null for none */
+export const averageToBeat = (round: LiveRound) =>
+    round.personalBest?.average ?? null;
 
 /**
  * Looks records up for one competitor's single or average: the highest tag
  * a value earns, or null. A value equal to the record earns it, as a tie
- * is a record too.
+ * is a record too. With `toBeat`, the competitor's own best (see
+ * singleToBeat), a value below it that sets no record earns "PR"; equalling
+ * a personal best isn't a new one.
  */
 export const createRecordLookup = (data: PublicRecords | undefined) => {
     const byKey = new Map<string, number>();
@@ -69,13 +103,13 @@ export const createRecordLookup = (data: PublicRecords | undefined) => {
         return record !== undefined && value <= record;
     };
 
-    return (
+    /** The highest record a set value earns, or null */
+    const recordOf = (
         eventId: string,
         type: RecordType,
-        value: number | null | undefined,
+        value: number,
         countryIso2: string | null | undefined
     ): RecordTag | null => {
-        if (value == null || value <= 0) return null;
         if (beats(eventId, type, "world", value)) return "WR";
         const continentId = countryIso2 && data?.continents[countryIso2];
         if (continentId && beats(eventId, type, continentId, value)) {
@@ -85,6 +119,19 @@ export const createRecordLookup = (data: PublicRecords | undefined) => {
             return "NR";
         }
         return null;
+    };
+
+    return (
+        eventId: string,
+        type: RecordType,
+        value: number | null | undefined,
+        countryIso2: string | null | undefined,
+        toBeat: number | null = null
+    ): RecordTag | null => {
+        if (value == null || value <= 0) return null;
+        const record = recordOf(eventId, type, value, countryIso2);
+        if (record) return record;
+        return toBeat !== null && value < toBeat ? "PR" : null;
     };
 };
 

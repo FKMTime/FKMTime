@@ -1,4 +1,9 @@
-import { createRecordLookup, PublicRecords } from "@/lib/liveRecords";
+import {
+    averageToBeat,
+    createRecordLookup,
+    PublicRecords,
+    singleToBeat,
+} from "@/lib/liveRecords";
 
 // Invented record values
 const data: PublicRecords = {
@@ -65,5 +70,55 @@ describe("record tags (SPEC-017)", () => {
         expect(
             createRecordLookup(undefined)("333", "single", 100, "PL")
         ).toBeNull();
+    });
+});
+
+describe("personal record tags (SPEC-017)", () => {
+    const recordFor = createRecordLookup(data);
+    const round = {
+        eventId: "333",
+        format: "a",
+        attempts: [1210, 1030, -1, 990],
+        personalBest: { single: 1050, average: 1320 },
+    };
+
+    it("tags a value below the competitor's own best PR", () => {
+        expect(recordFor("333", "single", 1030, "PL", 1050)).toBe("PR");
+        expect(recordFor("333", "average", 1290, "PL", 1320)).toBe("PR");
+    });
+
+    it("tags nothing for equalling a personal best or with none to beat", () => {
+        expect(recordFor("333", "single", 1050, "PL", 1050)).toBeNull();
+        expect(recordFor("333", "single", 1030, "PL", null)).toBeNull();
+        expect(recordFor("333", "single", -1, "PL", 1050)).toBeNull();
+    });
+
+    it("lets a record outrank a PR", () => {
+        expect(recordFor("333", "single", 570, "PL", 1050)).toBe("NR");
+    });
+
+    it("lowers the single to beat by the round's earlier solves", () => {
+        expect(singleToBeat(round, 0)).toBe(1050);
+        expect(singleToBeat(round, 1)).toBe(1050);
+        expect(singleToBeat(round, 2)).toBe(1030);
+        // A DNF lowers nothing
+        expect(singleToBeat(round, 3)).toBe(1030);
+        // The time on the station is compared with every solve entered
+        expect(singleToBeat(round)).toBe(990);
+    });
+
+    it("has nothing to beat for a first result in the event", () => {
+        const first = {
+            ...round,
+            personalBest: { single: null, average: null },
+        };
+        expect(singleToBeat(first, 2)).toBeNull();
+        expect(averageToBeat(first)).toBeNull();
+    });
+
+    it("has nothing to beat from a backend without personal bests", () => {
+        const older = { ...round, personalBest: undefined };
+        expect(singleToBeat(older)).toBeNull();
+        expect(averageToBeat(older)).toBeNull();
     });
 });

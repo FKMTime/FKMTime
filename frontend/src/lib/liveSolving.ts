@@ -20,6 +20,12 @@ export interface LiveRound {
     format: string;
     /** Counted attempts in order, as WCA encodes them; -1 DNF, -2 DNS */
     attempts: number[];
+    /**
+     * The competitor's best single and average in the event before this
+     * round, for PR tags; null where they have none. Missing from a backend
+     * older than the PR tags.
+     */
+    personalBest?: { single: number | null; average: number | null };
 }
 
 export interface StationInfo {

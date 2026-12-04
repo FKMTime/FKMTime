@@ -62,6 +62,7 @@ describe('SocketService', () => {
     let resultService: {
       getCumulativeSumForMultipleRounds: jest.Mock;
       getLiveRoundAttempts: jest.Mock;
+      getLivePersonalBest: jest.Mock;
     };
     let resultFromDeviceService: { enterAttempt: jest.Mock };
     let appGateway: Record<string, jest.Mock>;
@@ -93,6 +94,9 @@ describe('SocketService', () => {
       resultService = {
         getCumulativeSumForMultipleRounds: jest.fn().mockResolvedValue(15000),
         getLiveRoundAttempts: jest.fn().mockResolvedValue([9876, -1]),
+        getLivePersonalBest: jest
+          .fn()
+          .mockResolvedValue({ single: 8811, average: null }),
       };
       resultFromDeviceService = {
         enterAttempt: jest.fn().mockResolvedValue({}),
@@ -163,7 +167,12 @@ describe('SocketService', () => {
         registrantId: 12,
         avatarUrl: 'https://avatars.example.com/alex-thumb.jpg',
         countryIso2: 'PL',
-        round: { eventId: '333bf', format: '3', attempts: [9876, -1] },
+        round: {
+          eventId: '333bf',
+          format: '3',
+          attempts: [9876, -1],
+          personalBest: { single: 8811, average: null },
+        },
         pendingPenalty: null,
         groupId: '333bf-r1-g1',
         time: 1234,
@@ -193,6 +202,17 @@ describe('SocketService', () => {
       );
     });
 
+    it("sends the competitor's personal best before the round (SPEC-017)", async () => {
+      await service.handleCurrentTimeInfo(update);
+
+      expect(resultService.getLivePersonalBest).toHaveBeenCalledWith(
+        'person-1',
+        12,
+        '333bf-r1',
+        wcif,
+      );
+    });
+
     it('sends no round or avatar without a competitor', async () => {
       await service.handleCurrentTimeInfo({ espId: 7, time: 4200 });
 
@@ -204,6 +224,7 @@ describe('SocketService', () => {
         }),
       );
       expect(resultService.getLiveRoundAttempts).not.toHaveBeenCalled();
+      expect(resultService.getLivePersonalBest).not.toHaveBeenCalled();
     });
 
     it.each([

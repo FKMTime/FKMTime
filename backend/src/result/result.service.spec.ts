@@ -1029,3 +1029,84 @@ describe('ResultService sending where the WCA setting says', () => {
     expect(wcaService.enterWholeScorecardToWcaLive).not.toHaveBeenCalled();
   });
 });
+
+describe('ResultService personal best before a live round (SPEC-017)', () => {
+  const solve = (attemptNumber: number, value: number) => ({
+    id: `a${attemptNumber}`,
+    attemptNumber,
+    value,
+    penalty: 0,
+    replacedBy: null,
+    type: AttemptType.STANDARD_ATTEMPT,
+    status: AttemptStatus.STANDARD,
+  });
+  const result = (roundId: string, values: number[]) => ({
+    roundId,
+    attempts: values.map((value, i) => solve(i + 1, value)),
+  });
+  const wcif = {
+    events: [
+      {
+        id: '333',
+        rounds: [1, 2, 3].map((n) => ({ id: `333-r${n}`, format: 'a' })),
+      },
+    ],
+    persons: [
+      {
+        registrantId: 7,
+        personalBests: [
+          { eventId: '333', type: 'single', best: 1050 },
+          { eventId: '333', type: 'average', best: 1300 },
+        ],
+      },
+    ],
+  } as unknown as Parameters<ResultService['getLivePersonalBest']>[3];
+
+  let findMany: jest.Mock;
+  let service: ResultService;
+
+  beforeEach(() => {
+    findMany = jest.fn();
+    service = new ResultService(
+      { result: { findMany } } as unknown as DbService,
+      unusedDependency(),
+      unusedDependency(),
+      unusedDependency(),
+      unusedDependency(),
+      unusedDependency(),
+      unusedDependency(),
+      unusedDependency(),
+      competitionStub,
+      unusedDependency(),
+      noH2hPoints(),
+    );
+  });
+
+  it("lowers the WCIF's bests by the event's earlier rounds only", async () => {
+    findMany.mockResolvedValue([
+      result('333-r1', [1100, 1000, 1200, 1300, 1400]),
+      // A later round, e.g. after a delegate moved the competitor back
+      result('333-r3', [800, 800, 800, 800, 800]),
+    ]);
+
+    await expect(
+      service.getLivePersonalBest('person-1', 7, '333-r2', wcif),
+    ).resolves.toEqual({ single: 1000, average: 1200 });
+    expect(findMany).toHaveBeenCalledWith({
+      where: {
+        personId: 'person-1',
+        eventId: '333',
+        roundId: { not: '333-r2' },
+      },
+      include: { attempts: true },
+    });
+  });
+
+  it('uses only earlier rounds for a person created on site', async () => {
+    findMany.mockResolvedValue([result('333-r1', [1500, 1600, 1700])]);
+
+    await expect(
+      service.getLivePersonalBest('person-2', null, '333-r2', wcif),
+    ).resolves.toEqual({ single: 1500, average: null });
+  });
+});

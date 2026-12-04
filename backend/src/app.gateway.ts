@@ -20,6 +20,7 @@ import { DeviceRequest } from './device/dto/requestToConnect.dto';
 import type { DeviceErrorEvent } from './device/stationError.service';
 import type { DeviceSignalEvent } from './device/stationSignal.service';
 import type { TutorialNotice } from './device/tutorial';
+import type { PersonalBest } from './result/personalBest';
 
 /** The last attempt a station entered, kept to show after it resets */
 export interface LastSolve {
@@ -40,6 +41,11 @@ export interface LiveRound {
   format: string;
   /** Counted attempts in order, as WCA encodes them; -1 DNF, -2 DNS */
   attempts: number[];
+  /**
+   * The competitor's best single and average in the event before this
+   * round, for PR tags; null where they have none (SPEC-017)
+   */
+  personalBest: PersonalBest;
 }
 
 /**

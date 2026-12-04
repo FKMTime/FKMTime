@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 
 import useStationTimer from "@/hooks/useStationTimer";
 import { activityCodeToName } from "@/lib/activities";
-import { RecordLookup } from "@/lib/liveRecords";
+import { RecordLookup, singleToBeat } from "@/lib/liveRecords";
 import {
     describePendingPenalty,
     formatLastSolveAttempt,
@@ -118,7 +118,8 @@ const LiveStationCard = ({
                           round.eventId,
                           "single",
                           stoppedTime,
-                          station.countryIso2
+                          station.countryIso2,
+                          singleToBeat(round)
                       )
                     : null
             }

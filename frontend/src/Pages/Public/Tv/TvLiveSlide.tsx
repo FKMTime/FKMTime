@@ -7,7 +7,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/Components/ui/avatar";
 import useStationTimer from "@/hooks/useStationTimer";
 import { DNF_VALUE } from "@/lib/constants";
 import { droppedSolves, getForecast, solveSlots } from "@/lib/liveForecast";
-import { RecordLookup } from "@/lib/liveRecords";
+import { averageToBeat, RecordLookup, singleToBeat } from "@/lib/liveRecords";
 import {
     describePendingPenalty,
     groupStationsByRoom,
@@ -117,7 +117,8 @@ const TvStationCard = ({ station, width, height, recordFor }: CardProps) => {
                   round.eventId,
                   "single",
                   finishedTime,
-                  station.countryIso2
+                  station.countryIso2,
+                  singleToBeat(round)
               )
             : null;
 
@@ -269,7 +270,13 @@ const ForecastLine = ({ station, round, recordFor }: RoundProps) => {
             : forecast.kind === "projected"
               ? `~${resultToString(forecast.value)}`
               : resultToString(forecast.value);
-    const tag = recordFor(round.eventId, "average", best, station.countryIso2);
+    const tag = recordFor(
+        round.eventId,
+        "average",
+        best,
+        station.countryIso2,
+        averageToBeat(round)
+    );
     return (
         <span className="flex items-baseline gap-[2cqh] whitespace-nowrap">
             <span className="text-[7cqh] text-muted-foreground">Avg</span>
@@ -320,7 +327,8 @@ const SolvesLine = ({ station, round, recordFor }: RoundProps) => {
                               round.eventId,
                               "single",
                               value,
-                              station.countryIso2
+                              station.countryIso2,
+                              singleToBeat(round, index)
                           )
                         : null;
                 const isDropped = dropped.includes(index);
