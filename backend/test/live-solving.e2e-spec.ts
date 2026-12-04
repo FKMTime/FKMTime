@@ -1,6 +1,7 @@
 import { INestApplication } from '@nestjs/common';
 import { Socket } from 'socket.io-client';
 import { AppGateway, StationInfo } from 'src/app.gateway';
+import { CompetitionService } from 'src/competition/competition.service';
 import { DbService } from 'src/db/db.service';
 import { found } from 'src/test-utils/found';
 import * as request from 'supertest';
@@ -9,6 +10,7 @@ import {
   AttemptStatus,
   AttemptType,
   Person,
+  Prisma,
 } from '../src/generated/prisma/client';
 import { createTestApp } from './helpers/app.helper';
 import {
@@ -188,27 +190,52 @@ describe('Live solving (e2e)', () => {
   });
 
   it("sends the competitor's WCA personal best for PR tags (SPEC-017)", async () => {
-    const withPb = (await wcifPersons()).find(
-      (p) =>
-        p.registrantId !== null &&
-        p.registrantId !== 10 &&
-        p.registrantId !== 12 &&
-        personalBestOf(p, '333').single !== null,
+    // Invented bests, written into the stored WCIF so the test doesn't
+    // depend on which competitors the dummy WCA gives one
+    const personalBests = [
+      { eventId: '333', type: 'single', best: 987 },
+      { eventId: '333', type: 'average', best: 1123 },
+    ];
+    const competition = await db.competition.findFirstOrThrow();
+    const original = competition.wcif as { persons: WcifPerson[] };
+    const person = found(
+      await db.person.findFirst({
+        where: { registrantId: { notIn: [10, 12] } },
+        orderBy: { registrantId: 'asc' },
+      }),
+      'a seeded competitor other than the ones on cards already',
     );
-    const registrantId = found(
-      withPb?.registrantId,
-      'a seeded competitor with a 3x3x3 personal best',
-    );
-    await fixtures.giveCard(registrantId, CARD.withPersonalBest);
-
-    const info = await sendLivePacket({
-      espId: ESP.stationB,
-      competitor: CARD.withPersonalBest,
-      groupId: '333-r1-g3',
+    const registrantId = found(person.registrantId, 'registrant id');
+    const competitionService = app.get(CompetitionService, { strict: false });
+    await db.competition.update({
+      where: { id: competition.id },
+      data: {
+        wcif: {
+          ...original,
+          persons: original.persons.map((p) =>
+            p.registrantId === registrantId ? { ...p, personalBests } : p,
+          ),
+        } as unknown as Prisma.InputJsonValue,
+      },
     });
+    competitionService.invalidateWcifCache();
+    try {
+      await fixtures.giveCard(registrantId, CARD.withPersonalBest);
 
-    expect(info.round?.personalBest).toEqual(personalBestOf(withPb, '333'));
-    expect(info.round?.personalBest.single).toEqual(expect.any(Number));
+      const info = await sendLivePacket({
+        espId: ESP.stationB,
+        competitor: CARD.withPersonalBest,
+        groupId: '333-r1-g3',
+      });
+
+      expect(info.round?.personalBest).toEqual({ single: 987, average: 1123 });
+    } finally {
+      await db.competition.update({
+        where: { id: competition.id },
+        data: { wcif: original as unknown as Prisma.InputJsonValue },
+      });
+      competitionService.invalidateWcifCache();
+    }
   });
 
   it('relays an idle packet from an unregistered station with placeholders', async () => {
