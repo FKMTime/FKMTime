@@ -1,0 +1,213 @@
+# SPEC-019: Result detail page
+
+- **Status:** Draft
+- **Created:** 2026-12-04
+- **Related:** [mockup](mockups/result-detail-page/index.html), SPEC-002 (extras for all attempts), SPEC-005 (later rounds after a DNF ruling), SPEC-006 (WCA integrated live results), SPEC-013 (delegate access for one group)
+
+## Problem
+
+The result page (`/results/:id`) is where delegates and scoretakers fix a
+competitor's attempts, and it takes too many steps on a phone:
+
+- The attempts sit in a 12-column table split over four tabs (Submitted,
+  Standard, Extra attempts, Reorder & extras). On a phone the actions are at
+  the far right of a sideways-scrolling row, behind a ⋮ menu.
+- A quick +2 or DNF exists only for the last attempt, in the "Last attempt"
+  card.
+- Six cards (summary, limits and warnings, last attempt, WCA live results,
+  replaced attempts, DNF ruling) stack above the tabs, so the attempts are far
+  down the page.
+- It's hard to see which time counts after extras: the replaced attempts and
+  their redos are in different tabs, and the choice between originals and
+  extras is a switch in a separate card.
+
+## Goals
+
+- One list of every attempt, in order, with each extra nested under the
+  attempt it redoes, so it's clear at a glance which time counts and why.
+- +2 and DNF on every counted attempt in one tap, on a phone too.
+- Judge, scrambler, station and the rest one tap away, not in columns.
+- Using the original time instead of an extra for a single solve in one tap.
+- Reordering attempts and moving extras between attempts by drag and drop,
+  with a way that works on a phone.
+- Everything the page does today stays possible.
+
+## Non-goals
+
+- Changing who may do what. Delegate access (SPEC-013) and the per-action
+  checks (`ADD_ATTEMPT`, `EDIT_ATTEMPT`, `GIVE_EXTRA`, …) apply as they do now:
+  a control the user can't use is hidden.
+- Head-to-head rounds. Their attempts keep today's rules (an extra covers the
+  whole point, numbering comes from the match).
+- The results list and the round pages.
+- The attempt form. Adding and editing keep the current `AttemptForm`
+  unchanged.
+
+## Design
+
+The [mockup](mockups/result-detail-page/index.html) shows the page at phone and
+desktop width in every state below. Names and times in it are invented.
+
+### Header
+
+- The competitor's flag, name and registrant id. Under the name: the round,
+  the group and the WCA ID (or "Newcomer").
+- Buttons, on phones too:
+  - **Resubmit to WCA Live**.
+  - **+**: opens the current quick-entry modal with the next attempt
+    preselected (today's "Enter attempt"). The button has no text.
+  - **⋮** with the rarer actions:
+    - DNF all attempts
+    - Give extras for several attempts
+    - Clear in WCA Live (only when WCA Live has this result)
+    - Assign DNS on remaining attempts
+    - Remove from this round (Regulation 9t)
+    - Delete result
+
+### Summary
+
+One card replaces the summary, "Limits & warnings" and "WCA live results" cards:
+
+- **Average** (Mean for Mo3/Bo3) and **Best**.
+- **Time limit** and **Cutoff**. For a cumulative limit: **Used** and
+  **Remaining**, with the rounds it covers in a tooltip.
+- **Double checked** (the time and who checked it in a tooltip), and
+  **Staffed before competing** when an attempt has a staffing warning.
+
+The "N of M entered" line goes away: the table shows it.
+
+### The attempts table
+
+Titled **Submitted to WCA Live**, with the WCA Live status next to the title:
+**Confirmed** (with the time), **Sending** (covering `DIRTY` and `SENT`),
+**Differs** or **Not accepted**. When the result isn't accepted, the reason and
+the registration hint show under the title. When WCA Live has a different time
+for an attempt, that row gets a **WCA Live: 12.36** badge. There is no
+comparison table.
+
+One row per attempt, standard and extra, in this order:
+
+1. Attempt 1, then the extras that redid it, then attempt 2 and its extras, and
+   so on to the round's last attempt. An attempt not done yet shows `—`.
+2. Extras that count for no attempt, at the end.
+
+```
+1    11.84                                                    +2  DNF
+2    ~~14.02~~  Timer reset during the solve      [Use this]
+└ E1   ~~12.95~~  Scrambled with the wrong scramble  [Use this]
+  └ E2   12.51                                                +2  DNF
+3    10.36+2 = 12.36                                          +2  DNF
+4    ~~13.09~~  Stackmat stopped by someone walking past  [Use this]
+└ E3   —
+5    —
+E4   ~~14.20~~  Given by mistake  [Use for an attempt]
+```
+
+- **Nesting.** An extra sits one level under what it redid, joined by a line
+  that goes down, then right. A second redo goes one level deeper.
+- **Times.** The time that counts is bold. Times that don't count are struck
+  through, with the reason (the attempt's comment) next to them. A penalty is
+  written out (`10.36+2 = 12.36`, `10.36+4 = 14.36`). A DNF keeps its time
+  (`DNF (9.77)`).
+- **+2 / DNF** sit on every counted row and toggle as `QuickPenaltyButtons`
+  does.
+- **Use this** on a time that doesn't count makes it count for that solve. The
+  later redos are then struck through. This replaces the Originals / Extras
+  switch for a single solve; see the open questions.
+- **Use for an attempt** on an extra that counts nowhere opens Reorder with
+  that extra picked.
+- **Badges**, short and without icons: Open incident, Inspection 17.20, Fast,
+  DNS, Scrambled, not solved yet, WCA Live: 12.36. The table leaves out
+  staffing warnings, "Counts", "Not done yet" and the +N badge (the time
+  already says it).
+- **Tapping a row** opens its details in place:
+  - judge, scrambler, station, solved at, stackmat time, inspection, edited
+    by, comment, entered manually, and the full text of each warning
+  - Edit, Give extra, History, Delete
+
+The Swap attempts dialog, the tabs and the "Last attempt" and "Replaced
+attempts" cards go away.
+
+### Reorder
+
+A **Reorder** button next to the WCA Live status switches the table to a
+reorder view. It has its own row per attempt and per extra, nested as in the
+table, and the order of the rows is the meaning:
+
+- An attempt's row starts its group. The extras under it are its redos, in
+  that order, and the last one counts.
+- Extras under the **Not counted** line count for no attempt.
+
+Moving rows:
+
+- **Desktop:** drag a row by its handle (⠿).
+- **Phone:** ↑ and ↓ move a row one place. Dragging also works after a short
+  hold.
+- An attempt moves together with its extras and steps over whole groups.
+- An extra moved above its attempt joins the end of the previous attempt.
+  Moved below the next attempt, it becomes that attempt's first redo. Below
+  the line, it counts nowhere.
+- Extras can swap places inside a group, which changes which one counts.
+
+A line above the list says what a move changes, while dragging and after the
+move, for example `Attempt 2: 12.51 → 12.95`. **Cancel** undoes every move
+since Reorder opened. **Done** saves them.
+
+This replaces the Reorder & extras board, which needs dragging onto arrows
+and can't be used on a phone.
+
+### Other states
+
+- **Removed under Regulation 9t:** the banner with the reason, who and when,
+  and **Bring back**. The rows are read-only. ⋮ keeps Resubmit and Delete.
+- **Ruled DNF:** the "Ruled DNF" card with the original times, **Restore
+  original attempts**, and the later rounds the ruling removed.
+- **Empty:** "No attempts yet." with an Enter attempt 1 button.
+- **Loading:** `SectionLoading`.
+- **Not covered by delegate access:** the current message.
+
+### Backend
+
+Most of the page uses existing endpoints: `PUT attempt/:id`,
+`PUT attempt/reorder`, `PUT attempt/:id/replacement`, `attempt/swap`,
+`give-extras-for-all`, `dnf`, the grant restore and reapply, and the result
+endpoints. Two parts need new support:
+
+- **Use this for one solve.** Today the choice between originals and extras
+  belongs to a whole grant (`restore-extra-grant` / `reapply-extra-grant`),
+  and a single redo is switched with `PUT attempt/:id/replacement`, which drops
+  the later redos from the chain. The page needs to make one attempt in a chain
+  count without losing the chain.
+- **Saving a reorder.** Done sends the whole new arrangement at once: the order
+  of the standard attempts and each attempt's chain of extras. Saving it as one
+  request keeps a half-applied order from reaching WCA Live.
+
+## Acceptance criteria
+
+- [ ] At 390px wide the page has no sideways scroll, and +2 / DNF are visible on every counted attempt without opening anything.
+- [ ] Every extra sits under the attempt it redid, a second redo one level deeper, joined by the line.
+- [ ] Times that don't count are struck through with their reason, and the counting time is bold. Penalties read `10.36+2 = 12.36` and DNFs `DNF (9.77)`.
+- [ ] Use this on a struck-through time makes it count for that solve only, and the average, best and WCA Live update.
+- [ ] In Reorder, swapping two extras of one attempt changes which one counts. The change line shows it before the drop on desktop and after the tap on a phone.
+- [ ] In Reorder, moving an attempt moves its extras with it. Cancel restores the order from before Reorder opened.
+- [ ] Reorder works with ↑ / ↓ alone on a touch screen.
+- [ ] An attempt WCA Live has differently shows `WCA Live: <time>` on its row, and nothing shows when they match.
+- [ ] The + button opens the current attempt form with the next attempt preselected.
+- [ ] Every action on today's page is reachable: Give extras for several, DNF all, Resubmit, Clear in WCA Live, Assign DNS, Remove (9t), Bring back, Restore after a DNF ruling, Delete result, edit / extra / history / delete per attempt.
+- [ ] A user with delegate access for a group sees only the controls their access allows.
+
+## Rollout
+
+Frontend only, apart from the two backend parts above. There are no station or
+firmware changes. The old page can stay behind a route until the new one is
+tried at a competition.
+
+## Open questions
+
+- **Use this, per solve or per grant.** A grant (SPEC-002) gives extras for
+  several attempts at once, and the delegate may decide later that the
+  originals count. Should Use this on one of the grant's attempts switch the
+  whole grant, as the Originals / Extras switch does today, or only that solve?
+  The mockup does only that solve.
+- **Saving a reorder.** One endpoint taking the whole arrangement, or the
+  existing reorder and replacement endpoints in a transaction?
