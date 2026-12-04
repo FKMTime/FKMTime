@@ -1,4 +1,5 @@
 import { forwardRef, HttpException, Inject } from '@nestjs/common';
+import { AvatarCacheService } from 'src/avatar/avatarCache.service';
 import { DbService } from 'src/db/db.service';
 import { isUnofficialEvent } from 'src/events';
 import { PersonService } from 'src/person/person.service';
@@ -47,6 +48,7 @@ export class SyncService {
     private readonly competitionService: CompetitionService,
     @Inject(forwardRef(() => PersonService))
     private readonly personService: PersonService,
+    private readonly avatarCacheService: AvatarCacheService,
   ) {}
 
   async updateWcif(wcaId: string, userId: string) {
@@ -167,6 +169,8 @@ export class SyncService {
       { timeout: 60_000 },
     );
     this.personService.invalidateCardCache();
+    // Not awaited: new and changed avatars are downloaded in the background
+    void this.avatarCacheService.refreshQuietly();
 
     const personIdByRegistrantId = new Map(
       (

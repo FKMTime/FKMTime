@@ -71,8 +71,23 @@ model Person {
   judgedEditLogs    AttemptEditLog[] @relation(name: "edit_log_judge")
   scrambledEditLogs AttemptEditLog[] @relation(name: "edit_log_scrambler")
   h2hEntrants       H2hEntrant[]
+  cachedAvatar      PersonAvatar?
 
   @@map("person")
+}
+
+/// A copy of a person's WCA avatar thumbnail, so the live boards show it at
+/// a venue without internet (SPEC-017)
+model PersonAvatar {
+  personId    String   @id @map("person_id")
+  person      Person   @relation(fields: [personId], references: [id], onDelete: Cascade)
+  /// The avatarUrl it was downloaded from; a new one replaces it
+  sourceUrl   String   @map("source_url")
+  contentType String   @map("content_type")
+  data        Bytes
+  fetchedAt   DateTime @map("fetched_at")
+
+  @@map("person_avatar")
 }
 
 model StaffActivity {

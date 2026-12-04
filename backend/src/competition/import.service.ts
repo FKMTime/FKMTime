@@ -1,4 +1,5 @@
 import { forwardRef, HttpException, Inject } from '@nestjs/common';
+import { AvatarCacheService } from 'src/avatar/avatarCache.service';
 import { ADMIN_WCA_USER_IDS } from 'src/constants';
 import { DbService } from 'src/db/db.service';
 import { RecordsService } from 'src/records/records.service';
@@ -22,6 +23,7 @@ export class ImportService {
     @Inject(forwardRef(() => SocketController))
     private readonly socketController: SocketController,
     private readonly recordsService: RecordsService,
+    private readonly avatarCacheService: AvatarCacheService,
   ) {}
 
   async importCompetition(wcaId: string, userId: string) {
@@ -194,6 +196,8 @@ export class ImportService {
     // Not awaited: the import is done, and a WCA that's slow or down only
     // means the records come with the daily refresh or the Setup button
     void this.recordsService.refreshQuietly();
+    // Likewise: until the copies are in, the boards link to the WCA's avatars
+    void this.avatarCacheService.refreshQuietly();
     return competition;
   }
 }

@@ -5,6 +5,7 @@ import {
     getStationTimer,
     groupStationsByRoom,
     isOnAnotherRound,
+    liveAvatarSrc,
     StationInfo,
     withoutStation,
 } from "@/lib/liveSolving";
@@ -397,5 +398,32 @@ describe("describePendingPenalty (SPEC-017)", () => {
         for (const penalty of [0, null, undefined]) {
             expect(describePendingPenalty(penalty)).toBeNull();
         }
+    });
+});
+
+describe("liveAvatarSrc (SPEC-017)", () => {
+    it("loads the avatar through the backend's copy", () => {
+        expect(
+            liveAvatarSrc({
+                avatarUrl: "https://avatars.example.org/a/thumb.jpg",
+                registrantId: 12,
+            })
+        ).toMatch(/\/avatars\/12$/);
+    });
+
+    it("shows initials when the competitor has no avatar", () => {
+        expect(liveAvatarSrc({ avatarUrl: null, registrantId: 12 })).toBeNull();
+        expect(
+            liveAvatarSrc({ avatarUrl: undefined, registrantId: 12 })
+        ).toBeNull();
+    });
+
+    it("shows initials when the station has no competitor", () => {
+        expect(
+            liveAvatarSrc({
+                avatarUrl: "https://avatars.example.org/a/thumb.jpg",
+                registrantId: null,
+            })
+        ).toBeNull();
     });
 });

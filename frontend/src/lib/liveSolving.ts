@@ -1,4 +1,5 @@
 import { DNF_VALUE, DNS_VALUE } from "@/lib/constants";
+import { BACKEND_ORIGIN } from "@/lib/request";
 import { resultToString } from "@/lib/resultFormatters";
 
 /** The last attempt a station entered, kept to show after it resets */
@@ -60,6 +61,19 @@ export interface StationInfo {
     serverReceivedAt: number;
     lastSolve: LastSolve | null;
 }
+
+/**
+ * Where the boards load the competitor's avatar from: the backend's copy,
+ * so it shows at a venue without internet; the backend sends the browser
+ * to the WCA until it has one. Null without an avatar (SPEC-017)
+ */
+export const liveAvatarSrc = ({
+    avatarUrl,
+    registrantId,
+}: Pick<StationInfo, "avatarUrl" | "registrantId">) =>
+    avatarUrl && registrantId != null
+        ? `${BACKEND_ORIGIN}/avatars/${registrantId}`
+        : null;
 
 /** "12.34", "14.34" for a +2, "DNF" */
 export const formatLastSolveTime = ({ value, penalty }: LastSolve) => {
