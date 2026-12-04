@@ -11,6 +11,7 @@ import { averageToBeat, RecordLookup, singleToBeat } from "@/lib/liveRecords";
 import {
     describePendingPenalty,
     groupStationsByRoom,
+    liveAvatarSrc,
     StationInfo,
     StationRoom,
 } from "@/lib/liveSolving";
@@ -86,6 +87,7 @@ const TvStationCard = ({ station, width, height, recordFor }: CardProps) => {
 
     const isLive =
         phase === "solving" || phase === "inspection" || phase === "finished";
+    const avatarSrc = liveAvatarSrc(station);
     const penalty =
         phase === "finished"
             ? describePendingPenalty(station.pendingPenalty)
@@ -165,9 +167,7 @@ const TvStationCard = ({ station, width, height, recordFor }: CardProps) => {
                     )}
                 >
                     <Avatar className="size-[18cqh]">
-                        {station.avatarUrl && (
-                            <AvatarImage src={station.avatarUrl} alt="" />
-                        )}
+                        {avatarSrc && <AvatarImage src={avatarSrc} alt="" />}
                         <AvatarFallback className="bg-secondary text-[6.5cqh] font-bold text-muted-foreground">
                             {getInitials(station.personName ?? undefined)}
                         </AvatarFallback>
