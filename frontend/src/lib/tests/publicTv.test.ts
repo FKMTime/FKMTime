@@ -3,6 +3,9 @@ import { describe, expect, it } from "vitest";
 import {
     fitGrid,
     getFollowedH2hRoundId,
+    getLivePageCount,
+    getLiveSlides,
+    getStationPage,
     getTvH2hRounds,
     getTvSlides,
     getTvZoom,
@@ -13,11 +16,11 @@ import { buildView, withMatch } from "@/lib/tests/h2hPublicFixtures";
 describe("public TV view", () => {
     it("starts with live solving, then each round in progress", () => {
         expect(getTvSlides(["333-r1", "pyram-r1"])).toEqual([
-            { type: "live" },
+            { type: "live", page: 0 },
             { type: "results", roundId: "333-r1" },
             { type: "results", roundId: "pyram-r1" },
         ]);
-        expect(getTvSlides([])).toEqual([{ type: "live" }]);
+        expect(getTvSlides([])).toEqual([{ type: "live", page: 0 }]);
     });
 
     it("leads with a head-to-head round's bracket between its matches", () => {
@@ -28,7 +31,7 @@ describe("public TV view", () => {
             )
         ).toEqual([
             { type: "h2hBracket", roundId: "333oh-r2" },
-            { type: "live" },
+            { type: "live", page: 0 },
             { type: "results", roundId: "333-r1" },
         ]);
     });
@@ -60,7 +63,7 @@ describe("public TV view", () => {
         ]);
         expect(getTvSlides(["333-r1", "333oh-r2"], rounds)).toEqual([
             { type: "h2hBracket", roundId: "333oh-r2" },
-            { type: "live" },
+            { type: "live", page: 0 },
             { type: "results", roundId: "333-r1" },
         ]);
         expect(getTvH2hRounds(null, undefined)).toEqual([]);
@@ -75,7 +78,7 @@ describe("public TV view", () => {
             )
         ).toEqual([
             { type: "h2hBracket", roundId: "333oh-r2" },
-            { type: "live" },
+            { type: "live", page: 0 },
             { type: "results", roundId: "333-r1" },
         ]);
     });
@@ -118,6 +121,36 @@ describe("public TV view", () => {
         expect(getTvZoom(1024, 768)).toBe(0.8);
         // Limited by the shorter side on unusual aspect ratios
         expect(getTvZoom(2560, 720)).toBe(1);
+    });
+
+    describe("paging the stations past 16 (SPEC-017)", () => {
+        it("keeps up to 16 stations on one page", () => {
+            expect(getLivePageCount(0)).toBe(1);
+            expect(getLivePageCount(16)).toBe(1);
+            expect(getLivePageCount(17)).toBe(2);
+            expect(getLivePageCount(33)).toBe(3);
+        });
+
+        it("splits the stations evenly, so cards keep their size", () => {
+            const stations = Array.from({ length: 17 }, (_, i) => i + 1);
+            expect(getStationPage(stations, 0, 2)).toHaveLength(9);
+            expect(getStationPage(stations, 1, 2)).toEqual([
+                10, 11, 12, 13, 14, 15, 16, 17,
+            ]);
+            expect(getStationPage(stations, 0, 1)).toHaveLength(17);
+        });
+
+        it("gives live solving a slide per page, ahead of the results", () => {
+            expect(getTvSlides(["333-r1"], [], [], 2)).toEqual([
+                { type: "live", page: 0 },
+                { type: "live", page: 1 },
+                { type: "results", roundId: "333-r1" },
+            ]);
+            expect(getLiveSlides(2)).toEqual([
+                { type: "live", page: 0 },
+                { type: "live", page: 1 },
+            ]);
+        });
     });
 
     describe("the live solving grid (SPEC-017)", () => {

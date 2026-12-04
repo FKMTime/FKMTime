@@ -22,12 +22,13 @@ import { createRecordLookup, publicRecordsQuery } from "@/lib/liveRecords";
 import { StationInfo, StationRemoved, withoutStation } from "@/lib/liveSolving";
 import {
     getFollowedH2hRoundId,
+    getLivePageCount,
+    getLiveSlides,
     getTvH2hRounds,
     getTvSlides,
     getTvZoom,
     stepSlide,
     TV_SLIDE_MS,
-    TvSlide,
 } from "@/lib/publicTv";
 import { QueryError, toQueryOptions } from "@/lib/queryCache";
 import { publicRoundResultsQuery } from "@/lib/results";
@@ -43,7 +44,6 @@ const ROOMS_REFRESH_MS = 60_000;
 // Records move with results entered here; the server caches them 30 s
 const RECORDS_REFRESH_MS = 60_000;
 const CONTROLS_HIDE_MS = 3_000;
-const LIVE_ONLY_SLIDES: TvSlide[] = [{ type: "live" }];
 
 interface PublicTvProps {
     /** Live solving alone, without results or head-to-head slides */
@@ -144,12 +144,14 @@ const PublicTv = ({ liveOnly = false }: PublicTvProps) => {
         const retry = setInterval(() => void refetchH2h(), ROOMS_REFRESH_MS);
         return () => clearInterval(retry);
     }, [h2hError, refetchH2h]);
+    // Past 16 stations, live solving takes a slide per page
+    const livePages = getLivePageCount(stations.size);
     const slides = useMemo(
         () =>
             liveOnly
-                ? LIVE_ONLY_SLIDES
-                : getTvSlides(liveRoundIds, h2hRounds, h2hRoundIds),
-        [liveOnly, liveRoundIds, h2hRounds, h2hRoundIds]
+                ? getLiveSlides(livePages)
+                : getTvSlides(liveRoundIds, h2hRounds, h2hRoundIds, livePages),
+        [liveOnly, liveRoundIds, h2hRounds, h2hRoundIds, livePages]
     );
     // When the matches stop (or start), the rotation starts over, so the
     // bracket is what comes up when a match ends
@@ -328,7 +330,7 @@ const PublicTv = ({ liveOnly = false }: PublicTvProps) => {
             <div
                 style={{ zoom }}
                 className={cn(
-                    "flex h-[720px] w-[1280px] shrink-0 flex-col overflow-hidden",
+                    "relative flex h-[720px] w-[1280px] shrink-0 flex-col overflow-hidden",
                     isLiveSlide ? "p-5" : "gap-6 px-10 py-8"
                 )}
             >
@@ -412,6 +414,8 @@ const PublicTv = ({ liveOnly = false }: PublicTvProps) => {
                         stations={Array.from(stations.values())}
                         rooms={rooms}
                         recordFor={recordFor}
+                        page={slide.page}
+                        pages={livePages}
                     />
                 ) : (
                     <TvResultsSlide
@@ -419,6 +423,27 @@ const PublicTv = ({ liveOnly = false }: PublicTvProps) => {
                         roundId={slide.roundId}
                         results={results ?? null}
                     />
+                )}
+                {/* Which page of the stations is up, in the stage's
+                    bottom padding */}
+                {isLiveSlide && livePages > 1 && (
+                    <div
+                        role="img"
+                        aria-label={`Stations, page ${slide.page + 1} of ${livePages}`}
+                        className="absolute inset-x-0 bottom-1.5 flex justify-center gap-1.5"
+                    >
+                        {Array.from({ length: livePages }, (_, page) => (
+                            <span
+                                key={page}
+                                className={cn(
+                                    "size-2 rounded-full",
+                                    page === slide.page
+                                        ? "bg-primary"
+                                        : "bg-border-strong"
+                                )}
+                            />
+                        ))}
+                    </div>
                 )}
             </div>
 
