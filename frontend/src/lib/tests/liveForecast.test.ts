@@ -59,6 +59,26 @@ describe("live solving forecast (SPEC-017)", () => {
         });
     });
 
+    it("projects the mean of the first two solves of a Mo3", () => {
+        expect(getForecast("m", [3010])).toEqual({ kind: "none" });
+        // (30.10 + 29.55) / 2 = 29.825, rounded to the centisecond
+        expect(getForecast("m", [3010, 2955])).toEqual({
+            kind: "projected",
+            value: 2983,
+        });
+    });
+
+    it("projects a DNF mean after one DNF in a Mo3, as nothing is dropped", () => {
+        expect(getForecast("m", [3010, DNF_VALUE])).toEqual({
+            kind: "projected",
+            value: DNF_VALUE,
+        });
+        expect(getForecast("m", [-2, 3010])).toEqual({
+            kind: "projected",
+            value: DNF_VALUE,
+        });
+    });
+
     it("has no forecast for a best-of round", () => {
         expect(getForecast("3", [9876, DNF_VALUE, 8765])).toEqual({
             kind: "none",

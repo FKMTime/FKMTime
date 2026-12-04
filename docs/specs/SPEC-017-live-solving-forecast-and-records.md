@@ -279,6 +279,8 @@ unit tested):
 | Ao5 | 3 | **Projected avg**: mean of the three; one DNF is dropped as the worst, two or more give DNF |
 | Ao5 | 4 | **BPA**: mean of the best three; **WPA**: mean of the worst three (DNF counts as worst) |
 | Ao5 | 5 | **Average**, best and worst in brackets on the strip |
+| Mo3 | 0–1 | nothing |
+| Mo3 | 2 | **Projected mean**: mean of the two; a DNF gives DNF, as a mean drops nothing |
 | Mo3 | 3 | **Mean** |
 | Bo1–Bo3 | any | the best single, no forecast |
 
@@ -411,6 +413,3 @@ Today `LiveSolving.tsx` keeps incident devices in local state, adds one on
 - Should the TV page through the stations past a count (24, say), 16 at a
   time on the slide timer, instead of shrinking further? Not built: today the
   grid shrinks to fit any number.
-- Mo3 rounds: show a projected mean after two solves?
-- "Resolve" on the card: open the incident page (as specified), or resolve
-  inline from the board?
