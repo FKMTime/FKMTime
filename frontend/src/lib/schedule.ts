@@ -1,6 +1,7 @@
 import { Activity, Competition as WCIF } from "wcif-helpers";
 
 import { activityCodeToName, getEventIdFromRoundId } from "./activities";
+import { GroupProgress, isGroupDone } from "./rooms";
 import { getRoundMeta, RoundMeta } from "./roundInfo";
 import { getAdvancementText, shortRoundName } from "./utils";
 
@@ -157,10 +158,48 @@ const formatMinutes = (minutes: number) => {
 /** Before this, a group that hasn't started shows its start time instead */
 const UPCOMING_THRESHOLD_MINUTES = 15;
 
+/**
+ * Below this share of a group's attempts, the pace measured so far is too
+ * noisy to go by (stations are still filling up), so the estimate assumes
+ * the pace the schedule planned
+ */
+const MEASURED_PACE_FROM = 0.25;
+
+/** An estimate this close to the scheduled end is on time, so it doesn't flicker */
+const ON_TIME_TOLERANCE_MINUTES = 3;
+
 export interface ScheduleStatus {
     label: string;
     tone: "warning" | "neutral" | "success";
 }
+
+const formatClock = (time: Date | string, timezone?: string) =>
+    new Intl.DateTimeFormat("en-GB", {
+        hour: "2-digit",
+        minute: "2-digit",
+        timeZone: timezone,
+    }).format(new Date(time));
+
+/**
+ * "12 min behind", "5 min ahead" or "On time"; an estimate reads "~12 min
+ * behind" and is on time within a few minutes either way
+ */
+const describeOffset = (offset: number, isEstimate = false): ScheduleStatus => {
+    if (isEstimate && Math.abs(offset) <= ON_TIME_TOLERANCE_MINUTES)
+        return { label: "On time", tone: "success" };
+    const about = isEstimate ? "~" : "";
+    if (offset > 0)
+        return {
+            label: `${about}${formatMinutes(offset)} behind`,
+            tone: "warning",
+        };
+    if (offset < 0)
+        return {
+            label: `${about}${formatMinutes(-offset)} ahead`,
+            tone: "neutral",
+        };
+    return { label: "On time", tone: "success" };
+};
 
 /**
  * "12 min behind", "5 min ahead", "On time", or "Starts 09:00" while the
@@ -177,53 +216,138 @@ export const getScheduleStatus = (
     const minutesToStart =
         (new Date(startTime).getTime() - now.getTime()) / 60_000;
     if (!isRunning && minutesToStart > UPCOMING_THRESHOLD_MINUTES) {
-        const start = new Intl.DateTimeFormat("en-GB", {
-            hour: "2-digit",
-            minute: "2-digit",
-            timeZone: timezone,
-        }).format(new Date(startTime));
-        return { label: `Starts ${start}`, tone: "neutral" };
-    }
-    const offset = getScheduleOffsetMinutes(startTime, endTime, now);
-    if (offset > 0)
-        return { label: `${formatMinutes(offset)} behind`, tone: "warning" };
-    if (offset < 0)
         return {
-            label: `${formatMinutes(-offset)} ahead`,
+            label: `Starts ${formatClock(startTime, timezone)}`,
             tone: "neutral",
         };
-    return { label: "On time", tone: "success" };
+    }
+    return describeOffset(getScheduleOffsetMinutes(startTime, endTime, now));
 };
 
+const isH2hRound = (roundId: string, wcif: WCIF) =>
+    wcif.events
+        .flatMap((event) => event.rounds)
+        .find((round) => round.id === roundId)?.format === "h";
+
 /**
- * Where a room stands against the schedule. A room running groups is judged
- * by the one furthest behind and never shows "Starts …"; an empty room by
- * the group it starts next. Null when neither is in the schedule.
+ * When a running group will likely finish, from the attempts it has left:
+ * at the pace the schedule planned until a quarter of them are in, then at
+ * the pace measured since its first attempt. A finished group finishes now.
+ *
+ * Undefined when the attempts can't tell: a head-to-head round (nobody
+ * knows how many attempts its matches take), and a group left waiting only
+ * for competitors who haven't started, as they may never come.
+ */
+export const estimateGroupEnd = (
+    schedule: Pick<GroupSchedule, "roundId" | "startTime" | "endTime">,
+    progress: GroupProgress | undefined,
+    wcif: WCIF,
+    now = new Date()
+): Date | undefined => {
+    if (!progress || isH2hRound(schedule.roundId, wcif)) return undefined;
+    if (isGroupDone(progress)) return now;
+    if (progress.wait?.state === "waitingForCompetitors") return undefined;
+    const { entered, expected } = progress;
+    if (expected <= 0) return undefined;
+    const firstAttemptAt = progress.firstAttemptAt
+        ? new Date(progress.firstAttemptAt).getTime()
+        : null;
+    const elapsed =
+        firstAttemptAt === null ? 0 : now.getTime() - firstAttemptAt;
+    const plannedMsPerAttempt =
+        (new Date(schedule.endTime).getTime() -
+            new Date(schedule.startTime).getTime()) /
+        expected;
+    const msPerAttempt =
+        entered / expected >= MEASURED_PACE_FROM && elapsed > 0
+            ? elapsed / entered
+            : plannedMsPerAttempt;
+    return new Date(
+        now.getTime() + Math.max(expected - entered, 0) * msPerAttempt
+    );
+};
+
+/** "Finishing about 10:45" while a group is still running, else null */
+export const getFinishingLabel = (
+    estimatedEnd: Date | undefined,
+    now: Date,
+    timezone?: string
+) =>
+    estimatedEnd && estimatedEnd.getTime() > now.getTime()
+        ? `Finishing about ${formatClock(estimatedEnd, timezone)}`
+        : null;
+
+/**
+ * Where a room stands against the schedule.
+ *
+ * A running room is judged by its group furthest behind and never shows
+ * "Starts …". A group's offset is estimated from the attempts it has left
+ * (see estimateGroupEnd); without an estimate it is the clock against the
+ * scheduled slot.
+ *
+ * An empty room is judged by the group it starts next: behind by as long as
+ * that group is late to start.
+ *
+ * Null when neither is in the schedule.
  */
 export const getRoomScheduleStatus = (
     wcif: WCIF,
     roomName: string,
     currentGroupIds: string[],
     nextGroupIds: string[],
-    now = new Date()
+    now = new Date(),
+    getProgress: (groupId: string) => GroupProgress | undefined = () =>
+        undefined
 ): ScheduleStatus | null => {
     const isRunning = currentGroupIds.length > 0;
     const schedules = (isRunning ? currentGroupIds : nextGroupIds.slice(0, 1))
         .map((groupId) => findGroupSchedule(wcif, groupId, roomName))
         .filter((schedule) => schedule !== undefined);
     if (schedules.length === 0) return null;
-    const offset = (schedule: GroupSchedule) =>
-        getScheduleOffsetMinutes(schedule.startTime, schedule.endTime, now);
-    const furthestBehind = schedules.reduce((a, b) =>
-        offset(b) > offset(a) ? b : a
+
+    if (!isRunning) {
+        const next = schedules[0];
+        const lateBy = Math.ceil(
+            (now.getTime() - new Date(next.startTime).getTime()) / 60_000
+        );
+        if (lateBy > 0) return describeOffset(lateBy);
+        return getScheduleStatus(
+            next.startTime,
+            next.endTime,
+            next.timezone,
+            now
+        );
+    }
+
+    const offsets = schedules.map((schedule) => {
+        const estimatedEnd = estimateGroupEnd(
+            schedule,
+            getProgress(schedule.groupId),
+            wcif,
+            now
+        );
+        if (!estimatedEnd)
+            return {
+                offset: getScheduleOffsetMinutes(
+                    schedule.startTime,
+                    schedule.endTime,
+                    now
+                ),
+                isEstimate: false,
+            };
+        return {
+            offset: Math.round(
+                (estimatedEnd.getTime() -
+                    new Date(schedule.endTime).getTime()) /
+                    60_000
+            ),
+            isEstimate: true,
+        };
+    });
+    const furthestBehind = offsets.reduce((a, b) =>
+        b.offset > a.offset ? b : a
     );
-    return getScheduleStatus(
-        furthestBehind.startTime,
-        furthestBehind.endTime,
-        furthestBehind.timezone,
-        now,
-        isRunning
-    );
+    return describeOffset(furthestBehind.offset, furthestBehind.isEstimate);
 };
 
 /**

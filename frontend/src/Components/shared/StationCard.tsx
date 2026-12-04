@@ -20,8 +20,8 @@ interface StationCardProps {
     phase: StationPhase;
     /** Formatted time for the current phase, e.g. "12.34" */
     time?: string | null;
-    /** A penalty the judge picked before submitting (SPEC-017) */
-    pendingPenalty?: "+2" | "DNF" | null;
+    /** A penalty the judge picked before submitting: "+2", "+4"… or "DNF" (SPEC-017) */
+    pendingPenalty?: string | null;
     /** The record the stopped time would set */
     timeTag?: RecordTag | null;
     /** The competitor's solves in the round */
@@ -162,9 +162,9 @@ const StationCard = ({
                             >
                                 {pendingPenalty === "DNF" ? "DNF" : time}
                             </span>
-                            {pendingPenalty === "+2" && (
+                            {pendingPenalty && pendingPenalty !== "DNF" && (
                                 <span className="penalty-in rounded bg-destructive-soft px-1 text-xs font-bold text-destructive">
-                                    +2
+                                    {pendingPenalty}
                                 </span>
                             )}
                             {timeTag && (

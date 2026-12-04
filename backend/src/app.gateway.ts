@@ -20,6 +20,7 @@ import { DeviceRequest } from './device/dto/requestToConnect.dto';
 import type { DeviceErrorEvent } from './device/stationError.service';
 import type { DeviceSignalEvent } from './device/stationSignal.service';
 import type { TutorialNotice } from './device/tutorial';
+import type { PersonalBest } from './result/personalBest';
 
 /** The last attempt a station entered, kept to show after it resets */
 export interface LastSolve {
@@ -40,6 +41,11 @@ export interface LiveRound {
   format: string;
   /** Counted attempts in order, as WCA encodes them; -1 DNF, -2 DNS */
   attempts: number[];
+  /**
+   * The competitor's best single and average in the event before this
+   * round, for PR tags; null where they have none (SPEC-017)
+   */
+  personalBest: PersonalBest;
 }
 
 /**
@@ -54,8 +60,11 @@ export interface StationIncident {
   createdAt: string;
 }
 
-/** A penalty the judge picked on the station, not submitted yet (SPEC-017) */
-export type PendingPenalty = 0 | 2 | -1;
+/**
+ * A penalty the judge picked on the station, not submitted yet (SPEC-017):
+ * seconds added (0, 2, 4, … up to the event's maximum) or -1 for DNF
+ */
+export type PendingPenalty = number;
 
 export interface StationInfo {
   espId: number;

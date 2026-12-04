@@ -1,4 +1,5 @@
 import { Eraser, List, Trash2 } from "lucide-react";
+import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
 import {
@@ -15,6 +16,8 @@ import {
     TableRow,
 } from "@/Components/ui/table";
 import { useConfirm } from "@/hooks/useConfirm";
+import { useDelegateAccess } from "@/hooks/useDelegateAccess";
+import { useNow } from "@/hooks/useNow";
 import { useToast } from "@/hooks/useToast";
 import { formattedBest } from "@/lib/average";
 import { H2hStage, STAGE_LABELS } from "@/lib/h2h";
@@ -30,6 +33,8 @@ import {
 } from "@/lib/resultFormatters";
 import { deleteResultById } from "@/lib/results";
 
+import MobileResultRow from "./MobileResultRow";
+
 /** WCA Integrated Live Results next to the table (SPEC-006 section 5) */
 export interface ResultsTableLive {
     byResultId: Map<string, IntegratedLiveResultView>;
@@ -43,7 +48,12 @@ export interface ResultsTableLive {
 interface ResultsTableProps {
     rows: RankedResult[];
     maxAttempts: number;
-    onDeleted: () => void;
+    /** The round's WCIF format ("a", "m", "1"...) */
+    format: string;
+    /** After a result was deleted or a penalty changed */
+    onChanged: () => void;
+    /** Latest order: phone rows say which attempt was entered and when */
+    showLastEntered?: boolean;
     live?: ResultsTableLive;
     /**
      * A head-to-head round (SPEC-001): the stage each result's competitor
@@ -59,7 +69,9 @@ const averageText = (row: RankedResult) =>
 const ResultsTable = ({
     rows,
     maxAttempts: roundAttempts,
-    onDeleted,
+    format,
+    onChanged,
+    showLastEntered = false,
     live,
     stageReached,
 }: ResultsTableProps) => {
@@ -72,6 +84,10 @@ const ResultsTable = ({
     const navigate = useNavigate();
     const confirm = useConfirm();
     const { toast } = useToast();
+    const access = useDelegateAccess();
+    const now = useNow();
+    // One competitor's attempts open at a time on phones
+    const [expandedId, setExpandedId] = useState<string | null>(null);
 
     const handleDelete = (result: Result) => {
         confirm({
@@ -81,7 +97,7 @@ const ResultsTable = ({
             onConfirm: async () => {
                 const status = await deleteResultById(result.id);
                 if (status === 204) {
-                    onDeleted();
+                    onChanged();
                 } else {
                     toast({
                         title: "Error",
@@ -93,6 +109,16 @@ const ResultsTable = ({
         }).catch(() => undefined);
     };
 
+    const menuItems = (result: Result) => [
+        ...(live?.itemsFor(result, live.byResultId.get(result.id)) ?? []),
+        {
+            label: "Delete result",
+            icon: Trash2,
+            destructive: true,
+            onSelect: () => handleDelete(result),
+        },
+    ];
+
     const actions = (result: Result) => (
         <RowActions
             subject={result.person.name}
@@ -101,16 +127,7 @@ const ResultsTable = ({
                 icon: List,
                 onSelect: () => navigate(`/results/${result.id}`),
             }}
-            items={[
-                ...(live?.itemsFor(result, live.byResultId.get(result.id)) ??
-                    []),
-                {
-                    label: "Delete result",
-                    icon: Trash2,
-                    destructive: true,
-                    onSelect: () => handleDelete(result),
-                },
-            ]}
+            items={menuItems(result)}
         />
     );
 
@@ -126,11 +143,11 @@ const ResultsTable = ({
         </>
     );
 
-    const badges = (result: Result) => {
+    const badges = (result: Result, className = "ml-2") => {
         const view = live?.byResultId.get(result.id);
         if (!view) return null;
         return (
-            <span className="ml-2 inline-flex gap-1 align-middle">
+            <span className={`${className} inline-flex gap-1 align-middle`}>
                 <AdvancingBadge view={view} />
                 <LiveSyncBadge view={view} />
             </span>
@@ -265,50 +282,70 @@ const ResultsTable = ({
                 </Table>
             </div>
 
+            {!isH2h && rows.length > 0 && (
+                <div
+                    className="flex items-center gap-2 border-b py-1.5 pl-4 pr-1.5 text-xs text-faint md:hidden"
+                    aria-hidden
+                >
+                    <span className="w-6">#</span>
+                    <span className="flex-1">Competitor</span>
+                    <span className="w-16 text-right">Average</span>
+                    <span className="w-14 text-right">Best</span>
+                    <span className="w-11" />
+                </div>
+            )}
             <ul className="flex flex-col divide-y md:hidden">
-                {rows.map((row) => (
-                    <li
-                        key={row.result.id}
-                        className="flex items-center gap-3 py-2.5 pl-4 pr-1.5"
-                    >
-                        <span className="w-6 text-sm text-faint">
-                            {row.position}
-                        </span>
-                        <Link
-                            to={`/results/${row.result.id}`}
-                            className="min-w-0 flex-1"
+                {rows.map((row) =>
+                    isH2h ? (
+                        <li
+                            key={row.result.id}
+                            className="flex items-center gap-3 py-2.5 pl-4 pr-1.5"
                         >
-                            <p className="truncate text-sm">
-                                {name(row.result)}
-                                {badges(row.result)}
-                            </p>
-                            <p className="truncate text-xs text-muted-foreground">
-                                {isH2h
-                                    ? stageText(row.result)
-                                    : row.submitted
-                                          .map(attemptWithPenaltyToString)
-                                          .join("  ")}
-                            </p>
-                        </Link>
-                        <div className="text-right text-sm">
-                            {isH2h ? (
-                                <p className="font-bold">
-                                    {formattedBest(row.submitted)}
+                            <span className="w-6 text-sm text-faint">
+                                {row.position}
+                            </span>
+                            <Link
+                                to={`/results/${row.result.id}`}
+                                className="min-w-0 flex-1"
+                            >
+                                <p className="truncate text-sm">
+                                    {name(row.result)}
+                                    {badges(row.result)}
                                 </p>
-                            ) : (
-                                <>
-                                    <p className="font-bold">
-                                        {averageText(row)}
-                                    </p>
-                                    <p className="text-xs text-muted-foreground">
-                                        {formattedBest(row.submitted)}
-                                    </p>
-                                </>
-                            )}
-                        </div>
-                        {actions(row.result)}
-                    </li>
-                ))}
+                                <p className="truncate text-xs text-muted-foreground">
+                                    {stageText(row.result)}
+                                </p>
+                            </Link>
+                            <p className="text-right text-sm font-bold">
+                                {formattedBest(row.submitted)}
+                            </p>
+                            {actions(row.result)}
+                        </li>
+                    ) : (
+                        <MobileResultRow
+                            key={row.result.id}
+                            row={row}
+                            maxAttempts={maxAttempts}
+                            format={format}
+                            isExpanded={expandedId === row.result.id}
+                            canEdit={access.can("EDIT_ATTEMPT")}
+                            onToggle={() =>
+                                setExpandedId((id) =>
+                                    id === row.result.id ? null : row.result.id
+                                )
+                            }
+                            onChanged={onChanged}
+                            badges={badges(row.result, "")}
+                            actions={
+                                <RowActions
+                                    subject={row.result.person.name}
+                                    items={menuItems(row.result)}
+                                />
+                            }
+                            now={showLastEntered ? now : undefined}
+                        />
+                    )
+                )}
                 {onlyInWca.map((row) => (
                     <li
                         key={`wca-${row.registrationId}`}

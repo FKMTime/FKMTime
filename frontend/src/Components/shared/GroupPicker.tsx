@@ -17,6 +17,8 @@ interface GroupPickerProps {
     onValueChange: (groupId: string) => void;
     /** Groups the user takes attendance for; every group when left out */
     hasGroup?: (groupId: string) => boolean;
+    /** On desktop, every round on one row in schedule order */
+    timeline?: boolean;
 }
 
 const groupNumber = (groupId: string) => Number(groupId.split("-g")[1]);
@@ -40,6 +42,7 @@ const GroupPicker = ({
     value,
     onValueChange,
     hasGroup = everyGroup,
+    timeline = true,
 }: GroupPickerProps) => {
     const roundId = value ? value.split("-g")[0] : "";
     const liveGroupIds = rooms.flatMap((room) => room.currentGroupIds);
@@ -94,7 +97,7 @@ const GroupPicker = ({
         <div className="flex flex-col gap-3">
             <RoundPicker
                 wcif={pickableWcif}
-                timeline
+                timeline={timeline}
                 liveRoundIds={liveRoundIds}
                 value={roundId}
                 onValueChange={selectRound}

@@ -1,6 +1,6 @@
 import { DNF_VALUE } from "@/lib/constants";
 import { droppedSolves, getForecast, solveSlots } from "@/lib/liveForecast";
-import { RecordLookup } from "@/lib/liveRecords";
+import { averageToBeat, RecordLookup, singleToBeat } from "@/lib/liveRecords";
 import { LiveRound } from "@/lib/liveSolving";
 import { resultToString } from "@/lib/resultFormatters";
 import { cn } from "@/lib/utils";
@@ -31,7 +31,13 @@ export const LiveSolves = ({ round, countryIso2, recordFor }: Props) => {
                 const value = round.attempts[index];
                 const tag =
                     value != null
-                        ? recordFor(round.eventId, "single", value, countryIso2)
+                        ? recordFor(
+                              round.eventId,
+                              "single",
+                              value,
+                              countryIso2,
+                              singleToBeat(round, index)
+                          )
                         : null;
                 const isDropped = dropped.includes(index);
                 return (
@@ -96,7 +102,8 @@ export const LiveForecast = ({ round, countryIso2, recordFor }: Props) => {
                     round.eventId,
                     "average",
                     value,
-                    countryIso2
+                    countryIso2,
+                    averageToBeat(round)
                 );
                 return (
                     <span

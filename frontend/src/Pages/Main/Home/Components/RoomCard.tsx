@@ -22,8 +22,10 @@ import { isDelegate } from "@/lib/permissions";
 import { attemptWithPenaltyToString } from "@/lib/resultFormatters";
 import { GroupProgress, isGroupDone } from "@/lib/rooms";
 import {
+    estimateGroupEnd,
     findGroupSchedule,
     formatTimeRange,
+    getFinishingLabel,
     getGroupPlaceLabel,
     getNextActivityInRoom,
     getRoomScheduleStatus,
@@ -64,9 +66,9 @@ interface RoomCardProps {
     canResolveIncidents: boolean;
     onStartNext: (room: Room, nextGroupIds: string[]) => void;
     onEnterAttempt: (roundId: string) => void;
-    /** Stations of this room running another round (SPEC-007) */
+    /** Stations of this room running another group (SPEC-007) */
     pointedStations?: Device[];
-    /** Sends a station back to the room's round; undefined hides the button */
+    /** Sends a station back to the room's group; undefined hides the button */
     onBackToRoom?: (station: Device) => void;
     /** Undefined hides the room's "…" menu */
     groupControls?: GroupControls;
@@ -135,7 +137,8 @@ const RoomCard = ({
         room.name,
         room.currentGroupIds,
         nextGroupIds ?? [],
-        now
+        now,
+        progressOf
     );
 
     return (
@@ -230,6 +233,7 @@ const RoomCard = ({
                         roomName={room.name}
                         wcif={wcif}
                         progress={progressOf(id)}
+                        now={now}
                         onMarkNotComing={
                             onMarkNotComing &&
                             ((person) => onMarkNotComing(person, id))
@@ -287,7 +291,7 @@ const RoomCard = ({
 
                 {pointedStations.length > 0 && (
                     <ul
-                        aria-label="Stations running another round"
+                        aria-label="Stations running another group"
                         className="flex flex-col gap-2"
                     >
                         {pointedStations.map((station) => (
@@ -298,8 +302,8 @@ const RoomCard = ({
                                 <span className="min-w-0 flex-1 font-semibold text-warning">
                                     {station.name} is running{" "}
                                     {activityCodeToName(
-                                        station.customRoundId ?? ""
-                                    ).replace(", ", " · ")}
+                                        station.customGroupId ?? ""
+                                    ).replace(/, /g, " · ")}
                                 </span>
                                 {onBackToRoom && (
                                     <Button
@@ -307,7 +311,7 @@ const RoomCard = ({
                                         variant="outline"
                                         onClick={() => onBackToRoom(station)}
                                     >
-                                        Back to the room&apos;s round
+                                        Back to the room&apos;s group
                                     </Button>
                                 )}
                             </li>
@@ -460,6 +464,7 @@ interface RunningGroupProps {
     roomName: string;
     wcif: WCIF;
     progress?: GroupProgress;
+    now: Date;
     progressLabel: string;
     /** The group's own actions, when the room runs several */
     actions?: React.ReactNode;
@@ -472,12 +477,20 @@ const RunningGroup = ({
     roomName,
     wcif,
     progress,
+    now,
     progressLabel,
     actions,
     onMarkNotComing,
 }: RunningGroupProps) => {
     const roundId = groupId.split("-g")[0];
     const schedule = findGroupSchedule(wcif, groupId, roomName);
+    const finishingLabel =
+        schedule &&
+        getFinishingLabel(
+            estimateGroupEnd(schedule, progress, wcif, now),
+            now,
+            schedule.timezone
+        );
     const roundName = activityCodeToName(roundId).replace(", ", " · ");
     return (
         <div className="flex flex-col gap-4">
@@ -503,6 +516,7 @@ const RunningGroup = ({
                                     schedule.timezone
                                 )}
                             </span>
+                            {finishingLabel && <span>· {finishingLabel}</span>}
                             {isLastGroupInRoom(schedule) && (
                                 <StatusBadge tone="warning">
                                     Last group of the round

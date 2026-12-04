@@ -29,7 +29,7 @@ import { PersonService } from 'src/person/person.service';
 import { getOfficialResultsDestination } from 'src/results-destination';
 import { LIVE_LOOKUP_TTL_MS, TtlCache } from 'src/ttl-cache';
 import { getMaxAttempts, isCumulativeLimit } from 'src/wcif-helpers';
-import { Event, Round, TimeLimit } from 'wcif-helpers';
+import { Competition as Wcif, Event, Round, TimeLimit } from 'wcif-helpers';
 import {
   getNumberOfAttemptsForRound,
   getRoundInfoFromWcif,
@@ -54,10 +54,16 @@ import {
   getAttemptsWaitingForExtra,
   getCountingAttempts,
   getNextExtraNumber,
+  getSingleAndAverage,
   getSortedExtraAttempts,
   getSortedStandardAttempts,
   toAttemptResult,
 } from './helpers';
+import {
+  PersonalBest,
+  personalBestBefore,
+  WcifPersonalBest,
+} from './personalBest';
 import { getStaffingWarnings, StaffingWarning } from './staffingWarnings';
 
 const liveRoundKey = (personId: string, roundId: string) =>
@@ -67,6 +73,10 @@ const liveRoundKey = (personId: string, roundId: string) =>
 export class ResultService {
   /** Counted attempts per person and round, for live solving (SPEC-017) */
   private readonly liveRoundAttempts = new TtlCache<string, number[]>(
+    LIVE_LOOKUP_TTL_MS,
+  );
+  /** Personal bests before a round, per person and round (SPEC-017) */
+  private readonly livePersonalBests = new TtlCache<string, PersonalBest>(
     LIVE_LOOKUP_TTL_MS,
   );
 
@@ -109,6 +119,50 @@ export class ResultService {
 
   forgetLiveRoundAttempts(personId: string, roundId: string) {
     this.liveRoundAttempts.delete(liveRoundKey(personId, roundId));
+  }
+
+  /**
+   * A competitor's personal best before a round, for the live boards' PR
+   * tags (SPEC-017): the WCIF's, lowered by the event's earlier rounds here.
+   * Called for every station packet, so it is cached like the attempts;
+   * earlier rounds are closed by the time this one runs.
+   */
+  async getLivePersonalBest(
+    personId: string,
+    registrantId: number | null,
+    roundId: string,
+    wcif: Wcif,
+  ) {
+    return this.livePersonalBests.getOrLoad(
+      liveRoundKey(personId, roundId),
+      async () => {
+        const [eventId, roundNumber] = roundId.split('-r');
+        const isEarlier = (otherRoundId: string) =>
+          parseInt(otherRoundId.split('-r')[1]) < parseInt(roundNumber);
+        const earlier = await this.prisma.result.findMany({
+          where: { personId, eventId, roundId: { not: roundId } },
+          include: { attempts: true },
+        });
+        const earlierRounds = earlier.flatMap((result) => {
+          const round = getRoundInfoFromWcif(result.roundId, wcif);
+          if (!round || !isEarlier(result.roundId)) return [];
+          return [
+            getSingleAndAverage(
+              getCountingAttempts(result.attempts).map(toAttemptResult),
+              round.format,
+            ),
+          ];
+        });
+        const person = wcif.persons.find(
+          (p) => registrantId !== null && p.registrantId === registrantId,
+        );
+        return personalBestBefore(
+          person?.personalBests as WcifPersonalBest[] | undefined,
+          eventId,
+          earlierRounds,
+        );
+      },
+    );
   }
 
   /** Results as anyone may read them, the public results page included */
@@ -710,6 +764,8 @@ export class ResultService {
         'DNS auto-assigned',
       );
     }
+    // The DNS attempts change the result: live results need them too
+    await this.sendScorecardUnlessNever(result.id);
     this.appGateway.handleResultEntered(result.roundId);
     this.competitionService.requestGroupChangeCheck(result.roundId);
     return {
@@ -1229,13 +1285,26 @@ export class ResultService {
     if (!competitor) {
       throw new HttpException('Competitor not found', 404);
     }
-    const result = await this.getResultOrCreate(competitor.id, roundId);
-    const attempts = await this.prisma.attempt.findMany({
-      where: {
-        resultId: result.id,
-      },
-      include: { extraGrant: { select: { useFreshSet: true } } },
+    // Only reads: a station asks this for whoever scans, judges included, so
+    // creating the result here left an empty one in the round for each judge
+    const result = await this.prisma.result.findUnique({
+      where: { personId_roundId: { personId: competitor.id, roundId } },
+      select: { id: true, removedAt: true },
     });
+    if (result?.removedAt) {
+      throw new HttpException(
+        'Removed from this round (Regulation 9t)',
+        HttpStatus.CONFLICT,
+      );
+    }
+    const attempts = result
+      ? await this.prisma.attempt.findMany({
+          where: {
+            resultId: result.id,
+          },
+          include: { extraGrant: { select: { useFreshSet: true } } },
+        })
+      : [];
     const sortedAttempts = getSortedStandardAttempts(attempts);
     const sortedExtraAttempts = getSortedExtraAttempts(attempts);
     if (sortedAttempts.length === 0 && sortedExtraAttempts.length === 0) {

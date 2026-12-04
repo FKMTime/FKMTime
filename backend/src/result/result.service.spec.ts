@@ -9,6 +9,7 @@ import { WcaService } from 'src/wca/wca.service';
 import {
   AttemptStatus,
   AttemptType,
+  SendingResultsFrequency,
   StaffActivityStatus,
   StaffRole,
 } from '../generated/prisma/client';
@@ -428,6 +429,11 @@ describe('ResultService next attempt during a redo', () => {
   const nextAttempt = (attempts: object[]) => {
     const service = new ResultService(
       {
+        result: {
+          findUnique: jest
+            .fn()
+            .mockResolvedValue({ id: 'result-1', removedAt: null }),
+        },
         attempt: { findMany: jest.fn().mockResolvedValue(attempts) },
       } as unknown as DbService,
       unusedDependency(),
@@ -443,9 +449,6 @@ describe('ResultService next attempt during a redo', () => {
       unusedDependency(),
       noH2hPoints(),
     );
-    jest
-      .spyOn(service, 'getResultOrCreate')
-      .mockResolvedValue({ id: 'result-1' } as never);
     return service.getNextAttemptData('card', '333-r1');
   };
 
@@ -476,6 +479,51 @@ describe('ResultService next attempt during a redo', () => {
     const { scrambleData } = await nextAttempt([attempt('s1', 1, false)]);
 
     expect(scrambleData).toEqual({ num: 1, isExtra: true });
+  });
+});
+
+describe('ResultService next attempt for a scanned card', () => {
+  const serviceWith = (result: object | null) => {
+    const db = {
+      result: {
+        findUnique: jest.fn().mockResolvedValue(result),
+        upsert: jest.fn(),
+      },
+      attempt: { findMany: jest.fn().mockResolvedValue([]) },
+    };
+    const service = new ResultService(
+      db as unknown as DbService,
+      unusedDependency(),
+      unusedDependency(),
+      unusedDependency(),
+      unusedDependency(),
+      {
+        getPersonByCardId: jest.fn().mockResolvedValue({ id: 'judge-1' }),
+      } as unknown as PersonService,
+      unusedDependency(),
+      unusedDependency(),
+      unusedDependency(),
+      unusedDependency(),
+      unusedDependency(),
+    );
+    return { service, db };
+  };
+
+  it('offers attempt 1 without creating a result for whoever scans', async () => {
+    const { service, db } = serviceWith(null);
+
+    const { scrambleData } = await service.getNextAttemptData('card', '333-r1');
+
+    expect(scrambleData).toEqual({ num: 1, isExtra: false });
+    expect(db.result.upsert).not.toHaveBeenCalled();
+  });
+
+  it('refuses a competitor removed from the round', async () => {
+    const { service } = serviceWith({ id: 'result-1', removedAt: new Date() });
+
+    await expect(
+      service.getNextAttemptData('card', '333-r1'),
+    ).rejects.toMatchObject({ status: 409 });
   });
 });
 
@@ -762,7 +810,9 @@ describe('ResultService deleting a result', () => {
 });
 
 describe('ResultService assigning DNS to the remaining attempts', () => {
-  it('asks for a group change check once the DNS attempts are saved', async () => {
+  const setup = (
+    sendingResultsFrequency: SendingResultsFrequency = SendingResultsFrequency.AFTER_SOLVE,
+  ) => {
     const request = competitionStub.requestGroupChangeCheck as jest.Mock;
     request.mockClear();
     const created: number[] = [];
@@ -786,6 +836,7 @@ describe('ResultService assigning DNS to the remaining attempts', () => {
       },
       competition: {
         findFirstOrThrow: jest.fn().mockResolvedValue({
+          sendingResultsFrequency,
           wcif: {
             events: [{ id: '333', rounds: [{ id: '333-r1', format: 'a' }] }],
           },
@@ -810,11 +861,38 @@ describe('ResultService assigning DNS to the remaining attempts', () => {
       eventId: '333',
       roundId: '333-r1',
     } as never);
+    const sendResult = jest
+      .spyOn(service, 'sendResult')
+      .mockImplementation(async () => {
+        expect(created).toEqual([2, 3, 4, 5]);
+        return { message: 'Sent' };
+      });
+    return { service, created, request, sendResult };
+  };
+
+  it('asks for a group change check once the DNS attempts are saved', async () => {
+    const { service, created, request } = setup();
 
     await service.assignDnsOnRemainingAttempts('result-1');
 
     expect(created).toEqual([2, 3, 4, 5]);
     expect(request).toHaveBeenCalledWith('333-r1');
+  });
+
+  it('sends the result with its DNS attempts to live results', async () => {
+    const { service, sendResult } = setup();
+
+    await service.assignDnsOnRemainingAttempts('result-1');
+
+    expect(sendResult).toHaveBeenCalledWith('result-1');
+  });
+
+  it('sends nothing when the competition never sends results', async () => {
+    const { service, sendResult } = setup(SendingResultsFrequency.NEVER);
+
+    await service.assignDnsOnRemainingAttempts('result-1');
+
+    expect(sendResult).not.toHaveBeenCalled();
   });
 });
 
@@ -949,5 +1027,86 @@ describe('ResultService sending where the WCA setting says', () => {
       contestsService.enterWholeScorecardToCubingContests,
     ).toHaveBeenCalled();
     expect(wcaService.enterWholeScorecardToWcaLive).not.toHaveBeenCalled();
+  });
+});
+
+describe('ResultService personal best before a live round (SPEC-017)', () => {
+  const solve = (attemptNumber: number, value: number) => ({
+    id: `a${attemptNumber}`,
+    attemptNumber,
+    value,
+    penalty: 0,
+    replacedBy: null,
+    type: AttemptType.STANDARD_ATTEMPT,
+    status: AttemptStatus.STANDARD,
+  });
+  const result = (roundId: string, values: number[]) => ({
+    roundId,
+    attempts: values.map((value, i) => solve(i + 1, value)),
+  });
+  const wcif = {
+    events: [
+      {
+        id: '333',
+        rounds: [1, 2, 3].map((n) => ({ id: `333-r${n}`, format: 'a' })),
+      },
+    ],
+    persons: [
+      {
+        registrantId: 7,
+        personalBests: [
+          { eventId: '333', type: 'single', best: 1050 },
+          { eventId: '333', type: 'average', best: 1300 },
+        ],
+      },
+    ],
+  } as unknown as Parameters<ResultService['getLivePersonalBest']>[3];
+
+  let findMany: jest.Mock;
+  let service: ResultService;
+
+  beforeEach(() => {
+    findMany = jest.fn();
+    service = new ResultService(
+      { result: { findMany } } as unknown as DbService,
+      unusedDependency(),
+      unusedDependency(),
+      unusedDependency(),
+      unusedDependency(),
+      unusedDependency(),
+      unusedDependency(),
+      unusedDependency(),
+      competitionStub,
+      unusedDependency(),
+      noH2hPoints(),
+    );
+  });
+
+  it("lowers the WCIF's bests by the event's earlier rounds only", async () => {
+    findMany.mockResolvedValue([
+      result('333-r1', [1100, 1000, 1200, 1300, 1400]),
+      // A later round, e.g. after a delegate moved the competitor back
+      result('333-r3', [800, 800, 800, 800, 800]),
+    ]);
+
+    await expect(
+      service.getLivePersonalBest('person-1', 7, '333-r2', wcif),
+    ).resolves.toEqual({ single: 1000, average: 1200 });
+    expect(findMany).toHaveBeenCalledWith({
+      where: {
+        personId: 'person-1',
+        eventId: '333',
+        roundId: { not: '333-r2' },
+      },
+      include: { attempts: true },
+    });
+  });
+
+  it('uses only earlier rounds for a person created on site', async () => {
+    findMany.mockResolvedValue([result('333-r1', [1500, 1600, 1700])]);
+
+    await expect(
+      service.getLivePersonalBest('person-2', null, '333-r2', wcif),
+    ).resolves.toEqual({ single: 1500, average: null });
   });
 });

@@ -553,6 +553,8 @@ export interface Attempt {
     type: AttemptType;
     inspectionTime?: number;
     solvedAt: Date;
+    /** When the attempt was entered, which orders a round's latest results */
+    createdAt?: Date | string;
     value: number;
     originalTime?: number;
     sessionId?: string;
@@ -685,8 +687,9 @@ export interface Device extends DeviceData {
     count?: number;
     /** Set when the device was deleted while its solves still point to it */
     retiredAt?: string | null;
-    /** The round a delegate pointed this station at, instead of its room's (SPEC-007) */
-    customRoundId?: string | null;
+    /** The group a delegate pointed this station at, instead of its room's (SPEC-007) */
+    customGroupId?: string | null;
+    /** When customGroupId was set */
     customRoundSetAt?: string | null;
     /** While in the future, the station takes tutorial solves (SPEC-012) */
     tutorialEndsAt?: string | null;

@@ -21,6 +21,8 @@ const attempt = (overrides: Partial<Attempt> = {}): Attempt =>
     status: AttemptStatus.STANDARD,
     penalty: 0,
     value: 1000,
+    solvedAt: null,
+    createdAt: new Date('2026-04-18T08:00:00Z'),
     ...overrides,
   }) as Attempt;
 
@@ -161,7 +163,38 @@ describe('calculateGroupProgress', () => {
       entered: 8,
       expected: 10,
       expectedIsFinal: true,
+      firstAttemptAt: '2026-04-18T08:00:00.000Z',
     });
+  });
+
+  it("starts the group's clock at its first attempt, solved or typed in", () => {
+    const progress = calculateGroupProgress(
+      wcif,
+      '333-r1-g1',
+      new Map([
+        [
+          1,
+          [
+            attempt({
+              attemptNumber: 1,
+              solvedAt: new Date('2026-04-18T09:02:00Z'),
+              createdAt: new Date('2026-04-18T09:02:05Z'),
+            }),
+          ],
+        ],
+        // Typed in from paper, so only when it was entered
+        [2, [attempt({ createdAt: new Date('2026-04-18T09:04:00Z') })]],
+        // Another group's competitor solving earlier doesn't count
+        [4, [attempt({ solvedAt: new Date('2026-04-18T08:00:00Z') })]],
+      ]),
+    );
+    expect(progress.firstAttemptAt).toBe('2026-04-18T09:02:00.000Z');
+  });
+
+  it('has no first attempt before anyone solved', () => {
+    expect(
+      calculateGroupProgress(wcif, '333-r1-g1', new Map()).firstAttemptAt,
+    ).toBeNull();
   });
 
   it('does not count unresolved or scrambled attempts', () => {

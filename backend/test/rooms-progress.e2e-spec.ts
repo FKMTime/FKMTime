@@ -389,6 +389,7 @@ describe('GET /competition/rooms/progress (e2e)', () => {
           entered: 7,
           expected: 30,
           expectedIsFinal: true,
+          firstAttemptAt: expect.any(String),
           wait: {
             state: 'inProgress',
             notStarted: [await waitingFor(s5)],
@@ -412,6 +413,7 @@ describe('GET /competition/rooms/progress (e2e)', () => {
           entered: 7,
           expected: 30,
           expectedIsFinal: true,
+          firstAttemptAt: expect.any(String),
           wait: {
             state: 'inProgress',
             notStarted: [
@@ -434,6 +436,7 @@ describe('GET /competition/rooms/progress (e2e)', () => {
           // q0 and q3 two each, everyone else five
           expected: 29,
           expectedIsFinal: false,
+          firstAttemptAt: expect.any(String),
           wait: {
             state: 'inProgress',
             notStarted: [
@@ -455,6 +458,9 @@ describe('GET /competition/rooms/progress (e2e)', () => {
           entered: 5,
           expected: 35,
           expectedIsFinal: true,
+          // Solved at a pinned time; the others are typed in, so when
+          // they were entered
+          firstAttemptAt: solvedAt.toISOString(),
           wait: {
             state: 'waitingForCompetitors',
             notStarted: await Promise.all(wRest.map(waitingFor)),

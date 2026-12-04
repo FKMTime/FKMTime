@@ -1,6 +1,7 @@
 import { HttpException, Injectable } from '@nestjs/common';
 import { sha512 } from 'js-sha512';
 import { DbService } from 'src/db/db.service';
+import { groupIdToRoundId } from 'src/device/stationRounds';
 import { H2hService } from 'src/h2h/h2h.service';
 import { isH2hRound } from 'src/h2h/h2hRound';
 import { PersonService } from 'src/person/person.service';
@@ -41,29 +42,26 @@ export class ScramblingService {
 
   async getDeviceRoom(token: string) {
     const device = await this.verifyToken(token);
-    // Stations of this room pointed at another round, so the scrambling
-    // device can scramble for it too (SPEC-007)
+    // Stations of this room pointed at another group, so the scrambling
+    // device can scramble for its round too (SPEC-007)
     const pointedStations = await this.prisma.device.findMany({
       where: {
         roomId: device.roomId,
         type: DeviceType.STATION,
         retiredAt: null,
-        customRoundId: { not: null },
+        customGroupId: { not: null },
       },
-      select: { name: true, customRoundId: true },
+      select: { name: true, customGroupId: true },
       orderBy: { name: 'asc' },
     });
     const stationRounds: { roundId: string; stationNames: string[] }[] = [];
-    for (const { name, customRoundId } of pointedStations) {
-      // The query only returns stations pointed at a round
-      if (customRoundId === null) continue;
-      const entry = stationRounds.find((r) => r.roundId === customRoundId);
+    for (const { name, customGroupId } of pointedStations) {
+      // The query only returns stations pointed at a group
+      if (customGroupId === null) continue;
+      const roundId = groupIdToRoundId(customGroupId);
+      const entry = stationRounds.find((r) => r.roundId === roundId);
       if (entry) entry.stationNames.push(name);
-      else
-        stationRounds.push({
-          roundId: customRoundId,
-          stationNames: [name],
-        });
+      else stationRounds.push({ roundId, stationNames: [name] });
     }
     return { ...device.room, stationRounds };
   }

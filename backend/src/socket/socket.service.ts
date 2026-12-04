@@ -24,13 +24,19 @@ import { ResultService } from '../result/result.service';
 import { CurrentTimeInfoDto } from './dto/currentTimeInfo.dto';
 
 /**
- * The judge's pick as the board shows it: anything but 0, +2 or DNF (a
- * corrupt or future value) shows no penalty rather than a wrong one
+ * The judge's pick as the board shows it: seconds added in steps of 2, as
+ * the station's penalty button cycles them (0, +2, +4, …), or -1 for DNF.
+ * Anything else (a corrupt or future value) shows no penalty rather than a
+ * wrong one. The station sends it as an i8, so 126 is the most it can be.
  */
 export const toPendingPenalty = (
   penalty: number | null | undefined,
 ): PendingPenalty | null =>
-  penalty === 0 || penalty === 2 || penalty === -1 ? penalty : null;
+  penalty != null &&
+  Number.isInteger(penalty) &&
+  (penalty === -1 || (penalty >= 0 && penalty <= 126 && penalty % 2 === 0))
+    ? penalty
+    : null;
 
 @Injectable()
 export class SocketService {
@@ -161,6 +167,12 @@ export class SocketService {
           attempts: await this.resultService.getLiveRoundAttempts(
             personId,
             roundId,
+          ),
+          personalBest: await this.resultService.getLivePersonalBest(
+            personId,
+            registrantId,
+            roundId,
+            wcif,
           ),
         };
       }

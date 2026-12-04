@@ -65,6 +65,8 @@ const renderModal = ({
         sendingResultsFrequency: frequency,
         wcif: {
             events: [{ id: "333", rounds: [{ id: "333-r1", format: "a" }] }],
+            persons: [],
+            schedule: { venues: [{ rooms: [] }] },
         },
     } as unknown as Competition);
     const onDone = vi.fn();
@@ -192,7 +194,7 @@ describe("GiveExtrasModal", () => {
         );
         expect(
             await screen.findByRole("heading", {
-                name: "Run a different round",
+                name: "Run a different group",
             })
         ).toBeTruthy();
     });

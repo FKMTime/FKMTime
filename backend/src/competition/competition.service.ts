@@ -33,6 +33,7 @@ import {
 
 import { DbService } from '../db/db.service';
 import { StoredWcifService } from '../db/storedWcif.service';
+import { isStationSoundEnabled } from '../device/buzzer-volume';
 import { eventsData, isUnofficialEvent } from '../events';
 import {
   Attempt,
@@ -453,18 +454,23 @@ export class CompetitionService implements OnModuleDestroy {
     const devices = await this.prisma.device.findMany({
       where: { retiredAt: null },
       omit: { signKey: false },
+      include: { room: { select: { currentGroupIds: true } } },
     });
     return {
       shouldUpdate: competition.shouldUpdateDevices,
       devices: devices.map((d) => ({
         espId: d.espId,
         signKey: d.signKey,
+        soundEnabled: isStationSoundEnabled(competition.soundEnabled, d),
       })),
       translations: getStationTranslations(),
       defaultLocale: competition.defaultLocale,
       fkmToken: competition.fkmToken,
       secureRfid: competition.secureRfid,
       soundEnabled: competition.soundEnabled,
+      // Sent with every status, so a station that missed a change still gets
+      // it when it connects. Null leaves each station on its own menu volume
+      buzzerVolume: competition.buzzerVolume,
       autoSetup: this.autoSetup,
     };
   }

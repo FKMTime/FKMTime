@@ -61,7 +61,7 @@ Clickable design mockups, for trying options before building them, live in
 | [SPEC-004](SPEC-004-attendance-tags.md) | Attendance tags: left early, replaced by, no-show for the day | Implemented |
 | [SPEC-005](SPEC-005-later-rounds-after-dnf-ruling.md) | Removing later-round results after a DNF ruling | Implemented |
 | [SPEC-006](SPEC-006-results-destinations.md) | Sending results where the WCA says, and running rounds in WCA integrated live results | Implemented |
-| [SPEC-007](SPEC-007-station-custom-round.md) | Stations running a different round from their room | Implemented |
+| [SPEC-007](SPEC-007-station-custom-round.md) | Stations running a different group from their room | Implemented |
 | [SPEC-008](SPEC-008-station-wifi-signal.md) | Station Wi-Fi signal on the Devices page | Implemented |
 | [SPEC-009](SPEC-009-live-device-logs.md) | Live device logs for admins | Implemented |
 | [SPEC-010](SPEC-010-station-last-error.md) | A station's last error, and how to fix it, on the Devices page | Implemented |
@@ -70,4 +70,4 @@ Clickable design mockups, for trying options before building them, live in
 | [SPEC-013](SPEC-013-group-delegate-access.md) | Delegate access for one group | Implemented |
 | [SPEC-015](SPEC-015-no-free-delegate-alert.md) | Warning when no delegate is free for a group | Implemented |
 | [SPEC-016](SPEC-016-stage-lead-rooms.md) | Stage leads for one room | Implemented |
-| [SPEC-017](SPEC-017-live-solving-forecast-and-records.md) | Live solving with avatars, a forecast, record tags and live penalties | Accepted |
+| [SPEC-017](SPEC-017-live-solving-forecast-and-records.md) | Live solving with avatars, a forecast, record tags and live penalties | Implemented |

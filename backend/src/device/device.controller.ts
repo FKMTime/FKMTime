@@ -22,7 +22,7 @@ import { DeviceType } from '../generated/prisma/client';
 import { DeviceService } from './device.service';
 import { DeviceLogService } from './deviceLog.service';
 import { DeviceDto } from './dto/device.dto';
-import { SetCustomRoundDto } from './dto/setCustomRound.dto';
+import { SetCustomGroupDto } from './dto/setCustomGroup.dto';
 import { SetTutorialDto } from './dto/setTutorial.dto';
 import { UploadFirmwareDto } from './dto/uploadFirmware.dto';
 
@@ -54,14 +54,14 @@ export class DeviceController {
     return this.deviceService.createDevice(data);
   }
 
-  // Before ':id', which would otherwise take "custom-round" as an id
+  // Before ':id', which would otherwise take "custom-group" as an id
   @UseGuards(AuthGuard('jwt'), DelegateGuard)
-  @Put('custom-round')
-  async setCustomRound(
-    @Body() data: SetCustomRoundDto,
+  @Put('custom-group')
+  async setCustomGroup(
+    @Body() data: SetCustomGroupDto,
     @GetUser() user: JwtAuthDto,
   ) {
-    return this.deviceService.setCustomRound(data, user.userId);
+    return this.deviceService.setCustomGroup(data, user.userId);
   }
 
   /** Starts or ends tutorial mode on a station (SPEC-012) */

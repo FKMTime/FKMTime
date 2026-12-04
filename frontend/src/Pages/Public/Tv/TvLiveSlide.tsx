@@ -7,8 +7,9 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/Components/ui/avatar";
 import useStationTimer from "@/hooks/useStationTimer";
 import { DNF_VALUE } from "@/lib/constants";
 import { droppedSolves, getForecast, solveSlots } from "@/lib/liveForecast";
-import { RecordLookup } from "@/lib/liveRecords";
+import { averageToBeat, RecordLookup, singleToBeat } from "@/lib/liveRecords";
 import {
+    describePendingPenalty,
     groupStationsByRoom,
     StationInfo,
     StationRoom,
@@ -85,9 +86,14 @@ const TvStationCard = ({ station, width, height, recordFor }: CardProps) => {
 
     const isLive =
         phase === "solving" || phase === "inspection" || phase === "finished";
-    const penalty = phase === "finished" ? station.pendingPenalty : null;
+    const penalty =
+        phase === "finished"
+            ? describePendingPenalty(station.pendingPenalty)
+            : null;
     const finishedTime =
-        displayTime != null ? displayTime + (penalty === 2 ? 200 : 0) : null;
+        displayTime != null
+            ? displayTime + (penalty?.addCentiseconds ?? 0)
+            : null;
     const time =
         phase === "inspection"
             ? displayInspection != null
@@ -98,7 +104,7 @@ const TvStationCard = ({ station, width, height, recordFor }: CardProps) => {
                   ? formatCs(displayTime)
                   : null
               : phase === "finished"
-                ? penalty === DNF_VALUE
+                ? penalty?.isDnf
                     ? "DNF"
                     : finishedTime != null
                       ? formatCs(finishedTime)
@@ -106,12 +112,13 @@ const TvStationCard = ({ station, width, height, recordFor }: CardProps) => {
                 : null;
     const round = station.round ?? null;
     const singleTag =
-        phase === "finished" && penalty !== DNF_VALUE && round
+        phase === "finished" && !penalty?.isDnf && round
             ? recordFor(
                   round.eventId,
                   "single",
                   finishedTime,
-                  station.countryIso2
+                  station.countryIso2,
+                  singleToBeat(round)
               )
             : null;
 
@@ -184,14 +191,12 @@ const TvStationCard = ({ station, width, height, recordFor }: CardProps) => {
                     <div className="flex h-[25cqh] items-center justify-center gap-[2cqh]">
                         {time && (
                             <span
-                                key={penalty ?? "none"}
+                                key={penalty?.label ?? "none"}
                                 className={cn(
                                     "font-bold leading-none tracking-[-0.02em] tabular-nums",
                                     timeSize(time),
-                                    penalty != null &&
-                                        penalty !== 0 &&
-                                        "penalty-in",
-                                    penalty === DNF_VALUE
+                                    penalty && "penalty-in",
+                                    penalty?.isDnf
                                         ? "text-destructive"
                                         : phase === "solving"
                                           ? "text-success"
@@ -203,9 +208,9 @@ const TvStationCard = ({ station, width, height, recordFor }: CardProps) => {
                                 {time}
                             </span>
                         )}
-                        {penalty === 2 && (
+                        {penalty && !penalty.isDnf && (
                             <span className="penalty-in rounded-[1cqh] bg-destructive-soft px-[2cqh] py-[0.5cqh] text-[8cqh] font-bold text-destructive">
-                                +2
+                                {penalty.label}
                             </span>
                         )}
                         {singleTag && (
@@ -265,7 +270,13 @@ const ForecastLine = ({ station, round, recordFor }: RoundProps) => {
             : forecast.kind === "projected"
               ? `~${resultToString(forecast.value)}`
               : resultToString(forecast.value);
-    const tag = recordFor(round.eventId, "average", best, station.countryIso2);
+    const tag = recordFor(
+        round.eventId,
+        "average",
+        best,
+        station.countryIso2,
+        averageToBeat(round)
+    );
     return (
         <span className="flex items-baseline gap-[2cqh] whitespace-nowrap">
             <span className="text-[7cqh] text-muted-foreground">Avg</span>
@@ -316,7 +327,8 @@ const SolvesLine = ({ station, round, recordFor }: RoundProps) => {
                               round.eventId,
                               "single",
                               value,
-                              station.countryIso2
+                              station.countryIso2,
+                              singleToBeat(round, index)
                           )
                         : null;
                 const isDropped = dropped.includes(index);

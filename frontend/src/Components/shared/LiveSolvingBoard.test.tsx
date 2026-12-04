@@ -153,4 +153,34 @@ describe("LiveSolvingBoard", () => {
         expect(within(card).getByText("10.42")).toBeTruthy();
         expect(within(card).getByText("11.15")).toBeTruthy();
     });
+
+    it("tags solves and an average below the competitor's personal best PR (SPEC-017)", () => {
+        render(
+            <LiveSolvingBoard
+                stations={[
+                    {
+                        ...station(1, "main"),
+                        personName: "Mira Quellbrook",
+                        serverReceivedAt: Date.now(),
+                        round: {
+                            eventId: "333",
+                            format: "a",
+                            attempts: [1210, 1030, 990, 1105],
+                            personalBest: { single: 1050, average: 1100 },
+                        },
+                    },
+                ]}
+                rooms={rooms}
+            />
+        );
+        const card = screen.getByRole("article", { name: /Station 1/ });
+        const solves = within(card).getByRole("list", { name: "Solves" });
+        // 10.30 beats 10.50, then 9.90 beats 10.30; 12.10 and 11.05 don't
+        const tagged = within(solves)
+            .getAllByText("PR")
+            .map((tag) => tag.closest("li")?.textContent);
+        expect(tagged).toEqual(["10.30PR", "9.90PR"]);
+        // BPA 10.42 is on PR pace for an 11.00 average; WPA 11.15 isn't
+        expect(within(card).getByTitle("On PR pace")).toBeTruthy();
+    });
 });

@@ -1,7 +1,9 @@
-# SPEC-007: Stations running a different round from their room
+# SPEC-007: Stations running a different group from their room
 
 - **Status:** Implemented
 - **Created:** 2026-11-13
+- **Revised:** 2026-12-02: stations are pointed at a group, not a round (see
+  *Decisions* 2 and 6)
 - **Related:** #513, [SPEC-002](SPEC-002-extras-for-all-attempts.md) (extras
   for all attempts so far, whose warning this answers),
   [SPEC-005](SPEC-005-later-rounds-after-dnf-ruling.md) (removed results),
@@ -30,13 +32,15 @@ running in its room.
 
 ## Goals
 
-- A delegate can point one or more stations at a chosen round. Those stations
-  take attempts only for that round, with the usual station flow (scan, inspect,
-  solve, judge signs). The rest of the room carries on with its own groups.
+- A delegate can point one or more stations at a chosen group. Those stations
+  behave exactly as if their room were running that group: they take attempts
+  only for its round, with the usual station flow (scan, inspect, solve, judge
+  signs), and attendance goes to that group. The rest of the room carries on
+  with its own groups.
 - The station goes back to its room when the delegate says so, and never on its
   own.
 - A station left on another round is hard to miss in the panel.
-- The scrambling device in the same room can scramble for that round.
+- The scrambling device in the same room can scramble for that group's round.
 - An attempt entered this way is the same as any other: same result, same
   checks (cutoff, time limit, cumulative limit, extras, removed results), same
   sending to WCA Live.
@@ -45,10 +49,7 @@ running in its room.
 
 ## Non-goals
 
-- Pointing a station at a single group. The round decides everything an attempt
-  needs (format, cutoff, limits, result), and the group is only used for
-  attendance. See *Which group is reported*.
-- A station taking both its room's groups and another round at once. See
+- A station taking both its room's groups and another group at once. See
   *Decisions*.
 - Attendance devices (`ATTENDANCE_SCRAMBLER`, `ATTENDANCE_RUNNER`). They record
   staff for the room's current group and keep doing so.
@@ -63,24 +64,32 @@ running in its room.
 
 ### Words
 
-The panel calls it **"Run a different round"** on a station, and **"Back to the
-room's round"** to clear it. In this spec, a station with the setting is
-*pointed at* a round; a station without it *follows its room*.
+The panel calls it **"Run a different group"** on a station, and **"Back to the
+room's group"** to clear it. In this spec, a station with the setting is
+*pointed at* a group; a station without it *follows its room*.
 
 ### Schema
 
-`Device` gains three nullable columns:
+`Device` has these nullable columns:
 
 ```prisma
 model Device {
   // …
-  /// The round this station takes attempts for instead of its room's groups,
-  /// e.g. "333-r1". Null while it follows its room.
+  /// The group this station takes attempts for instead of its room's groups,
+  /// e.g. "333-r1-g2". Null while it follows its room.
+  customGroupId      String?   @map("custom_group_id")
+  /// Before the revision: the round it was pointed at. Read only at boot
   customRoundId      String?   @map("custom_round_id")
+  /// When and by whom customGroupId was set
   customRoundSetAt   DateTime? @map("custom_round_set_at")
   customRoundSetById String?   @map("custom_round_set_by_id")
 }
 ```
+
+The set-at and set-by columns keep their first names, because a rename would
+lose their data (see AGENTS.md). At boot, a station still pointed at a round
+moves to that round's last group in the schedule, and `customRoundId` is
+cleared.
 
 Only `STATION` devices can have it. The attempt itself doesn't record that it
 came from a pointed station: its device, round and time already say everything,
@@ -89,40 +98,42 @@ and a pointed station is no different from any other for the result.
 ### API
 
 ```
-PUT /device/custom-round        (DelegateGuard)
+PUT /device/custom-group        (DelegateGuard)
 {
   "deviceIds": ["…", "…"],
-  "roundId": "333-r1"            // null: back to the room's round
+  "groupId": "333-r1-g2"         // null: back to the room's groups
 }
 → 200 { "updated": 2 }
 ```
 
-- `roundId` must be a round in the WCIF. `400` otherwise, and for a
-  head-to-head round once SPEC-001 is built.
+- `groupId` must be a group in the WCIF schedule. `400` otherwise, and for a
+  group of a head-to-head round.
 - Every id must be a station that isn't retired. `400` otherwise; nothing is
   changed.
-- Pointing a station at the round its room is already running is allowed. It
-  keeps that round when the room moves on, which is a reasonable way to keep one
+- Pointing a station at the group its room is already running is allowed. It
+  keeps that group when the room moves on, which is a reasonable way to keep one
   station back for redos.
 - After the update: clear those stations from the `stationsByEspId` cache, and
   call `appGateway.handleDeviceUpdated()` so open panels refetch.
 
-`GET /device` returns the three columns; the panel names the round from the
-WCIF it already has.
+`GET /device` returns the columns; the panel names the group from the WCIF it
+already has.
 
 ### What a pointed station accepts
 
-The rule lives in one helper, `getStationRounds(device)`, used by both station
-messages below:
+The rule lives in one helper, `getStationGroupIds(device)`, used by both
+station messages below:
 
-- **Pointed station:** exactly one round, `customRoundId`.
-- **Station following its room:** the rounds of `room.currentGroupIds`, as now.
+- **Pointed station:** exactly one group, `customGroupId`.
+- **Station following its room:** `room.currentGroupIds`, as before.
+
+The station's rounds are the rounds of those groups.
 
 #### `PersonInfo` (competitor card scanned)
 
-`PersonForDeviceService` builds `possibleGroups` from `getStationRounds` instead
-of `room.currentGroupIds`. For a pointed station that is one entry, so the
-station goes straight to that round, as it does today in a room running one
+`PersonForDeviceService` builds `possibleGroups` from `getStationGroupIds`
+instead of `room.currentGroupIds`. For a pointed station that is one entry, so
+the station goes straight to that group, as it does in a room running one
 group. The checks stay the same:
 
 - the competitor must have an assignment in the round or be registered for the
@@ -143,13 +154,14 @@ That would file a solve started before the delegate changed the setting in the
 wrong round. So `enterAttempt` changes to:
 
 1. Take the round from `data.groupId` when it is sent.
-2. If that round is one of `getStationRounds(device)`, use it.
+2. If that round is one of the station's rounds, use it.
 3. Otherwise refuse with a new translation, `stationRoundChanged` ("Round
    changed, call the delegate"), `status: 409`, `shouldResetTime: false`. The
    station keeps the time; the delegate either points the station back or
    enters the time from the panel.
 4. When `groupId` isn't sent (an older connector), fall back to today's rule for
-   a station following its room, and to `customRoundId` for a pointed station.
+   a station following its room, and to its group's round for a pointed
+   station.
 
 The comparison is by round, not group, so a room that moves from group 2 to
 group 3 of the same round mid-solve still files the attempt as before. For a
@@ -163,39 +175,31 @@ cutoff, limits, sending.
 
 #### Which group is reported
 
-Several places need a group id even though the round decides the attempt: the
-station's `group_id`, `CurrentTimeInfo` for live solving, and attendance. For a
-pointed station, the group is:
-
-- the competitor's own group in that round, from their WCIF assignment;
-- otherwise the round's last group in the schedule.
-
-The competitor isn't known when the station is idle, so live solving gets the
-group only once a card is scanned, as now.
+A pointed station reports its group everywhere a group is needed: the
+station's `group_id`, `CurrentTimeInfo` for live solving, and attendance. As in
+a room, a competitor from another group of the same round can still compete
+there; the group is the station's, not the competitor's.
 
 ### Attendance and staffing
 
-An attempt at a pointed station is for a group that has already happened, so it
-mustn't add anyone to that group's attendance who wasn't there:
+A pointed station records attendance as a station in a room running its group
+would:
 
-- **Competitor:** marked present in their own group of the round when they have
-  one (usually already present). With no assignment in the round, nothing is
-  marked.
-- **Judge:** not marked. The judge is usually staffing the room's current group,
-  and adding them to an old group as an unassigned judge would only show up as
-  noise ("Unassigned") on that group's attendance.
-- **Scrambler:** the scrambling device doesn't record attendance today, and
-  doesn't start to.
+- **Competitor:** marked present in the station's group.
+- **Judge:** marked present as judging in the station's group.
+- **Scrambler:** the scrambling device doesn't record attendance, and doesn't
+  start to.
 
-The attempt still records its judge and scrambler, so nothing about who did what
-is lost.
+The delegate picks the group, so they decide where these land. For a late
+extra, the panel suggests the competitor's own group of that round (see
+*Frontend*), so the competitor isn't counted in a group they weren't in.
 
 ### Automatic group change
 
 The automatic group change checks each room's own round: whether its group is
 over by the schedule or quiet for five minutes, and whether every result of that
-round is in. Attempts at a pointed station are for another round, so they
-neither finish nor hold back the room's group, and nothing changes here.
+round is in. Attempts at a pointed station count only for its own round, so
+they don't finish the room's group, and nothing changes here.
 
 The rule from SPEC-002 stays: in the last group of a round, an attempt waiting
 for an extra still blocks the automatic change. Pointing a station is the way to
@@ -225,20 +229,21 @@ normal scrambles of a fresh set in fresh-set mode.
 Plain task language; the delegate never sees `customRoundId`.
 
 **Devices page.** Each station row shows a badge when it is pointed:
-"Running 3x3 R1 · since 14:05". For a delegate, the row's ⋮ menu has "Run a
-different round…" and, when pointed, "Back to the room's round".
+"Running 3x3 R1 G2 · since 14:05". For a delegate, the row's ⋮ menu has "Run a
+different group…" and, when pointed, "Back to the room's group".
 
-**"Run a different round" modal.** A round picker listing every round, and every
-station in use as a checkbox, grouped by room, with the one it was opened from
-ticked, so several can be pointed at once. A station already pointed says which
-round it is on. A line says what happens: "Station 3 will only take attempts
-for 3x3x3 Cube, Round 1. Other stations carry on with their room's groups." The
-round starts empty unless the opener passes one (the extras modal does, and so
-does a station already pointed).
+**"Run a different group" modal.** The group picker from Attendance (event,
+round, then group), and every station in use as a checkbox, grouped by room,
+with the one it was opened from ticked, so several can be pointed at once. A
+station already pointed says which group it is on. A line says what happens:
+"Station 3 will only take attempts for 3x3x3 Cube, Round 1, Group 2. Other
+stations carry on with their room's groups." The group starts empty unless the
+opener passes one (the extras modal does, and so does a station already
+pointed).
 
 **Home, room card.** Below the room's current group, a line per pointed station
-in the room: "Station 3 is running 3x3x3 Cube R1", with "Back to the room's
-round" next to it. This is where a station left behind is spotted, since the
+in the room: "Station 3 is running 3x3x3 Cube · Round 1 · Group 2", with
+"Back to the room's group" next to it. This is where a station left behind is spotted, since the
 home page is open all day. A pointed station in a room with no group running is
 still listed.
 
@@ -251,11 +256,14 @@ once a card is scanned. `groupStationsByRoom` still groups it under its room.
 **Extras modals (SPEC-002).** The warning "The next round has started. Stations
 can't take these attempts…" becomes "The next round has started. Run this round
 on a station to take these attempts, and make any change to who advanced in WCA
-Live.", with "Run this round on a station" opening the modal above with the
-round filled in. The hint about generating a set in the last group is about
+Live.", with "Run this round on a station" opening the modal above on the
+competitor's own group of that round, or the round's last group when they have
+none. The hint about generating a set in the last group is about
 scrambles and stays as it is.
 
-**Station tester.** Unchanged; it already sends `groupId`.
+**Station tester.** "Fill with results" points its filler station at the group
+it fills; for a whole round, at the round's first group, since a station takes
+solves from any group of its round.
 
 ### Station reconnects and a flaky network
 
@@ -266,11 +274,12 @@ doesn't cache rounds, so nothing there goes stale.
 
 ## Acceptance criteria
 
-- [ ] `PUT /device/custom-round` sets and clears the round on several stations
-      in one call, requires a delegate, and returns `400` for an unknown round,
-      a retired device or a device that isn't a station, changing nothing.
-- [ ] A station pointed at 333-r1 in a room running pyram-r1-g2 offers only
-      333-r1 at the card scan, and the attempt is stored in the competitor's
+- [ ] `PUT /device/custom-group` sets and clears the group on several stations
+      in one call, requires a delegate, and returns `400` for an unknown group,
+      a round id without a group, a retired device or a device that isn't a
+      station, changing nothing.
+- [ ] A station pointed at 333-r1-g2 in a room running pyram-r1-g2 offers only
+      333-r1-g2 at the card scan, and the attempt is stored in the competitor's
       333-r1 result, as the next attempt or the next extra.
 - [ ] The other stations in that room keep taking attempts for pyram-r1-g2.
 - [ ] A pointed station gives `noAttemptsLeft` to a competitor with nothing left
@@ -278,32 +287,36 @@ doesn't cache rounds, so nothing there goes stale.
       `competitorRemovedFromRound` for a removed result.
 - [ ] Cutoff, time limit and cumulative limit apply on a pointed station as on a
       normal one.
-- [ ] A solve started before the station was pointed (or pointed back) is
-      refused with `stationRoundChanged` and the station keeps the time.
+- [ ] A solve started before the station was pointed (or pointed back) at
+      another round is refused with `stationRoundChanged` and the station keeps
+      the time.
 - [ ] A station following its room still files an attempt sent with a group id
       of the room's previous group in the same round.
 - [ ] A solve without `groupId` is filed in the station's round, pointed or not.
-- [ ] An attempt at a pointed station marks the competitor present only in their
-      own group of that round, and doesn't mark the judge.
+- [ ] An attempt at a pointed station marks the competitor and the judge
+      present in the station's group.
 - [ ] Attempts at a pointed station don't affect the automatic group change of
       its room, which only looks at the room's own round.
 - [ ] The scrambling device in the station's room enables "Scramble" for the
-      pointed round and shows "Running at Station 3"; in another room it
-      doesn't.
+      pointed group's round and shows "Running at Station 3"; in another room
+      it doesn't.
 - [ ] The Devices page shows the badge and both actions, and the modal points
       several stations of a room at once.
 - [ ] The home room card lists each pointed station with "Back to the room's
-      round", including in a room with no group running.
+      group", including in a room with no group running.
 - [ ] The live solving board shows the pointed station's round on its tile.
 - [ ] The SPEC-002 "next round has started" warning offers "Run this round on a
-      station" with the round filled in.
+      station" on the competitor's own group.
+- [ ] A station pointed at a round before the revision moves to that round's
+      last group at boot.
 - [ ] A station that reconnects keeps its setting.
 - [ ] Rooms with no pointed stations behave as before.
 
 ## Rollout
 
 - Three nullable columns on `Device`, applied by `prisma db push` on start. Only
-  adds to the schema; the seed data needs no change.
+  adds to the schema; the seed data needs no change. The revision to groups
+  adds `custom_group_id` and keeps the old columns (see *Schema*).
 - Backend and frontend ship together. Station firmware and the micro-connector
   don't change, and an older connector that doesn't pass `groupId` falls back
   as described in *`EnterAttempt`*.
@@ -313,41 +326,46 @@ doesn't cache rounds, so nothing there goes stale.
   locale travels in one websocket frame, and the firmware drops a frame over
   8192 bytes. Sending all texts, this message pushed that frame to 8210 bytes,
   and stations then never learned whether they were added.
-- Revert: clear `customRoundId` on every station first, so no station is left
+- Revert: clear `customGroupId` on every station first, so no station is left
   pointed by code that no longer reads it, then remove the columns. The change
   to refuse solves from a round the room has left can be reverted on its own.
 - Update the user docs at fkmtime.github.io: a short "Late extras" section
-  pointing to "Run a different round".
+  pointing to "Run a different group".
 
 ## Decisions
 
-1. **Point a whole station at a round, in the backend.** Stations already get
+1. **Point a whole station, in the backend.** Stations already get
    their round from the backend at each card scan, so pointing one is a backend
    setting and the protocol doesn't change. Rejected: a round picker on the
    station (firmware change, and judges shouldn't be choosing rounds) and
    setting it per competitor ("this competitor's next attempt goes to R1 at any
    station"), which is invisible on the floor and makes every station
    ambiguous.
-2. **A round, not a group.** The round decides the attempt; the group only feeds
-   attendance and is worked out from the competitor. Rejected: pointing at a
-   group (the delegate would have to know which group a late competitor was in,
-   for no gain).
+2. **A group, not a round** (revised 2026-12-02). A pointed station behaves
+   exactly like a room running that group, so there is one rule for which
+   group a station reports, and attendance lands where the delegate chose.
+   The round still decides the attempt. The delegate rarely has to know a late
+   competitor's group: the extras modal opens on it. Previously: a round, with
+   the group worked out from the competitor's assignment, or the round's last
+   group. That put a pointed station on rules of its own and hid from the
+   delegate which group it recorded.
 3. **Delegates set it.** Like extras, it follows a delegate's ruling. Admins can
    too, as with every `DelegateGuard`. Organizers, who manage devices, can't
-   change which round a station times.
+   change which group a station times.
 4. **A pointed station replaces its room's groups.** It takes only the chosen
-   round. Rejected: adding the round to the room's groups (a station in a room
-   running one group would offer two rounds at every card scan, and the
+   group. Rejected: adding the group to the room's groups (a station in a room
+   running one group would offer two groups at every card scan, and the
    firmware asks the competitor to pick, which invites the wrong round).
 5. **A station goes back to its room only when a delegate says so.** The home
    room card makes a station left behind hard to miss. Rejected: going back
    once the round has nothing waiting and every result is in (a station could
    switch mid-redo if an incident is resolved and reopened) and going back at
    the end of the competition day.
-6. **The judge isn't marked present for attempts at a pointed station.** The
-   attempt still records who judged. Rejected: marking the judge as unassigned
-   in the competitor's group of that round (noise on a group that already
-   happened, for a judge who is usually staffing the room's current group).
+6. **The judge is marked present in the pointed station's group** (revised
+   2026-12-02), as in a room running it. Previously the judge wasn't marked,
+   to keep noise off a group that had already happened. With the group chosen
+   by the delegate, the station is running that group, and its judge is part
+   of it.
 7. **Refuse a solve from a round the station no longer takes, for every
    station.** Pointed stations need it, so changing the setting mid-solve is
    safe, and the same check stops a solve started before a room changed round

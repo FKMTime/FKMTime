@@ -28,6 +28,7 @@ import { useSocketRoom } from "@/hooks/useSocketRoom";
 import { useToast } from "@/hooks/useToast";
 import { activityCodeToName } from "@/lib/activities";
 import { competitionAtom } from "@/lib/atoms";
+import { getLastEnteredAttempt } from "@/lib/attempt";
 import {
     h2hRoundQuery,
     invalidateH2hExportChecks,
@@ -62,6 +63,14 @@ import RankingTab from "./H2h/RankingTab";
 import ScramblePlanTab from "./H2h/ScramblePlanTab";
 
 type Order = "ranking" | "latest";
+
+/** When the result's last attempt was entered; never for one without attempts */
+const lastEnteredAt = (result: Result) => {
+    const attempt = getLastEnteredAttempt(result.attempts);
+    return attempt
+        ? new Date(attempt.createdAt ?? attempt.solvedAt).getTime()
+        : -Infinity;
+};
 
 /** A head-to-head round's tabs (SPEC-001) */
 type H2hTab = "bracket" | "matches" | "ranking" | "scrambles" | "results";
@@ -253,12 +262,12 @@ const Results = () => {
         ? rankH2hResults(results, h2hView?.bracket?.entrants ?? [])
         : null;
     const ranked = h2hRanked ?? rankResults(results, maxAttempts, format);
+    // Latest: the attempt entered last first. A penalty changed afterwards
+    // isn't a new attempt, so it doesn't move the row.
     const rows =
         order === "latest"
             ? [...ranked].sort(
-                  (a, b) =>
-                      new Date(b.result.updatedAt).getTime() -
-                      new Date(a.result.updatedAt).getTime()
+                  (a, b) => lastEnteredAt(b.result) - lastEnteredAt(a.result)
               )
             : ranked;
 
@@ -390,7 +399,9 @@ const Results = () => {
                                     <ResultsTable
                                         rows={rows}
                                         maxAttempts={maxAttempts}
-                                        onDeleted={refreshResults}
+                                        format={format}
+                                        onChanged={refreshResults}
+                                        showLastEntered={order === "latest"}
                                         live={liveTable}
                                         stageReached={
                                             h2hRanked

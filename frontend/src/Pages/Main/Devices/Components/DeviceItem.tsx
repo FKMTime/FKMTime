@@ -17,13 +17,13 @@ import SignalIcon from "@/Components/Icons/SignalIcon";
 import StationErrorIcon from "@/Components/Icons/StationErrorIcon";
 import PointedStationBadge from "@/Components/shared/PointedStationBadge";
 import RowActions from "@/Components/shared/RowActions";
-import RunDifferentRoundModal from "@/Components/shared/RunDifferentRoundModal";
+import RunDifferentGroupModal from "@/Components/shared/RunDifferentGroupModal";
 import TutorialStationBadge from "@/Components/shared/TutorialStationBadge";
 import { TableCell, TableRow } from "@/Components/ui/table";
 import { useConfirm } from "@/hooks/useConfirm";
 import { useStationTutorial } from "@/hooks/useStationTutorial";
 import { useToast } from "@/hooks/useToast";
-import { deleteDevice, restoreDevice, setStationsRound } from "@/lib/devices";
+import { deleteDevice, restoreDevice, setStationsGroup } from "@/lib/devices";
 import { Device, DeviceType } from "@/lib/interfaces";
 import { isAdmin, isDelegate } from "@/lib/permissions";
 import { isInTutorial } from "@/lib/tutorial";
@@ -106,7 +106,7 @@ const DeviceItem = ({
     };
 
     const handleBackToRoom = async () => {
-        const status = await setStationsRound([device.id], null);
+        const status = await setStationsGroup([device.id], null);
         if (status === 200) {
             fetchData();
         } else {
@@ -140,16 +140,16 @@ const DeviceItem = ({
                     hidden: !canRunTutorial || !inTutorial,
                 },
                 {
-                    label: "Run a different round…",
+                    label: "Run a different group…",
                     icon: Route,
                     onSelect: () => setIsRoundOpen(true),
                     hidden: !canPoint,
                 },
                 {
-                    label: "Back to the room's round",
+                    label: "Back to the room's group",
                     icon: Undo2,
                     onSelect: handleBackToRoom,
-                    hidden: !canPoint || !device.customRoundId,
+                    hidden: !canPoint || !device.customGroupId,
                 },
                 {
                     label: "View logs",
@@ -184,14 +184,14 @@ const DeviceItem = ({
                 device={device}
             />
             {canPoint && (
-                <RunDifferentRoundModal
+                <RunDifferentGroupModal
                     isOpen={isRoundOpen}
                     onClose={() => {
                         fetchData();
                         setIsRoundOpen(false);
                     }}
                     initialStationIds={[device.id]}
-                    initialRoundId={device.customRoundId ?? undefined}
+                    initialGroupId={device.customGroupId ?? undefined}
                 />
             )}
             {/* Mounted only while open, so rows don't each listen for log events */}
@@ -204,9 +204,9 @@ const DeviceItem = ({
             )}
         </>
     );
-    const pointedBadge = device.customRoundId && !device.retiredAt && (
+    const pointedBadge = device.customGroupId && !device.retiredAt && (
         <PointedStationBadge
-            roundId={device.customRoundId}
+            groupId={device.customGroupId}
             since={device.customRoundSetAt}
         />
     );

@@ -57,6 +57,29 @@ export const getGroupsByRoundId = (roundId: string, wcif: Competition) => {
     );
 };
 
+/**
+ * The group a redo for this competitor belongs to: their own group in the
+ * round, else the round's last group (SPEC-007)
+ */
+export const getRedoGroupId = (
+    roundId: string,
+    registrantId: number | undefined,
+    wcif: Competition
+): string => {
+    const groups = getGroupsByRoundId(roundId, wcif);
+    const person = wcif.persons.find((p) => p.registrantId === registrantId);
+    const ownGroup = person?.assignments
+        ?.filter((a) => a.assignmentCode === "competitor")
+        .map((a) => groups.find((group) => group.id === a.activityId))
+        .find((group) => group !== undefined);
+    const groupNumber = (code: string) => Number(code.split("-g")[1]);
+    const lastGroup = groups
+        .map((group) => group.activityCode)
+        .sort((a, b) => groupNumber(a) - groupNumber(b))
+        .at(-1);
+    return ownGroup?.activityCode ?? lastGroup ?? `${roundId}-g1`;
+};
+
 export const getActivityName = (activity: Activity) => {
     return activity.activityCode.startsWith("other")
         ? activity.name
