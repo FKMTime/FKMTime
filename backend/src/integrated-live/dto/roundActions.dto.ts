@@ -1,9 +1,10 @@
 import { IsArray, IsInt, IsString } from 'class-validator';
 
-export class RemoveNoShowsDto {
+export class QuitCompetitorsDto {
+  /** The IDs on the competitors' scorecards */
   @IsArray()
   @IsInt({ each: true })
-  registrationIds: number[];
+  registrantIds: number[];
 }
 
 export class WithdrawDto {

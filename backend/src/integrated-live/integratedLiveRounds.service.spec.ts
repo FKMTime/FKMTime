@@ -149,7 +149,9 @@ describe('IntegratedLiveRoundsService', () => {
         ),
         findMany: jest.fn(async ({ where }) =>
           persons.filter((p) =>
-            where.wcaRegistrationId.in.includes(p.wcaRegistrationId),
+            where.registrantId
+              ? where.registrantId.in.includes(p.registrantId)
+              : where.wcaRegistrationId.in.includes(p.wcaRegistrationId),
           ),
         ),
       },
@@ -401,7 +403,12 @@ describe('IntegratedLiveRoundsService', () => {
     beforeEach(() => {
       rounds = [{ id: '333-r1', state: 'open' }];
       persons = [
-        { id: 'p-absent', name: 'Absent Example', wcaRegistrationId: 201 },
+        {
+          id: 'p-absent',
+          name: 'Absent Example',
+          registrantId: 7,
+          wcaRegistrationId: 201,
+        },
         { id: 'p-late', name: 'Late Example', wcaRegistrationId: 202 },
         { id: 'p-came', name: 'Came Example', wcaRegistrationId: 203 },
       ];
@@ -437,6 +444,7 @@ describe('IntegratedLiveRoundsService', () => {
               personId: 'p-absent',
               name: 'Absent Example',
               registrationId: 201,
+              registrantId: 7,
             },
           ],
         },
@@ -471,42 +479,6 @@ describe('IntegratedLiveRoundsService', () => {
 
       const [round] = await service.getNoShows();
       expect(round.competitors.map((c) => c.registrationId)).toEqual([201]);
-    });
-
-    it('removes the ticked ones in one call, with nobody moving up', async () => {
-      await expect(service.removeNoShows('333-r1', [201])).resolves.toEqual(
-        expect.objectContaining({ ok: true }),
-      );
-
-      const [url, init] = connection.authorizedFetch.mock.calls.find(
-        ([calledUrl]) => String(calledUrl).endsWith('/bulk_quit'),
-      );
-      expect(url).toMatch(/\/rounds\/333-r1\/bulk_quit$/);
-      expect(init.method).toBe('DELETE');
-      expect(JSON.parse(init.body as string)).toEqual({
-        registration_ids: [201],
-      });
-    });
-
-    it.each([
-      ['someone who came late', [202]],
-      ['someone unknown', [999]],
-      ['a mix', [201, 202]],
-      ['nobody', []],
-    ])('refuses to remove %s', async (_, ids) => {
-      const result = await service.removeNoShows('333-r1', ids);
-
-      expect(result.ok).toBe(false);
-      expect(calls()).not.toContain('DELETE /rounds/333-r1/bulk_quit');
-    });
-
-    it('refuses while the round is paused', async () => {
-      rooms = [{ currentGroupIds: [], startedGroupIds: ['333-r1-g1'] }];
-
-      const result = await service.removeNoShows('333-r1', [201]);
-
-      expect(result.ok).toBe(false);
-      expect(calls()).not.toContain('DELETE /rounds/333-r1/bulk_quit');
     });
   });
 
@@ -884,6 +856,34 @@ describe('IntegratedLiveRoundsService', () => {
       expect(JSON.parse(init.body as string)).toEqual({});
     });
 
+    it('asks nobody about a next in line in a first round', async () => {
+      rounds = [{ id: '333-r1', state: 'open' }];
+
+      await expect(
+        service.previewWithdrawal('333-r1', 'p-anna'),
+      ).resolves.toMatchObject({ roundOpen: true, firstRound: true, next: [] });
+      expect(calls().some((c) => c.includes('next_if_quit'))).toBe(false);
+    });
+
+    it('removes someone from a first round with nobody taking their place', async () => {
+      rounds = [{ id: '333-r1', state: 'open' }];
+
+      const result = await service.withdraw('333-r1', 'p-anna', []);
+
+      const [url, init] = connection.authorizedFetch.mock.calls[0];
+      expect(url).toMatch(/\/rounds\/333-r1\/201$/);
+      expect(init.method).toBe('DELETE');
+      expect(JSON.parse(init.body as string)).toEqual({});
+      expect(result).toMatchObject({ ok: true, replacements: [] });
+    });
+
+    it('refuses a replacement in a first round', async () => {
+      const result = await service.withdraw('333-r1', 'p-anna', [301]);
+
+      expect(result).toMatchObject({ ok: false });
+      expect(connection.authorizedFetch).not.toHaveBeenCalled();
+    });
+
     it('asks again when the WCA has a different next in line', async () => {
       responses['DELETE /rounds/333-r2/201'] = {
         status: 400,
@@ -901,6 +901,117 @@ describe('IntegratedLiveRoundsService', () => {
         changed: true,
         next: [{ registrationId: 302, personId: null }],
       });
+    });
+  });
+
+  describe('roster and quitting by ID', () => {
+    const anna = {
+      id: 'p-anna',
+      name: 'Anna Example',
+      registrantId: 1,
+      wcaRegistrationId: 201,
+    };
+    const jan = {
+      id: 'p-jan',
+      name: 'Jan Example',
+      registrantId: 2,
+      wcaRegistrationId: 301,
+    };
+    const ola = {
+      id: 'p-ola',
+      name: 'Ola Example',
+      registrantId: 3,
+      wcaRegistrationId: 401,
+    };
+
+    beforeEach(() => {
+      rounds = [{ id: '333-r1', state: 'open' }];
+      persons = [anna, jan, ola];
+      activities = [
+        { personId: 'p-anna', groupId: '333-r1-g1' },
+        { personId: 'p-jan', groupId: '333-r1-g1' },
+        { personId: 'p-ola', groupId: '333-r1-g2' },
+      ];
+      previousResults = [
+        {
+          personId: 'p-jan',
+          person: jan,
+          attempts: [{ value: 1000 }],
+          isDoubleChecked: false,
+          removedAt: null,
+        },
+      ];
+      // Ola was quit already: no longer in the WCA's round
+      responses['GET /rounds/333-r1'] = {
+        status: 200,
+        body: {
+          results: [
+            { registration_id: 201, attempts: [] },
+            { registration_id: 301, attempts: [{ result: 1000 }] },
+            { registration_id: 999, attempts: [] },
+          ],
+          competitors: [{ id: 999, name: 'Wca Only' }],
+        },
+      };
+    });
+
+    it('lists who is in the round, who was quit, and their attempts', async () => {
+      const roster = await service.getRoster('333-r1');
+
+      expect(roster).toEqual([
+        expect.objectContaining({
+          registrantId: 1,
+          inRound: true,
+          attempts: 0,
+          wcaAttempts: 0,
+        }),
+        expect.objectContaining({
+          registrantId: 2,
+          inRound: true,
+          attempts: 1,
+          doubleChecked: false,
+        }),
+        expect.objectContaining({ registrantId: 3, inRound: false }),
+        expect.objectContaining({
+          personId: null,
+          name: 'Wca Only',
+          inRound: true,
+        }),
+      ]);
+    });
+
+    it('quits by scorecard ID in one call, with nobody moving up', async () => {
+      const result = await service.quitCompetitors('333-r1', [1]);
+
+      expect(result).toMatchObject({ ok: true });
+      const [url, init] = connection.authorizedFetch.mock.calls.find(
+        ([, request]) => request?.method === 'DELETE',
+      );
+      expect(url).toMatch(/\/rounds\/333-r1\/bulk_quit$/);
+      expect(JSON.parse(init.body as string)).toEqual({
+        registration_ids: [201],
+      });
+    });
+
+    it('quits nobody when anyone typed has attempts, is already out, or is unknown', async () => {
+      const result = await service.quitCompetitors('333-r1', [1, 2, 3, 77]);
+
+      expect(result).toMatchObject({ ok: false });
+      expect(result.refused).toEqual([
+        { registrantId: 2, name: 'Jan Example', reason: 'Has attempts' },
+        { registrantId: 3, name: 'Ola Example', reason: 'Not in the round' },
+        { registrantId: 77, name: null, reason: 'No competitor with this ID' },
+      ]);
+      expect(calls().some((c) => c.startsWith('DELETE'))).toBe(false);
+    });
+
+    it("refuses while the round isn't open", async () => {
+      rounds[0].state = 'ready';
+
+      await expect(
+        service.quitCompetitors('333-r1', [1]),
+      ).resolves.toMatchObject({ ok: false });
+      expect(calls().some((c) => c.startsWith('DELETE'))).toBe(false);
     });
   });
 

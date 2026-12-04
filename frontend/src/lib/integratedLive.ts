@@ -5,7 +5,9 @@ import {
     IntegratedLiveConnectionStatus,
     IntegratedLiveNoShows,
     IntegratedLiveProblems,
+    IntegratedLiveQuitRefusal,
     IntegratedLiveRegistrationRules,
+    IntegratedLiveRosterEntry,
     IntegratedLiveRound,
     IntegratedLiveRoundDetails,
     IntegratedLiveScoretakers,
@@ -93,6 +95,51 @@ export const integratedLiveAddableQuery = queryFamily((roundId) =>
     )
 );
 
+/** Who is in the round, who was quit, and what is left to double check */
+export const integratedLiveRosterQuery = queryFamily((roundId) =>
+    backendQuery<IntegratedLiveRosterEntry[] | null>(
+        `competition/integrated-live/rounds/${roundId}/roster`
+    )
+);
+
+export type RosterStatus = "quit" | "noAttempts" | "toCheck" | "checked";
+
+/** Where a competitor stands in the round, as the double check groups them */
+export const rosterStatus = (entry: IntegratedLiveRosterEntry): RosterStatus =>
+    !entry.inRound
+        ? "quit"
+        : entry.attempts === 0 && entry.wcaAttempts === 0
+          ? "noAttempts"
+          : entry.doubleChecked
+            ? "checked"
+            : "toCheck";
+
+/**
+ * Quits competitors by the IDs on their scorecards, nobody moving up. All or
+ * nothing: refused lists anyone who can't be quit, and then nobody is.
+ */
+export const quitIntegratedLiveCompetitors = async (
+    roundId: string,
+    registrantIds: number[]
+): Promise<{
+    ok: boolean;
+    message: string;
+    refused: IntegratedLiveQuitRefusal[];
+}> => {
+    const response = await backendRequest(
+        `competition/integrated-live/rounds/${roundId}/quit`,
+        "POST",
+        true,
+        { registrantIds }
+    );
+    const data = await response.json().catch(() => ({}));
+    return {
+        ok: response.ok && data.ok !== false,
+        message: data.message ?? "Something went wrong",
+        refused: data.refused ?? [],
+    };
+};
+
 const roundAction = async (
     path: string,
     method: string,
@@ -142,9 +189,6 @@ export const invalidateIntegratedLiveRounds = () =>
 export const integratedLiveNoShowsQuery = backendQuery<IntegratedLiveNoShows[]>(
     "competition/integrated-live/rounds/no-shows"
 );
-
-export const removeNoShows = (roundId: string, registrationIds: number[]) =>
-    roundAction(`${roundId}/no-shows`, "POST", { registrationIds });
 
 export const clearIntegratedLiveRound = (roundId: string) =>
     roundAction(`${roundId}/clear`, "POST");

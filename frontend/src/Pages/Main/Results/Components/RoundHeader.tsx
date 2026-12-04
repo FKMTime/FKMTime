@@ -9,6 +9,7 @@ import {
 import { Link, useNavigate } from "react-router-dom";
 
 import ClearRoundModal from "@/Components/IntegratedLive/ClearRoundModal";
+import QuitCompetitorsModal from "@/Components/IntegratedLive/QuitCompetitorsModal";
 import RowActions from "@/Components/shared/RowActions";
 import { Button } from "@/Components/ui/button";
 import { useConfirm } from "@/hooks/useConfirm";
@@ -158,6 +159,11 @@ const RoundHeader = ({
             <ClearRoundModal
                 isOpen={integratedLive.isClearOpen}
                 onClose={integratedLive.closeClear}
+                roundId={roundId}
+            />
+            <QuitCompetitorsModal
+                isOpen={integratedLive.isQuitOpen}
+                onClose={integratedLive.closeQuit}
                 roundId={roundId}
             />
         </>

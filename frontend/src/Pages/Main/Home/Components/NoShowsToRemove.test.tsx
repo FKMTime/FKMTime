@@ -8,15 +8,21 @@ import { renderWithQueryClient } from "@/test/queryClient";
 import NoShowsToRemove from "./NoShowsToRemove";
 
 const fetchNoShows = vi.hoisted(() => vi.fn());
-const remove = vi.hoisted(() => vi.fn());
 
 vi.mock("@/lib/integratedLive", () => ({
     integratedLiveNoShowsQuery: {
         key: "competition/integrated-live/rounds/no-shows",
         fetch: fetchNoShows,
     },
-    removeNoShows: remove,
-    invalidateIntegratedLiveRounds: vi.fn(),
+}));
+vi.mock("@/Components/IntegratedLive/QuitCompetitorsModal", () => ({
+    default: ({
+        isOpen,
+        initialIds,
+    }: {
+        isOpen: boolean;
+        initialIds: number[];
+    }) => (isOpen ? <p>Quitting {initialIds.join(", ")}</p> : null),
 }));
 vi.mock("@/lib/activities", () => ({
     activityCodeToName: (id: string) => id,
@@ -26,10 +32,9 @@ describe("NoShowsToRemove", () => {
     beforeEach(() => {
         clearQueryCache();
         fetchNoShows.mockReset();
-        remove.mockReset();
     });
 
-    it("removes the ticked competitors, leaving out anyone unticked", async () => {
+    it("opens the quit list with the no-shows on it", async () => {
         fetchNoShows.mockResolvedValue([
             {
                 roundId: "333-r1",
@@ -38,28 +43,26 @@ describe("NoShowsToRemove", () => {
                         personId: "a",
                         name: "Absent Example",
                         registrationId: 201,
+                        registrantId: 1,
                     },
                     {
                         personId: "b",
                         name: "Late Example",
                         registrationId: 202,
+                        registrantId: 2,
                     },
                 ],
             },
         ]);
-        remove.mockResolvedValue({ ok: true, message: "1 removed" });
         renderWithQueryClient(<NoShowsToRemove />);
 
         expect(
             await screen.findByText("2 competitors didn't come to 333-r1")
         ).toBeTruthy();
         await userEvent.click(
-            screen.getByRole("checkbox", { name: "Late Example" })
-        );
-        await userEvent.click(
-            screen.getByRole("button", { name: /Remove from 333-r1/ })
+            screen.getByRole("button", { name: "Quit no-shows" })
         );
 
-        expect(remove).toHaveBeenCalledWith("333-r1", [201]);
+        expect(screen.getByText("Quitting 1, 2")).toBeTruthy();
     });
 });

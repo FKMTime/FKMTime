@@ -11,15 +11,16 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 
 import ClearRoundModal from "@/Components/IntegratedLive/ClearRoundModal";
-import NoShowsChecklist from "@/Components/IntegratedLive/NoShowsChecklist";
-import WithdrawFromRoundModal from "@/Components/IntegratedLive/WithdrawFromRoundModal";
-import { Modal } from "@/Components/Modal";
+import QuitCompetitorsModal from "@/Components/IntegratedLive/QuitCompetitorsModal";
 import RowActions from "@/Components/shared/RowActions";
 import { StatusTone } from "@/Components/shared/status";
 import { StatusBadge } from "@/Components/shared/StatusBadge";
 import { Button } from "@/Components/ui/button";
 import { Card } from "@/Components/ui/card";
-import { useIntegratedLiveRoundActions } from "@/hooks/useIntegratedLiveRoundActions";
+import {
+    QUIT_LABEL,
+    useIntegratedLiveRoundActions,
+} from "@/hooks/useIntegratedLiveRoundActions";
 import { useLiveQuery } from "@/hooks/useLiveQuery";
 import { activityCodeToName } from "@/lib/activities";
 import { competitionAtom } from "@/lib/atoms";
@@ -29,8 +30,6 @@ import { IntegratedLiveNoShows, IntegratedLiveRound } from "@/lib/interfaces";
 import { isDelegate } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
 import AddCompetitorToRoundModal from "@/Pages/Main/Results/Components/AddCompetitorToRoundModal";
-
-import ChooseWithdrawingModal from "./ChooseWithdrawingModal";
 
 const STATES: Record<string, { label: string; tone: StatusTone }> = {
     pending: { label: "Not open yet", tone: "neutral" },
@@ -52,9 +51,8 @@ interface RoundCardProps {
 const RoundCard = ({ round, noShows }: RoundCardProps) => {
     const competition = useAtomValue(competitionAtom);
     const actions = useIntegratedLiveRoundActions(round.roundId);
-    const [isNoShowsOpen, setIsNoShowsOpen] = useState(false);
-    const [isChoosingWithdrawing, setIsChoosingWithdrawing] = useState(false);
-    const [withdrawingId, setWithdrawingId] = useState<string | null>(null);
+    // Who the quit list starts with: no-shows, or nobody
+    const [quitIds, setQuitIds] = useState<number[] | null>(null);
     const { roundId, state } = round;
     const name = activityCodeToName(roundId);
     const eventId = roundId.split("-")[0];
@@ -76,15 +74,17 @@ const RoundCard = ({ round, noShows }: RoundCardProps) => {
               : state === "ready"
                 ? blockers ?? []
                 : [];
-    const noShowCount = noShows?.competitors.length ?? 0;
-    // A later round's competitor gives up their place (Regulation 9p3)
-    const canWithdraw =
-        !isFirstRound(roundId) && (state === "ready" || state === "open");
+    const noShowIds = (noShows?.competitors ?? []).flatMap((c) =>
+        c.registrantId === null ? [] : [c.registrantId]
+    );
+    const canQuit = state === "ready" || state === "open";
     const showResultsLink = !!competition?.useFkmTimeDevices && isDelegate();
-    // Open and close have their own buttons
+    // Open, close and quit have their own buttons
     const menuItems = actions.items.filter(
         (item) =>
-            item.onSelect !== actions.open && item.onSelect !== actions.close
+            item.onSelect !== actions.open &&
+            item.onSelect !== actions.close &&
+            item.label !== QUIT_LABEL
     );
 
     return (
@@ -149,24 +149,24 @@ const RoundCard = ({ round, noShows }: RoundCardProps) => {
                         Close
                     </Button>
                 )}
-                {noShowCount > 0 && (
+                {noShowIds.length > 0 && (
                     <Button
                         size="sm"
                         variant="outline"
-                        onClick={() => setIsNoShowsOpen(true)}
+                        onClick={() => setQuitIds(noShowIds)}
                     >
                         <UserMinus />
-                        Remove no-shows ({noShowCount})
+                        Quit no-shows ({noShowIds.length})
                     </Button>
                 )}
-                {canWithdraw && (
+                {canQuit && (
                     <Button
                         size="sm"
                         variant="outline"
-                        onClick={() => setIsChoosingWithdrawing(true)}
+                        onClick={() => setQuitIds([])}
                     >
                         <UserX />
-                        Withdraw competitor
+                        {QUIT_LABEL}
                     </Button>
                 )}
                 {showResultsLink && (
@@ -179,46 +179,6 @@ const RoundCard = ({ round, noShows }: RoundCardProps) => {
                 )}
             </div>
 
-            {noShows && (
-                <Modal
-                    isOpen={isNoShowsOpen}
-                    onClose={() => setIsNoShowsOpen(false)}
-                    title={`Who didn't come to ${name}?`}
-                >
-                    <div className="space-y-3 text-sm">
-                        <p>
-                            Untick anyone allowed to compete late. Nobody moves
-                            up in their place: the round is over.
-                        </p>
-                        <NoShowsChecklist
-                            // A fresh list brings everyone ticked again
-                            key={noShows.competitors
-                                .map((c) => c.registrationId)
-                                .join()}
-                            round={noShows}
-                            onRemoved={() => setIsNoShowsOpen(false)}
-                        />
-                    </div>
-                </Modal>
-            )}
-            <ChooseWithdrawingModal
-                isOpen={isChoosingWithdrawing}
-                onClose={() => setIsChoosingWithdrawing(false)}
-                roundId={roundId}
-                onChosen={(personId) => {
-                    setIsChoosingWithdrawing(false);
-                    setWithdrawingId(personId);
-                }}
-            />
-            {withdrawingId && (
-                <WithdrawFromRoundModal
-                    key={withdrawingId}
-                    isOpen
-                    onClose={() => setWithdrawingId(null)}
-                    roundId={roundId}
-                    personId={withdrawingId}
-                />
-            )}
             <AddCompetitorToRoundModal
                 isOpen={actions.isAddOpen}
                 onClose={actions.closeAdd}
@@ -228,6 +188,12 @@ const RoundCard = ({ round, noShows }: RoundCardProps) => {
                 isOpen={actions.isClearOpen}
                 onClose={actions.closeClear}
                 roundId={roundId}
+            />
+            <QuitCompetitorsModal
+                isOpen={quitIds !== null}
+                onClose={() => setQuitIds(null)}
+                roundId={roundId}
+                initialIds={quitIds ?? []}
             />
         </Card>
     );

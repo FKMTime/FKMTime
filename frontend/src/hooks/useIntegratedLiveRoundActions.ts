@@ -1,5 +1,12 @@
 import { useAtomValue } from "jotai";
-import { Eraser, ExternalLink, Lock, LockOpen, UserPlus } from "lucide-react";
+import {
+    Eraser,
+    ExternalLink,
+    Lock,
+    LockOpen,
+    UserPlus,
+    UserX,
+} from "lucide-react";
 import { useState } from "react";
 
 import { RowAction } from "@/Components/shared/RowActions";
@@ -18,9 +25,13 @@ import {
 } from "@/lib/integratedLive";
 import { WCA_ORIGIN } from "@/lib/request";
 
+/** The same words wherever competitors leave a round */
+export const QUIT_LABEL = "Quit competitors";
+
 /**
  * The round header's WCA Integrated Live Results actions (SPEC-006 section
- * 4): open, close, and add a competitor to a first round. Empty unless results
+ * 4): open, close, add a competitor to a first round, and quit competitors
+ * by their IDs. Empty unless results
  * go there, the competition is connected and the user may run rounds.
  */
 export const useIntegratedLiveRoundActions = (roundId: string) => {
@@ -29,6 +40,7 @@ export const useIntegratedLiveRoundActions = (roundId: string) => {
     const confirm = useConfirm();
     const [isAddOpen, setIsAddOpen] = useState(false);
     const [isClearOpen, setIsClearOpen] = useState(false);
+    const [isQuitOpen, setIsQuitOpen] = useState(false);
     const enabled = useIntegratedLiveEnabled();
     const rounds = useIntegratedLiveRounds();
     const round = rounds?.find((r) => r.roundId === roundId);
@@ -91,6 +103,12 @@ export const useIntegratedLiveRoundActions = (roundId: string) => {
                       onSelect: () => setIsAddOpen(true),
                   },
                   {
+                      label: QUIT_LABEL,
+                      icon: UserX,
+                      hidden: round.state !== "open",
+                      onSelect: () => setIsQuitOpen(true),
+                  },
+                  {
                       label: "Close in WCA Integrated Live Results",
                       icon: Lock,
                       destructive: true,
@@ -133,5 +151,8 @@ export const useIntegratedLiveRoundActions = (roundId: string) => {
         closeAdd: () => setIsAddOpen(false),
         isClearOpen,
         closeClear: () => setIsClearOpen(false),
+        isQuitOpen,
+        openQuit: () => setIsQuitOpen(true),
+        closeQuit: () => setIsQuitOpen(false),
     };
 };

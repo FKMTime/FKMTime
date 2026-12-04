@@ -14,8 +14,9 @@ import { getWcaCompetition } from "../helpers/wca";
 /**
  * A competition day with results going to WCA Integrated Live Results
  * (SPEC-006), run from FKMTime against the dummy WCA without its live admin
- * pages: rounds open, results arrive, no-shows are removed, a withdrawal
- * brings in the next in line, and the Results page shows the WCA's copy.
+ * pages: rounds open, results arrive, no-shows quit, a competitor quitting
+ * round 2 brings in the next in line, and the Results page shows the WCA's
+ * copy.
  *
  * The suite's generated competition follows WCA Live, so this file makes its
  * own on the dummy WCA, set to the WCA's integrated live results, and imports
@@ -226,7 +227,7 @@ test("opens round 1 when its first group starts and confirms its results", async
     );
 });
 
-test("removes the no-shows from Home once every group has run", async ({
+test("quits the no-shows from Home once every group has run", async ({
     page,
     api,
 }) => {
@@ -242,12 +243,16 @@ test("removes the no-shows from Home once every group has run", async ({
     await expect(card).toContainText(
         "2 competitors didn't come to 3x3x3 Cube, Round 1"
     );
-    await card
-        .getByRole("button", {
-            name: "Remove from 3x3x3 Cube, Round 1 in WCA Integrated Live Results",
-        })
-        .click();
-    await expectToast(page, /2 removed from 3x3x3 Cube, Round 1/);
+    await card.getByRole("button", { name: "Quit no-shows" }).click();
+    const dialog = page.getByRole("dialog");
+    // The quit list opens with both of them on it
+    await expect(
+        dialog
+            .getByRole("list", { name: "Picked competitors" })
+            .getByRole("listitem")
+    ).toHaveCount(2);
+    await dialog.getByRole("button", { name: "Quit 2 competitors" }).click();
+    await expectToast(page, /2 quit from 3x3x3 Cube, Round 1/);
     await expectRoundState(api, "333-r2", "ready");
 });
 
@@ -265,7 +270,7 @@ test("opens round 2 from Home when its first group starts", async ({
     await expectRoundState(api, "333-r2", "open");
 });
 
-test("withdraws a competitor from round 2 and lets the next in line advance", async ({
+test("quits a competitor from round 2 and lets the next in line advance", async ({
     page,
     api,
 }) => {
@@ -290,16 +295,18 @@ test("withdraws a competitor from round 2 and lets the next in line advance", as
     await row
         .getByRole("button", { name: `More actions for ${withdrawing.name}` })
         .click();
-    await page.getByRole("menuitem", { name: "Remove from round" }).click();
+    await page.getByRole("menuitem", { name: "Quit from round" }).click();
 
     const dialog = page.getByRole("dialog");
-    await expect(dialog).toContainText(`${withdrawing.name} withdraws`);
+    await expect(
+        dialog.getByRole("list", { name: "Picked competitors" })
+    ).toContainText(withdrawing.name);
     await expect(dialog).toContainText("Next in line:");
     await dialog
-        .getByRole("button", { name: /^Withdraw, (?!nobody).* advances?$/ })
+        .getByRole("button", { name: /^Quit, (?!nobody).* advances?$/ })
         .click();
     await expect(dialog).toContainText(
-        `${withdrawing.name} withdrew from 3x3x3 Cube, Round 2`
+        `${withdrawing.name} quit 3x3x3 Cube, Round 2`
     );
 });
 

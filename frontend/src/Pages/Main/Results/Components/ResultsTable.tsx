@@ -40,7 +40,7 @@ export interface ResultsTableLive {
     byResultId: Map<string, IntegratedLiveResultView>;
     /** Results the WCA has that FKMTime doesn't, shown greyed at the end */
     onlyInWca: IntegratedLiveOnlyInWca[];
-    /** Extra row menu items, e.g. Clear and Remove from round */
+    /** Extra row menu items, e.g. Clear and Quit from round */
     itemsFor: (result: Result, view?: IntegratedLiveResultView) => RowAction[];
     onClearOnlyInWca: (row: IntegratedLiveOnlyInWca) => void;
 }

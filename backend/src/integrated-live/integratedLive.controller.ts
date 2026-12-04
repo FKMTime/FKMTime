@@ -22,7 +22,7 @@ import { ParseRoundIdPipe } from 'src/roundId.pipe';
 import { AddCompetitorToRoundDto } from './dto/addCompetitorToRound.dto';
 import {
   PlaceInGroupDto,
-  RemoveNoShowsDto,
+  QuitCompetitorsDto,
   WithdrawDto,
 } from './dto/roundActions.dto';
 import { IntegratedLiveRoundsService } from './integratedLiveRounds.service';
@@ -60,18 +60,25 @@ export class IntegratedLiveController {
   }
 
   @HttpCode(HttpStatus.OK)
-  @Post(':roundId/no-shows')
-  async removeNoShows(
-    @Param('roundId', ParseRoundIdPipe) roundId: string,
-    @Body() dto: RemoveNoShowsDto,
-  ) {
-    return await this.rounds.removeNoShows(roundId, dto.registrationIds);
-  }
-
-  @HttpCode(HttpStatus.OK)
   @Post(':roundId/clear')
   async clearRound(@Param('roundId', ParseRoundIdPipe) roundId: string) {
     return await this.rounds.clearRound(roundId);
+  }
+
+  /** Who is in the round, who was quit, and what is left to double check */
+  @Get(':roundId/roster')
+  async getRoster(@Param('roundId', ParseRoundIdPipe) roundId: string) {
+    return await this.rounds.getRoster(roundId);
+  }
+
+  /** Quits competitors by the IDs on their scorecards; nobody moves up */
+  @HttpCode(HttpStatus.OK)
+  @Post(':roundId/quit')
+  async quitCompetitors(
+    @Param('roundId', ParseRoundIdPipe) roundId: string,
+    @Body() dto: QuitCompetitorsDto,
+  ) {
+    return await this.rounds.quitCompetitors(roundId, dto.registrantIds);
   }
 
   @Get(':roundId/withdrawal/:personId')

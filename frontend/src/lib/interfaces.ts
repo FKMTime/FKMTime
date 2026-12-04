@@ -161,7 +161,13 @@ export interface IntegratedLiveRoundDetails {
 
 export interface IntegratedLiveNoShows {
     roundId: string;
-    competitors: { personId: string; name: string; registrationId: number }[];
+    competitors: {
+        personId: string;
+        name: string;
+        registrationId: number;
+        /** The ID on their scorecard */
+        registrantId: number | null;
+    }[];
 }
 
 export interface IntegratedLiveNextInLine {
@@ -176,6 +182,8 @@ export interface IntegratedLiveWithdrawalPreview {
     name?: string;
     roundOpen?: boolean;
     roundState?: string | null;
+    /** Nobody moves into a first round, so nobody is next in line */
+    firstRound?: boolean;
     next?: IntegratedLiveNextInLine[];
     nobodyReason?: string | null;
 }
@@ -190,6 +198,28 @@ export interface IntegratedLiveWithdrawalResult {
         name: string;
         suggestedGroupId: string | null;
     }[];
+}
+
+/** One competitor of a round, for the double check's roster */
+export interface IntegratedLiveRosterEntry {
+    personId: string | null;
+    /** The ID on their scorecard */
+    registrantId: number | null;
+    name: string;
+    /** In the WCA's round; false once they were quit */
+    inRound: boolean;
+    /** FKMTime's attempts */
+    attempts: number;
+    /** The WCA's attempts */
+    wcaAttempts: number;
+    doubleChecked: boolean;
+}
+
+/** Why one competitor can't be quit, by the ID typed for them */
+export interface IntegratedLiveQuitRefusal {
+    registrantId: number;
+    name: string | null;
+    reason: string;
 }
 
 export interface IntegratedLiveAddableCompetitor {
