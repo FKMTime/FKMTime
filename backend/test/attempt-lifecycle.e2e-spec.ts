@@ -678,6 +678,169 @@ describe('Attempt lifecycle and edit log (e2e)', () => {
     });
   });
 
+  describe('PUT /attempt/arrangement', () => {
+    let resultId: string;
+    let s1: { id: string };
+    let s2: { id: string };
+    let s3: { id: string };
+    let e1: { id: string };
+
+    const arrange = (body: object, token = delegate) =>
+      request(server())
+        .put('/attempt/arrangement')
+        .set(auth(token))
+        .send({ resultId, ...body });
+
+    const stored = async (id: string) =>
+      found(await db.attempt.findUnique({ where: { id } }), 'attempt');
+
+    // Attempt 2 is redone by extra 1, and a delegate double checked it all
+    beforeEach(async () => {
+      s1 = await createAttempt({ attemptNumber: 1, value: 1100 });
+      s2 = await createAttempt({ attemptNumber: 2, value: 1200 });
+      s3 = await createAttempt({ attemptNumber: 3, value: 1300 });
+      e1 = await createAttempt({
+        attemptNumber: 1,
+        value: 900,
+        type: AttemptType.EXTRA_ATTEMPT,
+      });
+      await db.attempt.update({
+        where: { id: s2.id },
+        data: {
+          replacedBy: 1,
+          status: AttemptStatus.EXTRA_GIVEN,
+          statusBeforeGrant: AttemptStatus.STANDARD,
+        },
+      });
+      resultId = (await stored(s1.id)).resultId;
+      await db.result.update({
+        where: { id: resultId },
+        data: { isDoubleChecked: true, doubleCheckedAt: new Date() },
+      });
+      await clearUpdatedBy([s1.id, s2.id, s3.id, e1.id]);
+      stub.reset();
+    });
+
+    afterEach(clearResults);
+
+    it('uses the original solve, so the extra counts for no attempt', async () => {
+      const res = await arrange({
+        attempts: [{ chain: [s1.id] }, { chain: [s2.id] }, { chain: [s3.id] }],
+        notCounted: [e1.id],
+      }).expect(200);
+
+      expect(res.body).toEqual({ changed: 1 });
+      expect(await stored(s2.id)).toMatchObject({
+        replacedBy: null,
+        status: AttemptStatus.STANDARD,
+        updatedById: users.userIds.DELEGATE,
+      });
+      expect(await stored(e1.id)).toMatchObject({ updatedById: null });
+      const log = await editLog(s2.id);
+      expect(log[log.length - 1]).toMatchObject({
+        comment: 'Counts for attempt 2',
+        editedBy: { id: users.userIds.DELEGATE },
+      });
+      expect(stub.lastAttemptsFor(competitorRegistrantId(), ROUND_ID)).toEqual([
+        1100, 1200, 1300,
+      ]);
+      const result = await db.result.findUniqueOrThrow({
+        where: { id: resultId },
+      });
+      expect(result.isDoubleChecked).toBe(false);
+    });
+
+    it('moves attempts and extras in one go and resubmits once', async () => {
+      await arrange({
+        attempts: [
+          { chain: [s3.id] },
+          { chain: [s1.id, e1.id] },
+          { chain: [s2.id] },
+        ],
+        notCounted: [],
+      }).expect(200);
+
+      expect(await stored(s3.id)).toMatchObject({ attemptNumber: 1 });
+      expect(await stored(s1.id)).toMatchObject({
+        attemptNumber: 2,
+        replacedBy: 1,
+        status: AttemptStatus.EXTRA_GIVEN,
+      });
+      expect(await stored(s2.id)).toMatchObject({
+        attemptNumber: 3,
+        replacedBy: null,
+        status: AttemptStatus.STANDARD,
+      });
+      const log = await editLog(s1.id);
+      expect(log[log.length - 1].comment).toBe(
+        'Moved to attempt 2. Replaced by extra 1',
+      );
+      expect(stub.lastAttemptsFor(competitorRegistrantId(), ROUND_ID)).toEqual([
+        1300, 900, 1200,
+      ]);
+      expect(stub.submissions).toHaveLength(1);
+    });
+
+    it('changes nothing when the arrangement is the current one', async () => {
+      const res = await arrange({
+        attempts: [
+          { chain: [s1.id] },
+          { chain: [s2.id, e1.id] },
+          { chain: [s3.id] },
+        ],
+        notCounted: [],
+      }).expect(200);
+
+      expect(res.body).toEqual({ changed: 0 });
+      expect(
+        stub.lastAttemptsFor(competitorRegistrantId(), ROUND_ID),
+      ).toBeUndefined();
+      const result = await db.result.findUniqueOrThrow({
+        where: { id: resultId },
+      });
+      expect(result.isDoubleChecked).toBe(true);
+    });
+
+    it('refuses an arrangement made before the attempts changed', async () => {
+      const res = await arrange({
+        attempts: [{ chain: [s1.id] }, { chain: [s2.id] }, { chain: [s3.id] }],
+        notCounted: [],
+      }).expect(409);
+
+      expect(res.body.message).toBe(
+        'The attempts changed since this was opened. Reload and try again.',
+      );
+      expect(await stored(s2.id)).toMatchObject({ replacedBy: 1 });
+    });
+
+    it('refuses to change a competitor removed from the round', async () => {
+      await db.result.update({
+        where: { id: resultId },
+        data: { removedAt: new Date(), removedReason: 'Regulation 9t' },
+      });
+
+      await arrange({
+        attempts: [{ chain: [s1.id] }, { chain: [s2.id] }, { chain: [s3.id] }],
+        notCounted: [e1.id],
+      }).expect(409);
+      expect(await stored(s2.id)).toMatchObject({ replacedBy: 1 });
+    });
+
+    it('returns 404 for an unknown result', async () => {
+      await request(server())
+        .put('/attempt/arrangement')
+        .set(auth(delegate))
+        .send({ resultId: NON_EXISTENT_ID, attempts: [], notCounted: [] })
+        .expect(404);
+    });
+
+    it('validates the body', async () => {
+      await arrange({ attempts: [{ chain: 'nope' }], notCounted: [] }).expect(
+        400,
+      );
+    });
+  });
+
   describe('GET /attempt/round/:roundId/recent', () => {
     afterAll(clearResults);
 
@@ -740,6 +903,7 @@ describe('Attempt lifecycle and edit log (e2e)', () => {
       ['post', '/attempt', {}],
       ['put', '/attempt/swap', {}],
       ['put', '/attempt/reorder', {}],
+      ['put', '/attempt/arrangement', {}],
       ['put', `/attempt/${NON_EXISTENT_ID}/replacement`, {}],
       ['post', '/attempt/scorecard', {}],
       ['get', `/attempt/round/${ROUND_ID}/recent`, {}],
