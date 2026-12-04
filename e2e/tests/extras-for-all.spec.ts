@@ -17,6 +17,13 @@ import {
     SCRAMBLES_PASSWORD,
     signInTablet,
 } from "../helpers/scrambles";
+import {
+    attemptAction,
+    attemptTime,
+    chooseResultAction,
+    openAttempt,
+    waitingForExtra,
+} from "../helpers/resultPage";
 import { Station } from "../helpers/station";
 import { expectToast } from "../helpers/ui";
 
@@ -45,20 +52,6 @@ const openResult = async (
 const extrasDialog = (page: Page) =>
     page.getByRole("dialog", { name: GIVE_EXTRAS });
 
-/** Picks an action from the ⋮ menu in the result's header */
-const chooseResultAction = async (page: Page, action: string) => {
-    await page
-        .getByRole("main")
-        .locator("header")
-        .getByRole("button", { name: /^More actions for/ })
-        .click();
-    // A menu on desktop, a bottom sheet on a phone
-    await page
-        .getByRole("menuitem", { name: action })
-        .or(page.getByRole("dialog").getByRole("button", { name: action }))
-        .click();
-};
-
 const openExtrasDialog = async (page: Page) => {
     await chooseResultAction(page, GIVE_EXTRAS);
     await expect(extrasDialog(page)).toBeVisible();
@@ -73,14 +66,14 @@ const submitExtras = async (page: Page) => {
     await expect(extrasDialog(page)).toBeHidden();
 };
 
-const submittedTab = (page: Page) =>
-    page.getByRole("tab", { name: /Submitted/ });
-
+/** Switches the grant between counting the originals and the extras */
 const switchCounting = async (page: Page, to: "Originals" | "Extras") => {
-    await page
-        .getByRole("radiogroup", { name: "Counting" })
-        .getByRole("radio", { name: to })
-        .click();
+    await chooseResultAction(
+        page,
+        to === "Originals"
+            ? "Count the original attempts"
+            : "Count the extras again"
+    );
     await expectToast(
         page,
         to === "Originals"
@@ -146,7 +139,7 @@ test.describe("extras for several attempts", () => {
         await dialog.getByRole("textbox", { name: "Comment" }).fill("Illegal");
         await submitExtras(page);
 
-        await expect(submittedTab(page)).toContainText("0");
+        await expect(waitingForExtra(page)).toHaveCount(3);
         const replaced = await getResult(api, ROUND, person.id);
         expect(replaced.attempts.map((a) => a.status)).toEqual([
             "EXTRA_GIVEN",
@@ -157,7 +150,7 @@ test.describe("extras for several attempts", () => {
 
         await switchCounting(page, "Originals");
 
-        await expect(submittedTab(page)).toContainText("3");
+        await expect(waitingForExtra(page)).toHaveCount(0);
         const restored = await getResult(api, ROUND, person.id);
         expect(restored.attempts.map((a) => a.status)).toEqual([
             "STANDARD",
@@ -177,7 +170,7 @@ test.describe("extras for several attempts", () => {
         await expect(dialog).toContainText("This needs 2 extra scrambles.");
         await submitExtras(page);
 
-        await expect(submittedTab(page)).toContainText("1");
+        await expect(waitingForExtra(page)).toHaveCount(2);
         const result = await getResult(api, ROUND, person.id);
         const statusOf = (number: number) =>
             result.attempts.find((a) => a.attemptNumber === number)?.status;
@@ -217,20 +210,17 @@ test.describe("extras for several attempts", () => {
         ]);
 
         await page.reload();
-        await expect(submittedTab(page)).toContainText("4");
+        await expect(waitingForExtra(page)).toHaveCount(0);
         const summary = page.getByRole("region", { name: "Summary" });
         await expect(summary).toContainText("20.00");
-
-        await expect(
-            page.getByRole("region", { name: "Replaced attempts" })
-        ).toContainText("E1: 20.00");
+        await expect(attemptTime(page, "Extra 1")).toHaveText("20.00");
 
         await switchCounting(page, "Originals");
         await expect(summary).toContainText("10.00");
 
         await switchCounting(page, "Extras");
         await expect(summary).toContainText("20.00");
-        await expect(submittedTab(page)).toContainText("4");
+        await expect(waitingForExtra(page)).toHaveCount(0);
     });
 
     test("an open incident sends several extras to the result page", async ({
@@ -325,9 +315,8 @@ test.describe("extras for several attempts", () => {
         ]);
 
         await page.reload();
-        await expect(submittedTab(page)).toContainText("2");
-        await page.getByRole("tab", { name: /Standard/ }).click();
-        await expect(page.getByRole("main").getByRole("table")).toBeVisible();
+        await expect(attemptTime(page, "Extra 2")).toHaveText("26.00");
+        await expect(waitingForExtra(page)).toHaveCount(0);
 
         const station = await Station.connect();
         try {
@@ -341,7 +330,9 @@ test.describe("extras for several attempts", () => {
         }
 
         await switchCounting(page, "Originals");
-        await expect(submittedTab(page)).toContainText("3");
+        await expect(
+            page.getByRole("region", { name: "Summary" })
+        ).toContainText("10.00");
     });
 
     test("a redo on a fresh set shows that set's normal scrambles", async ({
@@ -452,7 +443,8 @@ test.describe("extras for several attempts", () => {
         }
 
         await page.reload();
-        await expect(submittedTab(page)).toContainText("5");
+        await expect(attemptTime(page, "Extra 5")).toHaveText("24.00");
+        await expect(waitingForExtra(page)).toHaveCount(0);
         const { attempts } = await getResult(api, ROUND, person.id);
         expect(
             byType(attempts, "STANDARD_ATTEMPT").map((a) => a.replacedBy)
@@ -495,13 +487,8 @@ test.describe("extras for several attempts", () => {
         await solveAtStation(card, [2000, 2100, 2200]);
 
         await page.reload();
-        await page.getByRole("tab", { name: /Extra attempts/ }).click();
-        const row = page
-            .getByRole("main")
-            .getByRole("table")
-            .getByRole("row")
-            .filter({ hasText: "Extra 3" });
-        await row.getByRole("button", { name: "Edit attempt" }).click();
+        await openAttempt(page, "Extra 3");
+        await attemptAction(page, "Edit").click();
         const dialog = page.getByRole("dialog");
         await expect(
             dialog.getByRole("radio", { name: "Extra attempt 3" })

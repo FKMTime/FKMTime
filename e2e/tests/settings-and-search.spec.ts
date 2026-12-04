@@ -4,6 +4,7 @@ import {
     getPersonByRegistrantId,
     getResult,
 } from "../helpers/api";
+import { attemptAction, openAttempt } from "../helpers/resultPage";
 import { expectToast } from "../helpers/ui";
 
 freshDatabase();
@@ -61,7 +62,8 @@ test.describe("quick actions", () => {
         });
         const result = await getResult(api, "333-r1", person.id);
         await page.goto(`/results/${result.id}`);
-        await page.getByRole("button", { name: "Give extra attempt" }).click();
+        await openAttempt(page, "Attempt 1");
+        await attemptAction(page, "Give extra").click();
         await page
             .getByRole("dialog", { name: "Give extra attempt" })
             .getByRole("button", { name: "Puzzle popped" })

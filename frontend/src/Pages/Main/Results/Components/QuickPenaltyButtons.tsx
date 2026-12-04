@@ -11,6 +11,8 @@ interface QuickPenaltyButtonsProps {
     attempt: Attempt;
     onChanged: () => void;
     className?: string;
+    /** Names the attempt for screen readers when several are on the page: "+2 on attempt 1" */
+    label?: string;
 }
 
 /**
@@ -22,6 +24,7 @@ const QuickPenaltyButtons = ({
     attempt,
     onChanged,
     className,
+    label,
 }: QuickPenaltyButtonsProps) => {
     const { toast } = useToast();
     const [isSaving, setIsSaving] = useState(false);
@@ -47,11 +50,16 @@ const QuickPenaltyButtons = ({
     };
 
     return (
-        <div className={cn("flex gap-2", className)}>
+        // Inside a row that opens on a click, a penalty shouldn't open it too
+        <div
+            className={cn("flex gap-2", className)}
+            onClick={(event) => event.stopPropagation()}
+        >
             <Button
                 size="sm"
                 variant={isPlusTwo ? "default" : "outline"}
                 aria-pressed={isPlusTwo}
+                aria-label={label ? `+2 on ${label}` : undefined}
                 disabled={isSaving}
                 onClick={() => toggle(2)}
             >
@@ -61,6 +69,7 @@ const QuickPenaltyButtons = ({
                 size="sm"
                 variant={isDnf ? "destructive" : "outline"}
                 aria-pressed={isDnf}
+                aria-label={label ? `DNF on ${label}` : undefined}
                 disabled={isSaving}
                 onClick={() => toggle(DNF_VALUE)}
             >

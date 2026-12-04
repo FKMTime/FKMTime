@@ -8,12 +8,11 @@ import {
 } from "wcif-helpers";
 
 import EmptyState from "@/Components/shared/EmptyState";
-import PageTabs from "@/Components/shared/PageTabs";
 import SectionLoading from "@/Components/shared/SectionLoading";
-import { Button } from "@/Components/ui/button";
 import { useDelegateAccess } from "@/hooks/useDelegateAccess";
 import { useLiveQuery } from "@/hooks/useLiveQuery";
 import { usePageHeader } from "@/hooks/usePageHeader";
+import { useSubmissionPlatformName } from "@/hooks/useSubmissionPlatformName";
 import { useToast } from "@/hooks/useToast";
 import { competitionAtom } from "@/lib/atoms";
 import {
@@ -22,12 +21,10 @@ import {
     extrasContextQuery,
     updateAttempt,
 } from "@/lib/attempt";
-import { average, formattedBest } from "@/lib/average";
 import { getCompetitionInfo } from "@/lib/competition";
 import { AttemptStatus, Result } from "@/lib/interfaces";
 import { QueryError, toQueryOptions } from "@/lib/queryCache";
 import { queryClient } from "@/lib/queryClient";
-import { resultToString } from "@/lib/resultFormatters";
 import { personResultsQuery, resultQuery } from "@/lib/results";
 import {
     getAttemptsToDnf,
@@ -37,21 +34,14 @@ import {
 } from "@/lib/utils";
 
 import CreateAttemptModal from "../Components/CreateAttemptModal";
-import AttemptsReorderBoard from "./Components/AttemptsReorderBoard";
-import AttemptsTable from "./Components/AttemptsTable";
+import AttemptsList from "./Components/AttemptsList";
 import DnfAttemptsModal from "./Components/DnfAttemptsModal";
 import DnfRulingCard from "./Components/DnfRulingCard";
 import GiveExtrasModal from "./Components/GiveExtrasModal";
-import LastAttemptCard from "./Components/LastAttemptCard";
 import RemovedResultBanner from "./Components/RemovedResultBanner";
 import RemoveResultModal from "./Components/RemoveResultModal";
-import ReplacedAttemptsCard from "./Components/ReplacedAttemptsCard";
+import ResultSummaryCard from "./Components/ResultSummaryCard";
 import SingleResultHeader from "./Components/SingleResultHeader";
-import SwapAttemptsModal from "./Components/SwapAttemptsModal";
-import WarningsAndLimitsCard from "./Components/WarningsAndLimitsCard";
-import WcaLiveResultsCard from "./Components/WcaLiveResultsCard";
-
-type Tab = "submitted" | "standard" | "extra" | "reorder";
 
 const roundNumber = (roundId: string) => +roundId.split("-r")[1];
 
@@ -63,6 +53,7 @@ const SingleResult = () => {
     const navigate = useNavigate();
     const { toast } = useToast();
     const [competition, setCompetition] = useAtom(competitionAtom);
+    const platformOf = useSubmissionPlatformName();
     const resultId = id ?? "";
     const { data: resultData, error } = useLiveQuery(resultQuery(resultId), {
         enabled: !!id,
@@ -80,9 +71,6 @@ const SingleResult = () => {
     });
     const [isOpenCreateAttemptModal, setIsOpenCreateAttemptModal] =
         useState<boolean>(false);
-    const [isOpenSwapAttemptsModal, setIsOpenSwapAttemptsModal] =
-        useState<boolean>(false);
-    const [tab, setTab] = useState<Tab>("submitted");
     const [isOpenGiveExtrasModal, setIsOpenGiveExtrasModal] = useState(false);
     const [isOpenDnfModal, setIsOpenDnfModal] = useState(false);
     const [isOpenRemoveModal, setIsOpenRemoveModal] = useState(false);
@@ -96,14 +84,6 @@ const SingleResult = () => {
         return (
             result.attempts
                 .filter((attempt) => attempt.type === "STANDARD_ATTEMPT")
-                .sort((a, b) => a.attemptNumber - b.attemptNumber) || []
-        );
-    }, [result]);
-    const extraAttempts = useMemo(() => {
-        if (!result) return [];
-        return (
-            result.attempts
-                .filter((attempt) => attempt.type === "EXTRA_ATTEMPT")
                 .sort((a, b) => a.attemptNumber - b.attemptNumber) || []
         );
     }, [result]);
@@ -168,7 +148,6 @@ const SingleResult = () => {
     const handleCloseModal = () => {
         fetchData();
         setIsOpenCreateAttemptModal(false);
-        setIsOpenSwapAttemptsModal(false);
         setIsOpenGiveExtrasModal(false);
         setIsOpenDnfModal(false);
         setIsOpenRemoveModal(false);
@@ -218,7 +197,9 @@ const SingleResult = () => {
         access.can("DNF_ALL");
     const canRemove =
         roundNumber(result.roundId) > 1 && !isRemoved && access.isDelegate;
-    const canReorder = !isRemoved && access.can("REORDER_ATTEMPTS");
+    // Head-to-head points can't be rearranged (SPEC-001)
+    const canArrange =
+        !isRemoved && !isHeadToHead && access.can("REORDER_ATTEMPTS");
     const eventResults = (personResults ?? [])
         .filter((other) => other.eventId === result.eventId && !other.removedAt)
         .sort((a, b) => roundNumber(a.roundId) - roundNumber(b.roundId));
@@ -260,11 +241,6 @@ const SingleResult = () => {
             : message ?? "An error occurred while updating the incident";
     };
 
-    const resultAverage =
-        submittedAttempts.length === maxAttempts
-            ? average(submittedAttempts)
-            : undefined;
-
     return (
         <div className="flex w-full flex-col gap-5">
             <SingleResultHeader
@@ -286,6 +262,7 @@ const SingleResult = () => {
                     canRemove ? () => setIsOpenRemoveModal(true) : undefined
                 }
                 isRemoved={isRemoved}
+                grant={extrasContext?.grant}
             />
 
             {isRemoved && (
@@ -295,56 +272,16 @@ const SingleResult = () => {
                 />
             )}
 
-            <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,240px),1fr))] items-start gap-3.5">
-                <section
-                    aria-label="Summary"
-                    className="grid grid-cols-2 gap-3.5 rounded-mobile-card border bg-card px-5 py-[18px] md:rounded-2xl"
-                >
-                    <div>
-                        <p className="text-xs font-semibold text-faint">
-                            Average
-                        </p>
-                        <p className="mt-0.5 text-2xl font-bold">
-                            {resultAverage
-                                ? resultToString(resultAverage)
-                                : "—"}
-                        </p>
-                    </div>
-                    <div>
-                        <p className="text-xs font-semibold text-faint">Best</p>
-                        <p className="mt-0.5 text-2xl font-bold">
-                            {formattedBest(submittedAttempts) || "—"}
-                        </p>
-                    </div>
-                    <p className="col-span-2 text-[13px] text-muted-foreground">
-                        {submittedAttempts.length} of {maxAttempts} attempts
-                        entered
-                    </p>
-                </section>
-                <WarningsAndLimitsCard
-                    competition={competition}
-                    result={result}
-                    submittedAttempts={submittedAttempts}
-                    limit={limit}
-                    maxAttempts={maxAttempts}
-                    remainingAndUsedCumulativeLimit={
-                        remainingAndUsedCumulativeLimit!
-                    }
-                />
-                <LastAttemptCard result={result} fetchData={fetchData} />
-                <WcaLiveResultsCard
-                    result={result}
-                    submittedAttempts={submittedAttempts}
-                />
-            </div>
-
-            {extrasContext?.grant && (
-                <ReplacedAttemptsCard
-                    attempts={result.attempts}
-                    grant={extrasContext.grant}
-                    onSwitched={fetchData}
-                />
-            )}
+            <ResultSummaryCard
+                competition={competition}
+                result={result}
+                submittedAttempts={submittedAttempts}
+                maxAttempts={maxAttempts}
+                limit={limit}
+                remainingAndUsedCumulativeLimit={
+                    remainingAndUsedCumulativeLimit
+                }
+            />
 
             {dnfRuling &&
                 (dnfRuling.attempts.length > 0 ||
@@ -357,112 +294,19 @@ const SingleResult = () => {
                     />
                 )}
 
-            <PageTabs
-                label="Attempts"
-                value={tab}
-                onValueChange={setTab}
-                tabs={[
-                    {
-                        value: "submitted",
-                        label: "Submitted",
-                        count: submittedAttempts.length,
-                    },
-                    {
-                        value: "standard",
-                        label: "Standard",
-                        count: standardAttempts.length,
-                    },
-                    ...(extraAttempts.length > 0
-                        ? [
-                              {
-                                  value: "extra" as Tab,
-                                  label: "Extra attempts",
-                                  count: extraAttempts.length,
-                              },
-                          ]
-                        : []),
-                    ...(!canReorder
-                        ? []
-                        : [
-                              {
-                                  value: "reorder" as Tab,
-                                  label: "Reorder & extras",
-                              },
-                          ]),
-                ]}
+            <AttemptsList
+                result={result}
+                competition={competition}
+                maxAttempts={maxAttempts}
+                platform={platformOf(result.eventId || "")}
+                canArrange={canArrange}
+                onEnterAttempt={
+                    access.can("ADD_ATTEMPT")
+                        ? () => setIsOpenCreateAttemptModal(true)
+                        : undefined
+                }
+                fetchData={fetchData}
             />
-
-            <section className="overflow-hidden rounded-mobile-card border bg-card md:rounded-2xl">
-                {tab === "submitted" &&
-                    (submittedAttempts.length === 0 ? (
-                        <EmptyState className="border-0">
-                            Nothing submitted to WCA Live yet.
-                        </EmptyState>
-                    ) : (
-                        <div className="overflow-x-auto">
-                            <AttemptsTable
-                                attempts={submittedAttempts as never}
-                                fetchData={fetchData}
-                                result={result}
-                            />
-                        </div>
-                    ))}
-                {tab === "standard" &&
-                    (standardAttempts.length === 0 ? (
-                        <EmptyState className="border-0">
-                            No attempts.
-                        </EmptyState>
-                    ) : (
-                        <>
-                            {canReorder && (
-                                <div className="flex justify-end border-b p-3">
-                                    <Button
-                                        variant="outline"
-                                        size="sm"
-                                        onClick={() =>
-                                            setIsOpenSwapAttemptsModal(true)
-                                        }
-                                    >
-                                        Swap attempts
-                                    </Button>
-                                </div>
-                            )}
-                            <div className="overflow-x-auto">
-                                <AttemptsTable
-                                    attempts={standardAttempts}
-                                    showExtraColumns
-                                    fetchData={fetchData}
-                                    result={result}
-                                />
-                            </div>
-                        </>
-                    ))}
-                {tab === "extra" && (
-                    <div className="overflow-x-auto">
-                        <AttemptsTable
-                            attempts={extraAttempts}
-                            fetchData={fetchData}
-                            result={result}
-                            showExtraColumns
-                        />
-                    </div>
-                )}
-                {tab === "reorder" &&
-                    (standardAttempts.length === 0 ? (
-                        <EmptyState className="border-0">
-                            No attempts.
-                        </EmptyState>
-                    ) : (
-                        <div className="p-4 md:p-5">
-                            <AttemptsReorderBoard
-                                result={result}
-                                standardAttempts={standardAttempts}
-                                extraAttempts={extraAttempts}
-                                fetchData={fetchData}
-                            />
-                        </div>
-                    ))}
-            </section>
 
             <CreateAttemptModal
                 isOpen={isOpenCreateAttemptModal}
@@ -470,12 +314,7 @@ const SingleResult = () => {
                 roundId={result.roundId}
                 competitorId={result.person.id}
                 existingAttempts={result.attempts}
-                timeLimit={limit!}
-            />
-            <SwapAttemptsModal
-                isOpen={isOpenSwapAttemptsModal}
-                onClose={handleCloseModal}
-                attempts={standardAttempts}
+                timeLimit={limit ?? undefined}
             />
             {isOpenGiveExtrasModal && (
                 <GiveExtrasModal
