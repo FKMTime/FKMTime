@@ -70,6 +70,8 @@ export interface GroupProgress {
     expected: number;
     /** Every competitor is past the cutoff, so expected can't change */
     expectedIsFinal: boolean;
+    /** When the group's first attempt was solved; null before any */
+    firstAttemptAt?: string | null;
     wait?: GroupWait;
 }
 

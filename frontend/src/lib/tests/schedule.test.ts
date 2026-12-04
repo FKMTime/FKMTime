@@ -1,14 +1,17 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { Competition } from "wcif-helpers";
 
+import { GroupProgress } from "@/lib/rooms";
 import {
     competitionDayToQueryDate,
+    estimateGroupEnd,
     findGroupSchedule,
     formatCompetitionDay,
     formatRealTime,
     formatTimeRange,
     getCompetitionDays,
     getDefaultCompetitionDay,
+    getFinishingLabel,
     getGroupPlaceLabel,
     getNextActivityInRoom,
     getRoomScheduleStatus,
@@ -22,6 +25,10 @@ import {
 } from "@/lib/schedule";
 
 const wcif = {
+    events: [
+        { id: "333", rounds: [{ id: "333-r1", format: "a" }] },
+        { id: "pyram", rounds: [{ id: "pyram-r1", format: "a" }] },
+    ],
     schedule: {
         venues: [
             {
@@ -205,6 +212,281 @@ describe("getRoomScheduleStatus", () => {
 
     it("has no status for an empty room with nothing next", () => {
         expect(getRoomScheduleStatus(wcif, "Main room", [], [])).toBeNull();
+    });
+});
+
+describe("estimateGroupEnd", () => {
+    // 333-r1-g2 in the Main room is scheduled 09:00–10:00
+    const schedule = {
+        roundId: "333-r1",
+        startTime: "2026-04-18T09:00:00Z",
+        endTime: "2026-04-18T10:00:00Z",
+    };
+    const at = (time: string) => new Date(`2026-04-18T${time}Z`);
+    const progress = (
+        entered: number,
+        expected: number,
+        firstAttemptAt: string | null,
+        state?: "inProgress" | "waitingForCompetitors" | "finished"
+    ): GroupProgress => ({
+        groupId: "333-r1-g2",
+        roundId: "333-r1",
+        competitors: expected / 5,
+        finished: 0,
+        entered,
+        expected,
+        expectedIsFinal: true,
+        firstAttemptAt: firstAttemptAt && `2026-04-18T${firstAttemptAt}Z`,
+        wait: state && {
+            state,
+            notStarted: [],
+            solving: 0,
+            incidents: 0,
+            extras: 0,
+            movesOnAt: null,
+        },
+    });
+
+    it("assumes the planned pace until a quarter of the attempts are in", () => {
+        // 100 attempts in 60 min is 36 s each; 90 left is 54 min
+        expect(
+            estimateGroupEnd(
+                schedule,
+                progress(10, 100, "09:01:00"),
+                wcif,
+                at("09:15:00")
+            )
+        ).toEqual(at("10:09:00"));
+    });
+
+    it("goes by the pace measured since the first attempt after that", () => {
+        // 50 attempts in 25 min is 30 s each; 50 left is 25 min
+        expect(
+            estimateGroupEnd(
+                schedule,
+                progress(50, 100, "09:05:00"),
+                wcif,
+                at("09:30:00")
+            )
+        ).toEqual(at("09:55:00"));
+    });
+
+    it("gives a group nobody has solved in yet its whole slot from now", () => {
+        expect(
+            estimateGroupEnd(
+                schedule,
+                progress(0, 100, null),
+                wcif,
+                at("09:10:00")
+            )
+        ).toEqual(at("10:10:00"));
+    });
+
+    it("finishes a finished group now", () => {
+        expect(
+            estimateGroupEnd(
+                schedule,
+                progress(100, 100, "09:01:00", "finished"),
+                wcif,
+                at("09:45:00")
+            )
+        ).toEqual(at("09:45:00"));
+    });
+
+    it("can't tell while only competitors who haven't started are left", () => {
+        expect(
+            estimateGroupEnd(
+                schedule,
+                progress(60, 100, "09:01:00", "waitingForCompetitors"),
+                wcif,
+                at("09:45:00")
+            )
+        ).toBeUndefined();
+    });
+
+    it("can't tell for a head-to-head round", () => {
+        const h2h = {
+            ...wcif,
+            events: [{ id: "333", rounds: [{ id: "333-r1", format: "h" }] }],
+        } as unknown as Competition;
+        expect(
+            estimateGroupEnd(
+                schedule,
+                progress(10, 10, "09:01:00"),
+                h2h,
+                at("09:30:00")
+            )
+        ).toBeUndefined();
+    });
+
+    it("can't tell without progress or competitors", () => {
+        expect(
+            estimateGroupEnd(schedule, undefined, wcif, at("09:30:00"))
+        ).toBeUndefined();
+        expect(
+            estimateGroupEnd(
+                schedule,
+                progress(0, 0, null),
+                wcif,
+                at("09:30:00")
+            )
+        ).toBeUndefined();
+    });
+
+    it("labels when a running group will likely finish", () => {
+        const now = at("09:30:00");
+        expect(getFinishingLabel(at("10:09:40"), now, "Europe/Warsaw")).toBe(
+            "Finishing about 12:09"
+        );
+        // Finished: nothing left to finish
+        expect(getFinishingLabel(now, now, "Europe/Warsaw")).toBeNull();
+        expect(getFinishingLabel(undefined, now)).toBeNull();
+    });
+});
+
+describe("getRoomScheduleStatus with progress", () => {
+    const at = (time: string) => new Date(`2026-04-18T${time}Z`);
+    const progressOf =
+        (byGroup: Record<string, Partial<GroupProgress>>) =>
+        (groupId: string): GroupProgress | undefined =>
+            byGroup[groupId] && {
+                groupId,
+                roundId: "333-r1",
+                competitors: 20,
+                finished: 0,
+                entered: 0,
+                expected: 100,
+                expectedIsFinal: true,
+                firstAttemptAt: null,
+                ...byGroup[groupId],
+            };
+
+    it("is behind early when the group runs slower than planned", () => {
+        // 09:00–10:00; 25 of 100 in after 20 min is 48 s each, 75 left
+        // is 60 min, so 10:30
+        expect(
+            getRoomScheduleStatus(
+                wcif,
+                "Main room",
+                ["333-r1-g2"],
+                [],
+                at("09:30:00"),
+                progressOf({
+                    "333-r1-g2": {
+                        entered: 25,
+                        firstAttemptAt: "2026-04-18T09:10:00Z",
+                    },
+                })
+            )
+        ).toEqual({ label: "~30 min behind", tone: "warning" });
+    });
+
+    it("is ahead when the group will finish early", () => {
+        expect(
+            getRoomScheduleStatus(
+                wcif,
+                "Main room",
+                ["333-r1-g2"],
+                [],
+                at("09:30:00"),
+                progressOf({
+                    "333-r1-g2": {
+                        entered: 50,
+                        firstAttemptAt: "2026-04-18T09:05:00Z",
+                    },
+                })
+            )
+        ).toEqual({ label: "~5 min ahead", tone: "neutral" });
+    });
+
+    it("is on time within 3 minutes of the scheduled end", () => {
+        // 40 of 80 in 30 min, 40 left is 30 min more: 10:00 plus a bit
+        expect(
+            getRoomScheduleStatus(
+                wcif,
+                "Main room",
+                ["333-r1-g2"],
+                [],
+                at("09:32:00"),
+                progressOf({
+                    "333-r1-g2": {
+                        entered: 40,
+                        expected: 80,
+                        firstAttemptAt: "2026-04-18T09:01:00Z",
+                    },
+                })
+            )
+        ).toEqual({ label: "On time", tone: "success" });
+    });
+
+    it("goes by the clock while only competitors who haven't started are left", () => {
+        const waiting = progressOf({
+            "333-r1-g2": {
+                entered: 60,
+                firstAttemptAt: "2026-04-18T09:01:00Z",
+                wait: {
+                    state: "waitingForCompetitors",
+                    notStarted: [],
+                    solving: 0,
+                    incidents: 0,
+                    extras: 0,
+                    movesOnAt: null,
+                },
+            },
+        });
+        expect(
+            getRoomScheduleStatus(
+                wcif,
+                "Main room",
+                ["333-r1-g2"],
+                [],
+                at("09:30:00"),
+                waiting
+            )
+        ).toEqual({ label: "On time", tone: "success" });
+        expect(
+            getRoomScheduleStatus(
+                wcif,
+                "Main room",
+                ["333-r1-g2"],
+                [],
+                at("10:05:00"),
+                waiting
+            )
+        ).toEqual({ label: "5 min behind", tone: "warning" });
+    });
+
+    it("judges the room by the group estimated furthest behind", () => {
+        expect(
+            getRoomScheduleStatus(
+                wcif,
+                "Main room",
+                ["333-r1-g1", "333-r1-g2"],
+                [],
+                at("09:30:00"),
+                progressOf({
+                    // 08:00–09:00, all in: 30 min behind
+                    "333-r1-g1": {
+                        entered: 100,
+                        firstAttemptAt: "2026-04-18T08:05:00Z",
+                    },
+                    // 09:00–10:00, at its planned pace from now: 10:30
+                    "333-r1-g2": { entered: 50 },
+                })
+            )
+        ).toEqual({ label: "~30 min behind", tone: "warning" });
+    });
+
+    it("is behind when an empty room is late starting its next group", () => {
+        expect(
+            getRoomScheduleStatus(
+                wcif,
+                "Main room",
+                [],
+                ["333-r1-g2"],
+                at("09:12:00")
+            )
+        ).toEqual({ label: "12 min behind", tone: "warning" });
     });
 });
 

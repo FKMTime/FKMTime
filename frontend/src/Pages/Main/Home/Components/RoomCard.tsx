@@ -22,8 +22,10 @@ import { isDelegate } from "@/lib/permissions";
 import { attemptWithPenaltyToString } from "@/lib/resultFormatters";
 import { GroupProgress, isGroupDone } from "@/lib/rooms";
 import {
+    estimateGroupEnd,
     findGroupSchedule,
     formatTimeRange,
+    getFinishingLabel,
     getGroupPlaceLabel,
     getNextActivityInRoom,
     getRoomScheduleStatus,
@@ -135,7 +137,8 @@ const RoomCard = ({
         room.name,
         room.currentGroupIds,
         nextGroupIds ?? [],
-        now
+        now,
+        progressOf
     );
 
     return (
@@ -230,6 +233,7 @@ const RoomCard = ({
                         roomName={room.name}
                         wcif={wcif}
                         progress={progressOf(id)}
+                        now={now}
                         onMarkNotComing={
                             onMarkNotComing &&
                             ((person) => onMarkNotComing(person, id))
@@ -460,6 +464,7 @@ interface RunningGroupProps {
     roomName: string;
     wcif: WCIF;
     progress?: GroupProgress;
+    now: Date;
     progressLabel: string;
     /** The group's own actions, when the room runs several */
     actions?: React.ReactNode;
@@ -472,12 +477,20 @@ const RunningGroup = ({
     roomName,
     wcif,
     progress,
+    now,
     progressLabel,
     actions,
     onMarkNotComing,
 }: RunningGroupProps) => {
     const roundId = groupId.split("-g")[0];
     const schedule = findGroupSchedule(wcif, groupId, roomName);
+    const finishingLabel =
+        schedule &&
+        getFinishingLabel(
+            estimateGroupEnd(schedule, progress, wcif, now),
+            now,
+            schedule.timezone
+        );
     const roundName = activityCodeToName(roundId).replace(", ", " · ");
     return (
         <div className="flex flex-col gap-4">
@@ -503,6 +516,7 @@ const RunningGroup = ({
                                     schedule.timezone
                                 )}
                             </span>
+                            {finishingLabel && <span>· {finishingLabel}</span>}
                             {isLastGroupInRoom(schedule) && (
                                 <StatusBadge tone="warning">
                                     Last group of the round
