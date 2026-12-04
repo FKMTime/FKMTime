@@ -32,7 +32,8 @@ busy, but not for anyone following a competitor:
 
 ## Goals
 
-- Show each competitor's WCA avatar, falling back to initials.
+- Show each competitor's WCA avatar, falling back to initials, from a copy
+  the backend keeps, so it shows at a venue without internet.
 - Show the solves of the competitor's current round on the card, and a
   forecast: the projected average after the 3rd solve and the best and worst
   possible average (BPA/WPA) after the 4th, like WCA Live's forecast.
@@ -143,8 +144,31 @@ The station packet (`StationInfo`, `currentTimeInfo`) gets `avatarUrl` and the
 competitor's `countryIso2` (for the record tags), resolved with the person
 like `personName` is today (cached per card id). The
 card shows it with `@/Components/ui/avatar`, falling back to initials when it's
-null or the image doesn't load, which is what happens offline. Avatars show on
-the public pages too: they are public on the WCA website.
+null or the image doesn't load. Avatars show on the public pages too: they are
+public on the WCA website.
+
+The boards don't load the avatar from the WCA but from the backend, at
+`GET /avatars/:registrantId` (public), so it shows at a venue without
+internet:
+
+- The backend keeps a copy of each avatar thumbnail in a `person_avatar`
+  table: the bytes, their content type and the URL they came from. The packet
+  still carries the WCA's `avatarUrl`; the board turns it into the backend's
+  address for the competitor's registrant id.
+- A refresh downloads the avatars it has no copy of, or whose URL changed, a
+  few at a time, and deletes copies of avatars that are gone. It runs after
+  the import and after each WCIF sync, not awaited, and hourly, so avatars
+  missed while the venue had no internet come in once it has. A failed
+  download is retried on the next run.
+- Only JPEG, PNG, GIF and WebP up to 1 MB are kept. The backend serves them
+  from its own origin, so an SVG or an HTML page must never be stored. The
+  response has `X-Content-Type-Options: nosniff`.
+- Without a current copy (just imported, the download failed, the avatar
+  changed since), the endpoint redirects to the WCA's avatar with
+  `Cache-Control: no-store`, so the browser asks again once the copy is in.
+  A person without an avatar is a 404, and the card shows initials.
+- In the database rather than on disk: an instance that pulls a new image
+  mid-competition keeps its copies without a new volume in its compose file.
 
 ### Records
 
@@ -334,6 +358,9 @@ Today `LiveSolving.tsx` keeps incident devices in local state, adds one on
 
 - [ ] An imported competitor with a WCA avatar shows it on the staff, public
       and TV boards; a newcomer and a failed image load show initials.
+- [ ] After the import or a sync the avatars are copied to the backend, and
+      the boards keep showing them with the venue offline; an SVG or an
+      oversized file is never stored.
 - [ ] Records are fetched on import, daily, and from Settings; with the
       server offline the board still tags records from the stored ones.
 - [ ] A single equal to the stored NR is tagged NR; one beating the WR is
@@ -369,6 +396,9 @@ Today `LiveSolving.tsx` keeps incident devices in local state, adds one on
 
 - One migration: `person.avatar_url` and the `wca_record` table. Avatars fill
   in on the next WCIF sync; records on the next import or daily fetch.
+- The avatar copies add the `person_avatar` table. An instance that upgrades
+  mid-competition fills it on the hourly run or the next sync; until then the
+  boards are redirected to the WCA's avatars, as before.
 - The new `StationInfo` fields are additive. An old frontend ignores them; the
   new frontend treats a missing field as null.
 - The `penalty` packet field needs a firmware release. Until then penalties
@@ -382,7 +412,5 @@ Today `LiveSolving.tsx` keeps incident devices in local state, adds one on
   time on the slide timer, instead of shrinking further? Not built: today the
   grid shrinks to fit any number.
 - Mo3 rounds: show a projected mean after two solves?
-- Should avatars be cached by the backend so they show at venues without
-  internet, or is the initials fallback enough?
 - "Resolve" on the card: open the incident page (as specified), or resolve
   inline from the board?

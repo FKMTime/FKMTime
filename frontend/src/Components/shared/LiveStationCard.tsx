@@ -7,6 +7,7 @@ import {
     describePendingPenalty,
     formatLastSolveAttempt,
     formatLastSolveTime,
+    liveAvatarSrc,
     StationIncident,
     StationInfo,
     StationPhase,
@@ -108,7 +109,7 @@ const LiveStationCard = ({
         <StationCard
             deviceName={station.deviceName}
             competitorName={isOffline ? null : station.personName}
-            avatarUrl={station.avatarUrl}
+            avatarUrl={liveAvatarSrc(station)}
             phase={phase}
             time={time != null ? formatCs(time) : null}
             pendingPenalty={penalty?.label ?? null}

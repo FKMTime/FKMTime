@@ -96,6 +96,7 @@ describe('SyncService', () => {
         { getWcif: jest.fn().mockResolvedValue(wcif) } as never,
         competitionService as never,
         { invalidateCardCache: jest.fn() } as never,
+        { refreshQuietly: jest.fn() } as never,
       );
       jest.spyOn(service, 'addUnofficialEventsToWcif').mockResolvedValue();
       return { prisma, service, competitionService };
@@ -186,6 +187,7 @@ describe('SyncService', () => {
         prisma as never,
         {} as never,
         competitionService as never,
+        {} as never,
         {} as never,
       );
 
