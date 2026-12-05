@@ -40,7 +40,8 @@ competitor's attempts, and it takes too many steps on a phone:
 - Head-to-head rounds. Their attempts keep today's rules (an extra covers the
   whole point, numbering comes from the match), so their result page shows
   the same table without Reorder and Use this.
-- The results list and the round pages.
+- The results list and the round pages, apart from opening a result beside
+  the round's table on a wide screen (below).
 - The attempt form. Adding and editing keep the current `AttemptForm`
   unchanged.
 
@@ -173,6 +174,29 @@ and can't be used on a phone.
 - **Loading:** `SectionLoading`.
 - **Not covered by delegate access:** the current message.
 
+### Beside the round's table
+
+At 1280px and wider, a click anywhere on a competitor's row in the round's
+table opens their result in a panel to the right of the table, not on its own
+page. The URL gets `?result=<id>`, so a reload or a shared link shows it
+again.
+
+- The panel is not a dialog: nothing greys out and the table keeps scrolling
+  and taking clicks. Picking another competitor swaps the panel's result, and
+  their row is highlighted.
+- The panel stays in view as the page scrolls and scrolls on its own when the
+  result is longer than the screen.
+- It has **Open as a page** and **Close**. The competitor's name in it links
+  to their person page.
+- The rows drop **View attempts**, and their ⋮ drops Delete result and Clear
+  in WCA live results, which the panel's ⋮ has. A row keeps ⋮ only for
+  Remove from round, for a later-round competitor who hasn't competed.
+- The result's parts follow the panel's width, not the screen's, so the panel
+  shows the phone layout.
+- Every change in the panel refreshes the round's table.
+
+Narrower screens keep opening the result's page.
+
 ### Backend
 
 Most of the page uses existing endpoints: `PUT attempt/:id`,
@@ -232,6 +256,7 @@ order nobody chose.
 - [ ] The + button opens the current attempt form with the next attempt preselected.
 - [ ] Every action on today's page is reachable: Give extras for several, DNF all, Resubmit, Clear in WCA Live, Assign DNS, Remove (9t), Bring back, Restore after a DNF ruling, Delete result, edit / extra / history / delete per attempt.
 - [ ] A user with delegate access for a group sees only the controls their access allows.
+- [ ] At 1280px and wider, a click on a row in the round's table opens the result beside the table; the table still scrolls and takes clicks, and a +2 in the panel shows in the table.
 
 ## Rollout
 
@@ -245,3 +270,6 @@ tried at a competition.
   the attempt it's listed under.
 - **Saving a reorder is one endpoint** taking the whole arrangement; see
   Backend.
+- **On a wide screen a result opens beside the round's table**, not on top
+  of it: on a desktop the page left the table mostly empty, and going back
+  and forth between competitors took a trip back to the round each time.

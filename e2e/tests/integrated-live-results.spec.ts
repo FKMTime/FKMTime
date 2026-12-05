@@ -338,8 +338,11 @@ test("shows the WCA's copy on the Results page and clears what doesn't match", a
     const onlyInWca = resultRow(page, "Only in WCA live results");
     await expect(onlyInWca).toContainText(persons[5].name);
 
-    // Clearing the differing one sends FKMTime's result again
-    await differing
+    // Clearing the differing one sends FKMTime's result again. On a wide
+    // screen it's in the result's panel beside the table.
+    await differing.getByRole("cell").nth(2).click();
+    await page
+        .getByRole("complementary", { name: "Result" })
         .getByRole("button", { name: `More actions for ${first.name}` })
         .click();
     await page

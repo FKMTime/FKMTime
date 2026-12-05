@@ -262,3 +262,47 @@ test.describe("a competitor's result", () => {
         ).toContainText("Not counted");
     });
 });
+
+test.describe("a result beside the round's table", () => {
+    test("opens next to the table, which stays usable", async ({
+        page,
+        api,
+    }) => {
+        const first = await getPersonByRegistrantId(api, 22);
+        const second = await getPersonByRegistrantId(api, 23);
+        await createAttempts(api, ROUND, first.id, [1000, 2000]);
+        await createAttempts(api, ROUND, second.id, [1500]);
+        await page.goto(`/results/round/${ROUND}`);
+        const table = page.getByRole("main").getByRole("table").first();
+        const panel = page.getByRole("complementary", { name: "Result" });
+
+        const rowOf = (name: string) =>
+            table.getByRole("row").filter({ hasText: name });
+
+        // Anywhere on the row opens it
+        await rowOf(first.name).getByRole("cell").nth(2).click();
+        await expect(
+            panel.getByRole("heading", { name: first.name })
+        ).toBeVisible();
+        await expect(page).toHaveURL(/\?result=/);
+
+        // A penalty in the panel shows in the table too
+        await panel.getByRole("button", { name: "+2 on attempt 2" }).click();
+        await expect(rowOf(first.name)).toContainText("22.00");
+
+        // No overlay: the table's next competitor swaps the panel
+        await rowOf(second.name).click();
+        await expect(
+            panel.getByRole("heading", { name: second.name })
+        ).toBeVisible();
+
+        // The panel's name goes to the person
+        await expect(
+            panel.getByRole("link", { name: second.name })
+        ).toHaveAttribute("href", `/persons/${second.id}`);
+
+        await panel.getByRole("button", { name: "Close" }).click();
+        await expect(panel).toBeHidden();
+        await expect(page).toHaveURL(new RegExp(`/results/round/${ROUND}$`));
+    });
+});

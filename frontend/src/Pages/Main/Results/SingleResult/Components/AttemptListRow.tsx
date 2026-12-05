@@ -27,6 +27,7 @@ import { DNF_VALUE, DNS_VALUE } from "@/lib/constants";
 import { Attempt, AttemptStatus, Result } from "@/lib/interfaces";
 import { getPersonNameAndRegistrantId } from "@/lib/persons";
 import { milisecondsToClockFormat } from "@/lib/resultFormatters";
+import { invalidateRoundResults } from "@/lib/results";
 import { cn } from "@/lib/utils";
 
 import QuickPenaltyButtons from "../../Components/QuickPenaltyButtons";
@@ -116,7 +117,7 @@ const Details = ({ attempt }: { attempt: Attempt }) => {
     const present = rows.filter(([, value]) => !!value);
     if (present.length === 0) return null;
     return (
-        <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-[13px] sm:grid-cols-[auto_1fr_auto_1fr]">
+        <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-[13px] @xl:grid-cols-[auto_1fr_auto_1fr]">
             {present.map(([name, value], i) => (
                 <div key={`${name}-${i}`} className="contents">
                     <dt className="text-muted-foreground">{name}</dt>
@@ -191,6 +192,8 @@ const AttemptListRow = ({
                 const response = await deleteAttempt(attempt.id);
                 if (response.status === 200) {
                     if (response.data.resultDeleted) {
+                        // The round's table beside the side panel too
+                        void invalidateRoundResults(result.roundId);
                         navigate(`/results/round/${result.roundId}`);
                     } else {
                         fetchData();
@@ -306,16 +309,16 @@ const AttemptListRow = ({
                             {time}
                         </span>
                     </button>
-                    <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 empty:hidden md:hidden">
+                    <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 empty:hidden @xl:hidden">
                         {notes}
                     </span>
                 </TableCell>
-                <TableCell className="hidden w-full align-top md:table-cell">
+                <TableCell className="hidden w-full align-top @xl:table-cell">
                     <span className="flex min-h-6 flex-wrap items-center gap-x-2 gap-y-1">
                         {notes}
                     </span>
                 </TableCell>
-                <TableCell className="w-px py-1.5 pr-4 align-top md:pr-3">
+                <TableCell className="w-px py-1.5 pr-4 align-top @xl:pr-3">
                     {counts && canEdit && (
                         <QuickPenaltyButtons
                             attempt={attempt}
@@ -325,7 +328,7 @@ const AttemptListRow = ({
                         />
                     )}
                 </TableCell>
-                <TableCell className="hidden w-px pr-3 align-top md:table-cell">
+                <TableCell className="hidden w-px pr-3 align-top @xl:table-cell">
                     <ChevronDown
                         aria-hidden
                         className={cn(
@@ -344,7 +347,7 @@ const AttemptListRow = ({
                 >
                     <TableCell
                         colSpan={5}
-                        className="relative pb-4 pl-4 pr-4 pt-0 sm:pl-20 md:pr-5"
+                        className="relative pb-4 pl-4 pr-4 pt-0 @xl:pl-20 @xl:pr-5"
                     >
                         {hasChild && (
                             <span
