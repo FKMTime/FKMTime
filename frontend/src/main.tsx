@@ -11,6 +11,7 @@ import "./index.css";
 import ReactDOM from "react-dom/client";
 
 import App from "./App";
+import { installStaleChunkReload } from "./lib/staleChunkReload";
 
 // React 19 reads intrinsic elements from React.JSX, not the global JSX
 declare module "react" {
@@ -21,5 +22,7 @@ declare module "react" {
         }
     }
 }
+
+installStaleChunkReload();
 
 ReactDOM.createRoot(document.getElementById("root")!).render(<App />);
