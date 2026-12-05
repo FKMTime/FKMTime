@@ -217,12 +217,15 @@ const SingleResultHeader = ({
                     </p>
                 </div>
             </div>
-            <div className="flex flex-wrap items-center gap-1.5">
+            {/* On a phone the actions take a line of their own, Resubmit
+                stretching across it */}
+            <div className="flex w-full items-center gap-1.5 sm:w-auto">
                 {platform && canManageResult && (
                     // A phone has no room for the platform's name: the
                     // full label would push the page wider than the screen
                     <Button
                         variant="outline"
+                        className="flex-1 sm:flex-none"
                         aria-label={`Resubmit to ${platform}`}
                         title={`Resubmit to ${platform}`}
                         onClick={handleResubmit}
