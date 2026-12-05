@@ -34,6 +34,7 @@ import QuickPenaltyButtons from "../../Components/QuickPenaltyButtons";
 import AttemptEditHistoryModal from "./AttemptEditHistoryModal";
 import EditAttemptModal from "./EditAttemptModal";
 import GiveExtraAttemptModal from "./GiveExtraAttemptModal";
+import UseForMenu, { UseForOption } from "./UseForMenu";
 
 /** How far a redo is indented under what it redid */
 export const INDENT = 16;
@@ -137,6 +138,11 @@ interface AttemptListRowProps {
     wcaLiveTime?: string;
     /** Makes this solve count for its attempt; left out when it can't */
     onUse?: () => void;
+    /** For an extra that counts for no attempt: the attempts it can count for */
+    useFor?: {
+        options: UseForOption[];
+        onSelect: (position: number) => void;
+    };
     fetchData: () => void;
 }
 
@@ -151,6 +157,7 @@ const AttemptListRow = ({
     onToggle,
     wcaLiveTime,
     onUse,
+    useFor,
     fetchData,
 }: AttemptListRowProps) => {
     const { attempt, position, level, hasChild, counts } = row;
@@ -234,22 +241,27 @@ const AttemptListRow = ({
 
     // A time that doesn't count is made to count from the same place a
     // counting one gets +2 and DNF
-    const useButton = onUse && (
+    const useButton = onUse ? (
         <Button
             size="sm"
             variant="outline"
-            aria-label={
-                position
-                    ? `Use ${time} for attempt ${position}`
-                    : `Use ${name.toLowerCase()} for an attempt`
-            }
+            aria-label={`Use ${time} for attempt ${position}`}
             onClick={(event) => {
                 event.stopPropagation();
                 onUse();
             }}
         >
-            {position ? "Use this" : "Use for an attempt"}
+            Use this
         </Button>
+    ) : (
+        useFor &&
+        useFor.options.length > 0 && (
+            <UseForMenu
+                name={name.toLowerCase()}
+                options={useFor.options}
+                onSelect={useFor.onSelect}
+            />
+        )
     );
 
     return (

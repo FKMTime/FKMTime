@@ -16,10 +16,12 @@ import { useToast } from "@/hooks/useToast";
 import { arrangeAttempts } from "@/lib/attempt";
 import {
     arrangementUsing,
+    arrangementUsingFor,
     AttemptRowInfo,
     attemptRowsOf,
     attemptTimeText,
     chainOf,
+    isWaitingForExtra,
     standardAttemptsOf,
 } from "@/lib/attemptChains";
 import { isUnofficialEvent } from "@/lib/events";
@@ -117,12 +119,16 @@ const AttemptsList = ({
             : theirs;
     };
 
-    const countSolve = async (attempt: Attempt, position: number) => {
+    const countSolve = async (
+        attempt: Attempt,
+        position: number,
+        arrangement = arrangementUsing(attempts, attempt.id)
+    ) => {
         if (isSaving) return;
         setIsSaving(true);
         const { status, message } = await arrangeAttempts({
             resultId: result.id,
-            ...arrangementUsing(attempts, attempt.id),
+            ...arrangement,
         });
         setIsSaving(false);
         if (status === 200) {
@@ -144,7 +150,7 @@ const AttemptsList = ({
     const onUseFor = (row: AttemptRowInfo) => {
         const { attempt, position, counts } = row;
         if (!canArrange || counts || isFixed(attempt)) return undefined;
-        if (position === null) return () => setIsArranging(true);
+        if (position === null) return undefined;
         const standard = standardAttemptsOf(attempts).find(
             (other) => other.attemptNumber === position
         );
@@ -152,6 +158,35 @@ const AttemptsList = ({
             return undefined;
         }
         return () => countSolve(attempt, position);
+    };
+
+    /** An extra that counts for no attempt: the attempts it can count for */
+    const extraTargetsOf = (row: AttemptRowInfo) => {
+        const { attempt, position } = row;
+        if (!canArrange || position !== null || isFixed(attempt)) {
+            return undefined;
+        }
+        const options = standardAttemptsOf(attempts)
+            .filter((standard) => !chainOf(attempts, standard).some(isFixed))
+            .map((standard) => {
+                const chain = chainOf(attempts, standard);
+                const last = chain[chain.length - 1];
+                return {
+                    position: standard.attemptNumber,
+                    countingTime: isWaitingForExtra(last)
+                        ? null
+                        : attemptTimeText(last),
+                };
+            });
+        return {
+            options,
+            onSelect: (to: number) =>
+                countSolve(
+                    attempt,
+                    to,
+                    arrangementUsingFor(attempts, attempt.id, to)
+                ),
+        };
     };
 
     if (isArranging) {
@@ -247,6 +282,7 @@ const AttemptsList = ({
                                             : undefined
                                     }
                                     onUse={onUseFor(row)}
+                                    useFor={extraTargetsOf(row)}
                                     fetchData={fetchData}
                                 />
                             ) : (

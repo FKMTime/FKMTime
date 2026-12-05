@@ -26,22 +26,30 @@ import {
     attemptRowsOf,
     attemptShortLabel,
     attemptTimeText,
+    chainOf,
     describeArrangementChanges,
+    isWaitingForExtra,
     moveReorderRow,
+    moveRowToAttempt,
     NOT_COUNTED_LINE,
     reorderRowsOf,
+    standardAttemptsOf,
     stepReorderRow,
 } from "@/lib/attemptChains";
 import { Attempt, AttemptStatus } from "@/lib/interfaces";
 import { cn } from "@/lib/utils";
 
 import { INDENT } from "./AttemptListRow";
+import UseForMenu, { UseForOption } from "./UseForMenu";
 
 interface ReorderRowProps {
     row: AttemptRowInfo;
     canMoveUp: boolean;
     canMoveDown: boolean;
     onStep: (by: -1 | 1) => void;
+    /** Below the Not counted line: the attempts it can go to, without a drag */
+    useFor?: UseForOption[];
+    onUseFor?: (position: number) => void;
 }
 
 const ReorderRow = ({
@@ -49,6 +57,8 @@ const ReorderRow = ({
     canMoveUp,
     canMoveDown,
     onStep,
+    useFor,
+    onUseFor,
 }: ReorderRowProps) => {
     const { attempt, level, hasChild, counts } = row;
     const {
@@ -117,6 +127,9 @@ const ReorderRow = ({
             >
                 {attemptTimeText(attempt)}
             </span>
+            {useFor && onUseFor && useFor.length > 0 && (
+                <UseForMenu name={name} options={useFor} onSelect={onUseFor} />
+            )}
             <Button
                 size="icon-sm"
                 variant="ghost"
@@ -207,6 +220,20 @@ const ReorderView = ({
         )
     );
 
+    // What an extra below the line could count for, in the order shown
+    const useForOptions: UseForOption[] = standardAttemptsOf(shown).map(
+        (standard) => {
+            const chain = chainOf(shown, standard);
+            const last = chain[chain.length - 1];
+            return {
+                position: standard.attemptNumber,
+                countingTime: isWaitingForExtra(last)
+                    ? null
+                    : attemptTimeText(last),
+            };
+        }
+    );
+
     const handleDone = async () => {
         if (!isMoved) {
             onClose(false);
@@ -265,7 +292,7 @@ const ReorderView = ({
                     ? message.join(". ")
                     : preview || isMoved
                       ? "No time changes."
-                      : "Drag a row or use the arrows. The last time in each group counts."}
+                      : "Drag a row or use the arrows. The last time in each group counts. An extra under Not counted can go to an attempt with Use for."}
             </p>
             <DndContext
                 sensors={sensors}
@@ -316,6 +343,21 @@ const ReorderView = ({
                                     canMoveUp={step(-1) !== rows}
                                     canMoveDown={step(1) !== rows}
                                     onStep={(by) => setRows(step(by))}
+                                    useFor={
+                                        row.position === null
+                                            ? useForOptions
+                                            : undefined
+                                    }
+                                    onUseFor={(position) =>
+                                        setRows(
+                                            moveRowToAttempt(
+                                                attempts,
+                                                rows,
+                                                id,
+                                                position
+                                            )
+                                        )
+                                    }
                                 />
                             );
                         })}

@@ -241,7 +241,10 @@ test.describe("a competitor's result", () => {
         await expect(page).toHaveURL(new RegExp(`/results/round/${ROUND}$`));
     });
 
-    test("lists an extra that counts for no attempt", async ({ page, api }) => {
+    test("makes an extra that counts for no attempt count for one", async ({
+        page,
+        api,
+    }) => {
         const person = await getPersonByRegistrantId(api, 20);
         await createAttempts(api, ROUND, person.id, [1000]);
         await createAttempt(api, {
@@ -257,9 +260,18 @@ test.describe("a competitor's result", () => {
         await page
             .getByRole("button", { name: "Use extra 1 for an attempt" })
             .click();
+        // Picked from a list, not dragged into place
+        await page.getByRole("menuitem", { name: /^Attempt 1/ }).click();
+        await expectToast(page, "10.50 now counts for attempt 1");
         await expect(
-            page.getByRole("region", { name: "Reorder attempts" })
-        ).toContainText("Not counted");
+            page.getByRole("button", { name: "Use 10.00 for attempt 1" })
+        ).toBeVisible();
+
+        const saved = await getResult(api, ROUND, person.id);
+        const original = saved.attempts.find(
+            (a) => a.type === "STANDARD_ATTEMPT"
+        );
+        expect(original?.replacedBy).toBe(1);
     });
 });
 

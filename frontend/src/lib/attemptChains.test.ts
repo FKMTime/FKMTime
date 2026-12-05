@@ -5,10 +5,12 @@ import {
     arrangementFromRows,
     arrangementOf,
     arrangementUsing,
+    arrangementUsingFor,
     attemptRowsOf,
     attemptTimeText,
     describeArrangementChanges,
     moveReorderRow,
+    moveRowToAttempt,
     NOT_COUNTED_LINE,
     reorderRowsOf,
     stepReorderRow,
@@ -171,6 +173,23 @@ describe("attemptTimeText", () => {
     });
 });
 
+describe("arrangementUsingFor", () => {
+    it("makes an extra that counts nowhere the attempt's latest redo", () => {
+        expect(arrangementUsingFor(nested, "e3", 1)).toEqual({
+            attempts: [{ chain: ["s1", "e3"] }, { chain: ["s2", "e1", "e2"] }],
+            notCounted: [],
+        });
+    });
+
+    it("ends the attempt's wait for an extra", () => {
+        const attempts = [standard(1, waiting), extra(1)];
+        expect(arrangementUsingFor(attempts, "e1", 1)).toEqual({
+            attempts: [{ chain: ["s1", "e1"] }],
+            notCounted: [],
+        });
+    });
+});
+
 describe("reorder rows", () => {
     const rows = reorderRowsOf(nested);
 
@@ -229,5 +248,29 @@ describe("reorder rows", () => {
                 2
             )
         ).toEqual(["Attempt 2: 22.00 → 21.00"]);
+    });
+});
+
+describe("moveRowToAttempt", () => {
+    const rows = reorderRowsOf(nested);
+
+    it("puts an extra from below the line at the end of an attempt's group", () => {
+        const moved = moveRowToAttempt(nested, rows, "e3", 1);
+        expect(moved).toEqual(["s1", "e3", "s2", "e1", "e2", NOT_COUNTED_LINE]);
+        expect(arrangementFromRows(nested, moved)).toEqual(
+            arrangementUsingFor(nested, "e3", 1)
+        );
+    });
+
+    it("follows the attempts' order in Reorder, not their numbers", () => {
+        const swapped = stepReorderRow(nested, rows, "s1", 1);
+        expect(moveRowToAttempt(nested, swapped, "e3", 1)).toEqual([
+            "s2",
+            "e1",
+            "e2",
+            "e3",
+            "s1",
+            NOT_COUNTED_LINE,
+        ]);
     });
 });

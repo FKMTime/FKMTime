@@ -102,7 +102,7 @@ One row per attempt, standard and extra, in this order:
 4    ~~13.09~~  Stackmat stopped by someone walking past  [Use this]
 └ E3   —
 5    —
-E4   ~~14.20~~  Given by mistake  [Use for an attempt]
+E4   ~~14.20~~  Given by mistake  [Use for ▾]
 ```
 
 - **Nesting.** An extra sits one level under what it redid, joined by a line
@@ -113,17 +113,20 @@ E4   ~~14.20~~  Given by mistake  [Use for an attempt]
   (`DNF (9.77)`).
 - **+2 / DNF** sit on every counted row and toggle as `QuickPenaltyButtons`
   does.
-- **Use this** on a time that doesn't count makes it count for that attempt,
+- **Use this** sits on the right of a time that doesn't count, where a
+  counted one has +2 / DNF, and makes it count for that attempt,
   and only that one, even when a grant gave extras for several. On an extra it
   moves the extra to the end of its attempt's redos, so the others stay under
   the attempt, struck through. On the attempt itself its extras move under
-  Not counted, where Use for an attempt can bring each one back.
+  Not counted, where Use for can bring each one back.
 - **The grant switch** stays, in the header's ⋮ menu: "Count the original
   attempts" and "Count the extras again" flip a whole extras grant at once.
   Use this can't do that alone: the cutoff voids the attempts a grant no
   longer needs, and only the grant brings them back.
-- **Use for an attempt** on an extra that counts nowhere opens Reorder, where
-  it sits under Not counted.
+- **Use for** on an extra that counts nowhere is a menu of the attempts, each
+  with the time it would replace ("Attempt 2 instead of 12.00"). Picking one
+  saves the extra as that attempt's latest redo, so it counts. Dragging it
+  into place in Reorder was too easy to get wrong.
 - **Badges**, short and without icons: Open incident, Inspection 17.20, Fast,
   DNS, Scrambled, not solved yet, WCA Live: 12.36. The table leaves out
   staffing warnings, "Counts", "Not done yet" and the +N badge (the time
@@ -144,7 +147,9 @@ table, and the order of the rows is the meaning:
 
 - An attempt's row starts its group. The extras under it are its redos, in
   that order, and the last one counts.
-- Extras under the **Not counted** line count for no attempt.
+- Extras under the **Not counted** line count for no attempt. Each has the
+  same **Use for** menu, which moves it to the end of the picked attempt's
+  group, so it doesn't have to be dragged there.
 
 Moving rows:
 

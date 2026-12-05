@@ -177,6 +177,28 @@ export const arrangementUsing = (
 };
 
 /**
+ * The arrangement in which an extra that counts for no attempt counts for
+ * the given one, as its latest redo
+ */
+export const arrangementUsingFor = (
+    attempts: Attempt[],
+    extraId: string,
+    position: number
+): Arrangement => {
+    const current = arrangementOf(attempts);
+    const index = standardAttemptsOf(attempts).findIndex(
+        (standard) => standard.attemptNumber === position
+    );
+    return {
+        attempts: current.attempts.map((entry, i) =>
+            // Waiting for an extra ends: this one is it
+            i === index ? { chain: [...entry.chain, extraId] } : entry
+        ),
+        notCounted: current.notCounted.filter((id) => id !== extraId),
+    };
+};
+
+/**
  * The attempts as an arrangement would leave them, to preview it: standard
  * attempts numbered by position, each redone by the next in its chain.
  */
@@ -392,4 +414,19 @@ export const stepReorderRow = (
     const to = from + by;
     if (to < 1 || to >= rows.length) return rows;
     return moveItem(rows, from, to);
+};
+
+/** Reorder's rows with a row moved to the end of an attempt's group */
+export const moveRowToAttempt = (
+    attempts: Attempt[],
+    rows: string[],
+    id: string,
+    position: number
+) => {
+    const without = rows.filter((row) => row !== id);
+    const { groups, rest } = groupsOf(attempts, without);
+    const group = groups[position - 1];
+    if (!group) return rows;
+    group.push(id);
+    return [...groups.flat(), ...rest];
 };
