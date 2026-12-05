@@ -251,7 +251,9 @@ const Results = () => {
                 label: "Quit from round",
                 icon: UserMinus,
                 destructive: true,
+                // Beside the table, the result's panel has it
                 hidden:
+                    isWide ||
                     !result.person.registrantId ||
                     live.state !== "open" ||
                     !view ||

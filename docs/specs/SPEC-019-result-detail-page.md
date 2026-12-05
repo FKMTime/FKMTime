@@ -188,9 +188,10 @@ again.
   result is longer than the screen.
 - It has **Open as a page** and **Close**. The competitor's name in it links
   to their person page.
-- The rows drop **View attempts**, and their ⋮ drops Delete result and Clear
-  in WCA live results, which the panel's ⋮ has. A row keeps ⋮ only for
-  Remove from round, for a later-round competitor who hasn't competed.
+- The rows have no buttons of their own: View attempts, Delete result,
+  Clear in WCA live results and Quit from round (a competitor who hasn't
+  competed) are all in the panel. A row only in WCA live results
+  has no panel and keeps its ⋮ with Clear.
 - The result's parts follow the panel's width, not the screen's, so the panel
   shows the phone layout.
 - Every change in the panel refreshes the round's table.
