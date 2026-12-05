@@ -229,24 +229,27 @@ const AttemptListRow = ({
                     WCA Live: {wcaLiveTime}
                 </StatusBadge>
             )}
-            {onUse && (
-                <Button
-                    size="sm"
-                    variant="outline"
-                    aria-label={
-                        position
-                            ? `Use ${time} for attempt ${position}`
-                            : `Use ${name.toLowerCase()} for an attempt`
-                    }
-                    onClick={(event) => {
-                        event.stopPropagation();
-                        onUse();
-                    }}
-                >
-                    {position ? "Use this" : "Use for an attempt"}
-                </Button>
-            )}
         </>
+    );
+
+    // A time that doesn't count is made to count from the same place a
+    // counting one gets +2 and DNF
+    const useButton = onUse && (
+        <Button
+            size="sm"
+            variant="outline"
+            aria-label={
+                position
+                    ? `Use ${time} for attempt ${position}`
+                    : `Use ${name.toLowerCase()} for an attempt`
+            }
+            onClick={(event) => {
+                event.stopPropagation();
+                onUse();
+            }}
+        >
+            {position ? "Use this" : "Use for an attempt"}
+        </Button>
     );
 
     return (
@@ -319,13 +322,15 @@ const AttemptListRow = ({
                     </span>
                 </TableCell>
                 <TableCell className="w-px py-1.5 pr-4 align-top @xl:pr-3">
-                    {counts && canEdit && (
+                    {counts && canEdit ? (
                         <QuickPenaltyButtons
                             attempt={attempt}
                             onChanged={fetchData}
                             label={name.toLowerCase()}
                             className="gap-1.5"
                         />
+                    ) : (
+                        useButton
                     )}
                 </TableCell>
                 <TableCell className="hidden w-px pr-3 align-top @xl:table-cell">
