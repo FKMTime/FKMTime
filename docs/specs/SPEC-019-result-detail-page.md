@@ -176,7 +176,7 @@ and can't be used on a phone.
 
 ### Beside the round's table
 
-At 1280px and wider, a competitor's name or **View attempts** in the round's
+At 1280px and wider, a click anywhere on a competitor's row in the round's
 table opens their result in a panel to the right of the table, not on its own
 page. The URL gets `?result=<id>`, so a reload or a shared link shows it
 again.
@@ -186,8 +186,11 @@ again.
   their row is highlighted.
 - The panel stays in view as the page scrolls and scrolls on its own when the
   result is longer than the screen.
-- It has **Open as a page** and **Close**. Ctrl/Cmd-click on a name still
-  opens the page in a new tab.
+- It has **Open as a page** and **Close**. The competitor's name in it links
+  to their person page.
+- The rows drop **View attempts**, and their ⋮ drops Delete result and Clear
+  in WCA live results, which the panel's ⋮ has. A row keeps ⋮ only for
+  Remove from round, for a later-round competitor who hasn't competed.
 - The result's parts follow the panel's width, not the screen's, so the panel
   shows the phone layout.
 - Every change in the panel refreshes the round's table.
@@ -253,7 +256,7 @@ order nobody chose.
 - [ ] The + button opens the current attempt form with the next attempt preselected.
 - [ ] Every action on today's page is reachable: Give extras for several, DNF all, Resubmit, Clear in WCA Live, Assign DNS, Remove (9t), Bring back, Restore after a DNF ruling, Delete result, edit / extra / history / delete per attempt.
 - [ ] A user with delegate access for a group sees only the controls their access allows.
-- [ ] At 1280px and wider, a name in the round's table opens the result beside the table; the table still scrolls and takes clicks, and a +2 in the panel shows in the table.
+- [ ] At 1280px and wider, a click on a row in the round's table opens the result beside the table; the table still scrolls and takes clicks, and a +2 in the panel shows in the table.
 
 ## Rollout
 
