@@ -27,6 +27,7 @@ import { DNF_VALUE, DNS_VALUE } from "@/lib/constants";
 import { Attempt, AttemptStatus, Result } from "@/lib/interfaces";
 import { getPersonNameAndRegistrantId } from "@/lib/persons";
 import { milisecondsToClockFormat } from "@/lib/resultFormatters";
+import { invalidateRoundResults } from "@/lib/results";
 import { cn } from "@/lib/utils";
 
 import QuickPenaltyButtons from "../../Components/QuickPenaltyButtons";
@@ -191,6 +192,8 @@ const AttemptListRow = ({
                 const response = await deleteAttempt(attempt.id);
                 if (response.status === 200) {
                     if (response.data.resultDeleted) {
+                        // The round's table beside the side panel too
+                        void invalidateRoundResults(result.roundId);
                         navigate(`/results/round/${result.roundId}`);
                     } else {
                         fetchData();
