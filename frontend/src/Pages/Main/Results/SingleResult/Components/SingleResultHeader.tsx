@@ -33,6 +33,7 @@ import { WCA_ORIGIN } from "@/lib/request";
 import {
     assignDnsOnRemainingSolves,
     deleteResultById,
+    invalidateRoundResults,
     reSubmitScorecardToWcaLive,
 } from "@/lib/results";
 
@@ -123,8 +124,11 @@ const SingleResultHeader = ({
             onConfirm: async () => {
                 const status = await deleteResultById(result.id);
                 report(status === 204, "Successfully deleted result.");
-                if (status === 204)
-                    navigate(`/results/round/${result.roundId}`);
+                if (status !== 204) return;
+                // From the round's side panel this stays on the round, so
+                // its table has to drop the row itself
+                void invalidateRoundResults(result.roundId);
+                navigate(`/results/round/${result.roundId}`);
             },
         }).catch(() => undefined);
 
