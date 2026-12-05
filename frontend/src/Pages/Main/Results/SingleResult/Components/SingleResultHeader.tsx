@@ -217,11 +217,19 @@ const SingleResultHeader = ({
                     </p>
                 </div>
             </div>
-            <div className="flex items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-1.5">
                 {platform && canManageResult && (
-                    <Button variant="outline" onClick={handleResubmit}>
+                    // A phone has no room for the platform's name: the
+                    // full label would push the page wider than the screen
+                    <Button
+                        variant="outline"
+                        aria-label={`Resubmit to ${platform}`}
+                        title={`Resubmit to ${platform}`}
+                        onClick={handleResubmit}
+                    >
                         <Send />
-                        Resubmit to {platform}
+                        Resubmit
+                        <span className="hidden sm:inline">to {platform}</span>
                     </Button>
                 )}
                 {!isRemoved && onEnterAttempt && (
