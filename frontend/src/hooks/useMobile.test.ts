@@ -1,7 +1,7 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { useIsMobile } from "./useMobile";
+import { useIsMobile, useIsWide } from "./useMobile";
 
 const originalWidth = window.innerWidth;
 
@@ -46,5 +46,16 @@ describe("useIsMobile", () => {
 
         unmount();
         expect(listeners.size).toBe(0);
+    });
+});
+
+describe("useIsWide", () => {
+    afterEach(() => setWidth(originalWidth));
+
+    it("starts at xl", () => {
+        setWidth(1279);
+        expect(renderHook(() => useIsWide()).result.current).toBe(false);
+        setWidth(1280);
+        expect(renderHook(() => useIsWide()).result.current).toBe(true);
     });
 });

@@ -83,6 +83,21 @@ vi.mock("@/lib/results", async (importOriginal) => {
 });
 // The tabs prefetch the Checks tab, which this test doesn't need
 vi.mock("./Components/ResultsTabs", () => ({ default: () => null }));
+// The result itself has its own tests; this one checks where it opens
+vi.mock("./Components/ResultSidePanel", () => ({
+    default: ({
+        resultId,
+        onClose,
+    }: {
+        resultId: string;
+        onClose: () => void;
+    }) => (
+        <aside aria-label="Result">
+            Result {resultId}
+            <button onClick={onClose}>Close</button>
+        </aside>
+    ),
+}));
 
 const competition = {
     wcif: {
@@ -111,6 +126,10 @@ const renderResults = (roundId = "333-r1") => {
                             path="/results/public/:id"
                             element={<p>Public view</p>}
                         />
+                        <Route
+                            path="/results/:id"
+                            element={<p>Result page</p>}
+                        />
                     </Routes>
                 </MemoryRouter>
             </ConfirmProvider>
@@ -118,8 +137,22 @@ const renderResults = (roundId = "333-r1") => {
     );
 };
 
+const setWidth = (width: number) =>
+    Object.defineProperty(window, "innerWidth", {
+        configurable: true,
+        value: width,
+    });
+
+const oneResult = (id: string, name: string) => ({
+    id,
+    roundId: "333-r1",
+    person: { id: `p-${id}`, name },
+    attempts: [],
+});
+
 describe("Results", () => {
     beforeEach(() => {
+        setWidth(1024);
         clearQueryCache();
         fake.emitted = [];
         fake.handlers.clear();
@@ -225,5 +258,57 @@ describe("Results", () => {
         renderResults();
 
         expect(await screen.findByText("Public view")).toBeTruthy();
+    });
+
+    describe("opening a result", () => {
+        it("opens it beside the table on a wide screen", async () => {
+            setWidth(1440);
+            fake.results = [
+                oneResult("r1", "Anna First"),
+                oneResult("r2", "Ben Second"),
+            ];
+            renderResults();
+
+            await userEvent.click(
+                await screen.findByRole("link", { name: "Anna First" })
+            );
+
+            expect(
+                screen.getByRole("complementary", { name: "Result" })
+                    .textContent
+            ).toContain("Result r1");
+            // The table stays, with the open competitor marked
+            const row = screen
+                .getByRole("link", { name: "Anna First" })
+                .closest("tr");
+            expect(row?.getAttribute("aria-current")).toBe("true");
+
+            // Another competitor swaps the panel's result
+            await userEvent.click(
+                screen.getByRole("link", { name: "Ben Second" })
+            );
+            expect(
+                screen.getByRole("complementary", { name: "Result" })
+                    .textContent
+            ).toContain("Result r2");
+
+            await userEvent.click(
+                screen.getByRole("button", { name: "Close" })
+            );
+            expect(
+                screen.queryByRole("complementary", { name: "Result" })
+            ).toBeNull();
+        });
+
+        it("goes to the result's page on a narrower screen", async () => {
+            fake.results = [oneResult("r1", "Anna First")];
+            renderResults();
+
+            await userEvent.click(
+                await screen.findByRole("link", { name: "Anna First" })
+            );
+
+            expect(await screen.findByText("Result page")).toBeTruthy();
+        });
     });
 });

@@ -25,7 +25,11 @@ import { getCompetitionInfo } from "@/lib/competition";
 import { AttemptStatus, Result } from "@/lib/interfaces";
 import { QueryError, toQueryOptions } from "@/lib/queryCache";
 import { queryClient } from "@/lib/queryClient";
-import { personResultsQuery, resultQuery } from "@/lib/results";
+import {
+    invalidateRoundResults,
+    personResultsQuery,
+    resultQuery,
+} from "@/lib/results";
 import {
     getAttemptsToDnf,
     getSubmittedAttempts,
@@ -45,8 +49,17 @@ import SingleResultHeader from "./Components/SingleResultHeader";
 
 const roundNumber = (roundId: string) => +roundId.split("-r")[1];
 
-const SingleResult = () => {
-    const { id } = useParams<{ id: string }>();
+interface ResultDetailProps {
+    resultId: string;
+    /**
+     * Shown in the round's side panel rather than as a page: a result
+     * that's gone closes the panel instead of leaving the round
+     */
+    onClose?: () => void;
+}
+
+/** One result: its header, summary and attempts, as a page or a panel */
+export const ResultDetail = ({ resultId, onClose }: ResultDetailProps) => {
     // Users with delegate access for a group get only what it includes
     // (SPEC-013); the server checks it again for this competitor
     const access = useDelegateAccess();
@@ -54,20 +67,19 @@ const SingleResult = () => {
     const { toast } = useToast();
     const [competition, setCompetition] = useAtom(competitionAtom);
     const platformOf = useSubmissionPlatformName();
-    const resultId = id ?? "";
     const { data: resultData, error } = useLiveQuery(resultQuery(resultId), {
-        enabled: !!id,
+        enabled: !!resultId,
     });
     const result: Result | null = resultData ?? null;
     const remainingAndUsedCumulativeLimit =
         resultData?.remainingAndUsedCumulativeLimit ?? null;
     const { data: extrasContextData } = useLiveQuery(
         extrasContextQuery(resultId),
-        { enabled: !!id }
+        { enabled: !!resultId }
     );
     const extrasContext: ExtrasContext | null = extrasContextData ?? null;
     const { data: dnfRuling } = useLiveQuery(dnfRulingQuery(resultId), {
-        enabled: !!id,
+        enabled: !!resultId,
     });
     const [isOpenCreateAttemptModal, setIsOpenCreateAttemptModal] =
         useState<boolean>(false);
@@ -119,9 +131,10 @@ const SingleResult = () => {
                 description: "Result not found",
                 variant: "destructive",
             });
-            navigate("/results");
+            if (onClose) onClose();
+            else navigate("/results");
         }
-    }, [error, navigate, toast]);
+    }, [error, navigate, toast, onClose]);
 
     const fetchData = () =>
         Promise.all([
@@ -134,6 +147,8 @@ const SingleResult = () => {
             queryClient.invalidateQueries({
                 queryKey: toQueryOptions(dnfRulingQuery(resultId)).queryKey,
             }),
+            // The round's table beside the side panel shows the change too
+            ...(resultData ? [invalidateRoundResults(resultData.roundId)] : []),
             ...(resultData
                 ? [
                       queryClient.invalidateQueries({
@@ -152,22 +167,6 @@ const SingleResult = () => {
         setIsOpenDnfModal(false);
         setIsOpenRemoveModal(false);
     };
-
-    usePageHeader({
-        crumbs: result
-            ? [
-                  { label: "Results", to: "/results" },
-                  {
-                      label: shortRoundName(result.roundId),
-                      to: `/results/round/${result.roundId}`,
-                  },
-                  { label: result.person.name },
-              ]
-            : [{ label: "Results", to: "/results" }, { label: "Result" }],
-        title: result?.person.name ?? "Result",
-        subtitle: result ? shortRoundName(result.roundId) : undefined,
-        backTo: result ? `/results/round/${result.roundId}` : "/results",
-    });
 
     // Delegate access for a group covers only that group's competitors
     // (SPEC-013); anyone else gets a refusal, not an endless loading page
@@ -242,7 +241,9 @@ const SingleResult = () => {
     };
 
     return (
-        <div className="flex w-full flex-col gap-5">
+        // Its parts follow its own width, not the screen's: the round's
+        // side panel is as narrow as a phone on the widest screens
+        <div className="@container flex w-full flex-col gap-5">
             <SingleResultHeader
                 result={result}
                 fetchData={fetchData}
@@ -354,6 +355,30 @@ const SingleResult = () => {
             )}
         </div>
     );
+};
+
+/** A result as a page of its own, at /results/:id */
+const SingleResult = () => {
+    const { id = "" } = useParams<{ id: string }>();
+    const { data: result } = useLiveQuery(resultQuery(id), { enabled: !!id });
+
+    usePageHeader({
+        crumbs: result
+            ? [
+                  { label: "Results", to: "/results" },
+                  {
+                      label: shortRoundName(result.roundId),
+                      to: `/results/round/${result.roundId}`,
+                  },
+                  { label: result.person.name },
+              ]
+            : [{ label: "Results", to: "/results" }, { label: "Result" }],
+        title: result?.person.name ?? "Result",
+        subtitle: result ? shortRoundName(result.roundId) : undefined,
+        backTo: result ? `/results/round/${result.roundId}` : "/results",
+    });
+
+    return <ResultDetail resultId={id} />;
 };
 
 export default SingleResult;
