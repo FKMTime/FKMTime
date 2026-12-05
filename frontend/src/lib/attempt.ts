@@ -1,3 +1,4 @@
+import { Arrangement } from "./attemptChains";
 import {
     Attempt,
     AttemptData,
@@ -161,6 +162,23 @@ export const reapplyExtraGrant = async (
         "POST",
         true,
         { grantId }
+    );
+    const message = !response.ok ? (await response.json()).message : undefined;
+    return { status: response.status, message };
+};
+
+/**
+ * Saves a result's whole arrangement of attempts and extras: Reorder's Done
+ * and "Use this" on the result page (SPEC-019)
+ */
+export const arrangeAttempts = async (
+    data: { resultId: string } & Arrangement
+): Promise<{ status: number; message?: string }> => {
+    const response = await backendRequest(
+        "attempt/arrangement",
+        "PUT",
+        true,
+        data
     );
     const message = !response.ok ? (await response.json()).message : undefined;
     return { status: response.status, message };

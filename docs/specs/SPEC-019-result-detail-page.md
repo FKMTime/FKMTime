@@ -1,6 +1,6 @@
 # SPEC-019: Result detail page
 
-- **Status:** Accepted
+- **Status:** Implemented
 - **Created:** 2026-12-04
 - **Related:** [mockup](mockups/result-detail-page/index.html), SPEC-002 (extras for all attempts), SPEC-005 (later rounds after a DNF ruling), SPEC-006 (WCA integrated live results), SPEC-013 (delegate access for one group)
 
@@ -38,7 +38,8 @@ competitor's attempts, and it takes too many steps on a phone:
   checks (`ADD_ATTEMPT`, `EDIT_ATTEMPT`, `GIVE_EXTRA`, …) apply as they do now:
   a control the user can't use is hidden.
 - Head-to-head rounds. Their attempts keep today's rules (an extra covers the
-  whole point, numbering comes from the match).
+  whole point, numbering comes from the match), so their result page shows
+  the same table without Reorder and Use this.
 - The results list and the round pages.
 - The attempt form. Adding and editing keep the current `AttemptForm`
   unchanged.
@@ -115,10 +116,13 @@ E4   ~~14.20~~  Given by mistake  [Use for an attempt]
   and only that one, even when a grant gave extras for several. On an extra it
   moves the extra to the end of its attempt's redos, so the others stay under
   the attempt, struck through. On the attempt itself its extras move under
-  Not counted, where Use for an attempt can bring each one back. This replaces
-  the Originals / Extras switch.
-- **Use for an attempt** on an extra that counts nowhere opens Reorder with
-  that extra picked.
+  Not counted, where Use for an attempt can bring each one back.
+- **The grant switch** stays, in the header's ⋮ menu: "Count the original
+  attempts" and "Count the extras again" flip a whole extras grant at once.
+  Use this can't do that alone: the cutoff voids the attempts a grant no
+  longer needs, and only the grant brings them back.
+- **Use for an attempt** on an extra that counts nowhere opens Reorder, where
+  it sits under Not counted.
 - **Badges**, short and without icons: Open incident, Inspection 17.20, Fast,
   DNS, Scrambled, not solved yet, WCA Live: 12.36. The table leaves out
   staffing warnings, "Counts", "Not done yet" and the +N badge (the time
@@ -174,8 +178,8 @@ and can't be used on a phone.
 Most of the page uses existing endpoints: `PUT attempt/:id`,
 `give-extras-for-all`, `dnf`, `DELETE attempt/:id` and the result endpoints. The
 page no longer uses `attempt/swap`, `PUT attempt/reorder`,
-`PUT attempt/:id/replacement` or the grant restore and reapply; they stay for
-now.
+or `PUT attempt/:id/replacement`; they stay for now. The grant restore and
+reapply stay in use behind the header's grant switch.
 
 Reorder's Done and Use this both send the whole arrangement to one new
 endpoint, `PUT attempt/arrangement`:
