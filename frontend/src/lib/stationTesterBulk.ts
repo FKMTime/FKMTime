@@ -1,6 +1,12 @@
 import { Competition as WCIF, Round } from "wcif-helpers";
 
-import { Person, Result } from "./interfaces";
+import {
+    AttemptData,
+    AttemptStatus,
+    AttemptType,
+    Person,
+    Result,
+} from "./interfaces";
 import { buildAttemptPacket, StationExchange } from "./stationTester";
 
 /** Returns a number in [0, 1), like Math.random */
@@ -467,6 +473,78 @@ export const runFill = async ({
             sent++;
             onProgress?.({ sent, total }, exchange);
         }
+    }
+    return { status: "done", sent };
+};
+
+export interface FastFillScorecard {
+    roundId: string;
+    personId: string;
+    attempts: [];
+    newAttempts: AttemptData[];
+}
+
+export type FastFillOutcome =
+    | { status: "done"; sent: number }
+    | { status: "cancelled"; sent: number }
+    | { status: "failed"; sent: number; message: string };
+
+/**
+ * Fast mode: saves each competitor's planned attempts as one scorecard, the
+ * way staff type one in. No station, cards or judges, so a round fills in
+ * seconds; the time limit is applied here, as the backend would on a station.
+ */
+export const runFastFill = async ({
+    jobs,
+    roundId,
+    rules,
+    save,
+    signal,
+    onProgress,
+}: {
+    jobs: FillJob[];
+    roundId: string;
+    rules: Pick<RoundRules, "timeLimitCs">;
+    save: (
+        scorecard: FastFillScorecard
+    ) => Promise<{ status: number; data: { message?: string } }>;
+    signal?: AbortSignal;
+    onProgress?: (progress: FillProgress) => void;
+}): Promise<FastFillOutcome> => {
+    const total = jobs.reduce((sum, job) => sum + job.attempts.length, 0);
+    let sent = 0;
+    for (const job of jobs) {
+        if (signal?.aborted) return { status: "cancelled", sent };
+        let response: Awaited<ReturnType<typeof save>>;
+        try {
+            response = await save({
+                roundId,
+                personId: job.person.id,
+                attempts: [],
+                newAttempts: job.attempts.map((attempt, index) => ({
+                    roundId,
+                    competitorId: job.person.id,
+                    type: AttemptType.STANDARD_ATTEMPT,
+                    status: AttemptStatus.STANDARD,
+                    attemptNumber: index + 1,
+                    value: toCentiseconds(attempt.timeMs),
+                    penalty: getEffectivePenalty(attempt, rules),
+                    comment: "",
+                })),
+            });
+        } catch (error) {
+            return { status: "failed", sent, message: String(error) };
+        }
+        if (response.status !== 200)
+            return {
+                status: "failed",
+                sent,
+                message:
+                    response.data?.message ??
+                    `The scorecard wasn't saved (${response.status})`,
+            };
+        sent += job.attempts.length;
+        onProgress?.({ sent, total });
     }
     return { status: "done", sent };
 };

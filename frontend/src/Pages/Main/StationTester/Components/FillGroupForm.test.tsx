@@ -7,7 +7,7 @@ import { createDevice, setStationsGroup } from "@/lib/devices";
 import { Device, Person, Room } from "@/lib/interfaces";
 import { assignCard } from "@/lib/persons";
 import { clearQueryCache } from "@/lib/queryCache";
-import { getResultsByRoundId } from "@/lib/results";
+import { enterScorecard, getResultsByRoundId } from "@/lib/results";
 import { sendStationPacket, StationExchange } from "@/lib/stationTester";
 import { renderWithQueryClient } from "@/test/queryClient";
 
@@ -25,6 +25,7 @@ vi.mock("@/lib/persons", async (importOriginal) => ({
 vi.mock("@/lib/results", async (importOriginal) => ({
     ...(await importOriginal<typeof import("@/lib/results")>()),
     getResultsByRoundId: vi.fn(),
+    enterScorecard: vi.fn(),
 }));
 vi.mock("@/lib/stationTester", async (importOriginal) => ({
     ...(await importOriginal<typeof import("@/lib/stationTester")>()),
@@ -136,8 +137,8 @@ const pickRound = async (
     user: ReturnType<typeof userEvent.setup>,
     name: string
 ) => {
-    await user.click(screen.getByRole("combobox", { name: "Round" }));
-    await user.click(await screen.findByRole("option", { name }));
+    await user.click(screen.getByRole("button", { name: /^Find a round/ }));
+    await user.click(await screen.findByRole("button", { name }));
 };
 
 describe("FillGroupForm", () => {
@@ -156,6 +157,38 @@ describe("FillGroupForm", () => {
             } as Device,
         });
         vi.mocked(sendStationPacket).mockResolvedValue(exchange("Saved"));
+        vi.mocked(enterScorecard).mockResolvedValue({
+            status: 200,
+            data: { message: "Scorecard entered successfully" },
+        });
+    });
+
+    it("saves scorecards straight away in fast mode", async () => {
+        const user = userEvent.setup();
+        renderForm();
+
+        await pickRound(user, "3x3x3 Cube · Round 1");
+        await user.click(screen.getByRole("radio", { name: "Group 1" }));
+        await user.click(screen.getByRole("switch", { name: /Fast mode/ }));
+        await user.click(
+            screen.getByRole("button", { name: "Fill with results" })
+        );
+
+        await screen.findByText(/10\/10 attempts · Done/);
+        expect(enterScorecard).toHaveBeenCalledTimes(2);
+        expect(vi.mocked(enterScorecard).mock.calls[0][0]).toMatchObject({
+            roundId: "333-r1",
+            personId: "p1",
+            attempts: [],
+        });
+        expect(
+            vi.mocked(enterScorecard).mock.calls[0][0].newAttempts
+        ).toHaveLength(5);
+        // No station, cards or judges
+        expect(sendStationPacket).not.toHaveBeenCalled();
+        expect(assignCard).not.toHaveBeenCalled();
+        expect(createDevice).not.toHaveBeenCalled();
+        expect(setStationsGroup).not.toHaveBeenCalled();
     });
 
     it("fills a group through a station of its own", async () => {

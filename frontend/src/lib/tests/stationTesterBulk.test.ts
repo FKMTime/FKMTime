@@ -20,6 +20,7 @@ import {
     planFill,
     PLUS_TWO_PENALTY,
     RoundRules,
+    runFastFill,
     runFill,
     seededRng,
 } from "../stationTesterBulk";
@@ -451,6 +452,98 @@ describe("runFill", () => {
             getJudgeCard: () => "999",
             send,
             newSessionId: () => "s",
+            signal: controller.signal,
+        });
+
+        expect(outcome).toEqual({ status: "cancelled", sent: 1 });
+    });
+});
+
+describe("runFastFill", () => {
+    const job = (registrantId: number, timesMs: number[]): FillJob => ({
+        person: person(registrantId),
+        groupId: "333-r1-g1",
+        attempts: timesMs.map((timeMs) => ({
+            timeMs,
+            penalty: 0,
+            inspectionTimeMs: 5_000,
+        })),
+    });
+    const saved = { status: 200, data: { message: "OK" } };
+
+    it("saves each competitor as one scorecard, DNF over the time limit", async () => {
+        const save = vi.fn().mockResolvedValue(saved);
+        const onProgress = vi.fn();
+
+        const outcome = await runFastFill({
+            jobs: [job(1, [12_345, 70_000]), job(2, [9_000])],
+            roundId: "333-r1",
+            rules: { timeLimitCs: 6_000 },
+            save,
+            onProgress,
+        });
+
+        expect(outcome).toEqual({ status: "done", sent: 3 });
+        expect(save).toHaveBeenCalledTimes(2);
+        expect(save.mock.calls[0][0]).toEqual({
+            roundId: "333-r1",
+            personId: "p1",
+            attempts: [],
+            newAttempts: [
+                expect.objectContaining({
+                    competitorId: "p1",
+                    attemptNumber: 1,
+                    value: 1234,
+                    penalty: 0,
+                    type: "STANDARD_ATTEMPT",
+                    status: "STANDARD",
+                }),
+                expect.objectContaining({
+                    attemptNumber: 2,
+                    value: 7000,
+                    penalty: DNF_PENALTY,
+                }),
+            ],
+        });
+        expect(onProgress).toHaveBeenLastCalledWith({ sent: 3, total: 3 });
+    });
+
+    it("stops at the first refused scorecard with the backend's message", async () => {
+        const save = vi
+            .fn()
+            .mockResolvedValueOnce(saved)
+            .mockResolvedValueOnce({
+                status: 400,
+                data: { message: "Refused" },
+            });
+
+        const outcome = await runFastFill({
+            jobs: [job(1, [1_000, 2_000]), job(2, [1_000]), job(3, [1_000])],
+            roundId: "333-r1",
+            rules: { timeLimitCs: null },
+            save,
+        });
+
+        expect(outcome).toEqual({
+            status: "failed",
+            sent: 2,
+            message: "Refused",
+        });
+        expect(save).toHaveBeenCalledTimes(2);
+    });
+
+    it("stops when cancelled", async () => {
+        const controller = new AbortController();
+        const save = vi.fn().mockImplementation(async () => {
+            controller.abort();
+            return saved;
+        });
+
+        const outcome = await runFastFill({
+            jobs: [job(1, [1_000]), job(2, [1_000])],
+            roundId: "333-r1",
+            rules: { timeLimitCs: null },
+            save,
             signal: controller.signal,
         });
 
