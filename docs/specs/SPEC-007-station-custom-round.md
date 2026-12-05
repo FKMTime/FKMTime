@@ -263,7 +263,8 @@ scrambles and stays as it is.
 
 **Station tester.** "Fill with results" points its filler station at the group
 it fills; for a whole round, at the round's first group, since a station takes
-solves from any group of its round.
+solves from any group of its round. Its fast mode skips the station: it saves
+each competitor's attempts as one scorecard, so no station is pointed anywhere.
 
 ### Station reconnects and a flaky network
 

@@ -251,6 +251,9 @@ const AttemptForm = ({
                         onChange={setValue}
                         disabled={isTimeless}
                         onEnter={() => formRef.current?.requestSubmit()}
+                        // A new attempt for a known competitor starts at the
+                        // time; otherwise the competitor is picked first
+                        autoFocus={!!fixedCompetitorId && !attempt}
                         placeholder="0.00"
                         className="text-lg font-semibold md:h-[38px] md:text-lg"
                     />

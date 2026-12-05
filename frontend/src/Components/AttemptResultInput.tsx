@@ -20,6 +20,7 @@ interface AttemptResultInputProps {
     className?: string;
     id?: string;
     "aria-label"?: string;
+    autoFocus?: boolean;
     /**
      * Called after Enter commits the typed time, with that time, e.g. to
      * submit the form; the caller's state has not caught up with it yet
@@ -43,6 +44,7 @@ const AttemptResultInput = ({
     className,
     id,
     "aria-label": ariaLabel,
+    autoFocus,
     onEnter,
     onPenaltyShortcut,
 }: AttemptResultInputProps) => {
@@ -92,6 +94,7 @@ const AttemptResultInput = ({
             onKeyDown={handleKeyDown}
             id={id}
             aria-label={ariaLabel}
+            autoFocus={autoFocus}
             placeholder={placeholder || "Time"}
             disabled={disabled}
             required={required}

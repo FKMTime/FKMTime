@@ -3,17 +3,12 @@ import { Competition as WCIF } from "wcif-helpers";
 
 import InlineError from "@/Components/shared/InlineError";
 import ProgressBar from "@/Components/shared/ProgressBar";
+import RoundPicker from "@/Components/shared/RoundPicker";
 import SegmentedControl from "@/Components/shared/SegmentedControl";
+import SwitchRow from "@/Components/shared/SwitchRow";
 import { Button } from "@/Components/ui/button";
 import { Input } from "@/Components/ui/input";
 import { Label } from "@/Components/ui/label";
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from "@/Components/ui/select";
 import { createDevice, setStationsGroup } from "@/lib/devices";
 import {
     Device,
@@ -25,8 +20,8 @@ import {
 } from "@/lib/interfaces";
 import { allPersonsQuery, assignCard } from "@/lib/persons";
 import { setQueryData } from "@/lib/queryCache";
-import { getResultsByRoundId } from "@/lib/results";
-import { getRoundsInScheduleOrder, roundName } from "@/lib/roundOptions";
+import { enterScorecard, getResultsByRoundId } from "@/lib/results";
+import { getLiveRoundIds } from "@/lib/roundOptions";
 import {
     generateCardId,
     generateEspId,
@@ -37,13 +32,16 @@ import {
 } from "@/lib/stationTester";
 import {
     DEFAULT_PENALTY_ODDS,
+    FastFillOutcome,
     FillJob,
     FillOutcome,
     getCompetitorsToFill,
     getRoundGroups,
+    getRoundRules,
     getUnfillableReason,
     pickJudges,
     planFill,
+    runFastFill,
     runFill,
 } from "@/lib/stationTesterBulk";
 
@@ -67,7 +65,11 @@ type Phase =
     | { kind: "idle" }
     | { kind: "preparing"; message: string }
     | { kind: "sending"; sent: number; total: number }
-    | { kind: "finished"; outcome: FillOutcome; total: number };
+    | {
+          kind: "finished";
+          outcome: FillOutcome | FastFillOutcome;
+          total: number;
+      };
 
 const percentValue = (value: string) =>
     Math.min(100, Math.max(0, Number(value) || 0));
@@ -85,11 +87,9 @@ const FillGroupForm = ({
     onDevicesChanged,
 }: FillGroupFormProps) => {
     const id = useId();
-    const roundIds = useMemo(
-        () => (wcif ? getRoundsInScheduleOrder(wcif) : []),
-        [wcif]
-    );
+    const liveRoundIds = useMemo(() => getLiveRoundIds(rooms), [rooms]);
     const [roundId, setRoundId] = useState("");
+    const [fastMode, setFastMode] = useState(false);
     const [group, setGroup] = useState(WHOLE_ROUND);
     const [plusTwoPercent, setPlusTwoPercent] = useState(
         DEFAULT_PENALTY_ODDS.plusTwoPercent.toString()
@@ -227,6 +227,7 @@ const FillGroupForm = ({
             setPhase({ kind: "idle" });
             return;
         }
+        if (fastMode) return fillFast(plan.jobs, plan.totalAttempts);
         const { primary, backup } = pickJudges(
             persons,
             plan.jobs.map((job) => job.person.id)
@@ -315,6 +316,39 @@ const FillGroupForm = ({
         }
     };
 
+    /** Each competitor's attempts saved as one scorecard */
+    const fillFast = async (jobs: FillJob[], total: number) => {
+        let sentSoFar = 0;
+        setPhase({ kind: "sending", sent: 0, total });
+        const outcome = await runFastFill({
+            jobs,
+            roundId,
+            rules: getRoundRules(round!),
+            save: enterScorecard,
+            signal: abortRef.current?.signal,
+            onProgress: (progress) => {
+                sentSoFar = progress.sent;
+                setPhase({ kind: "sending", ...progress });
+            },
+        });
+        if (outcome.status === "failed") {
+            let count = 0;
+            setFailedJob(
+                jobs.find(
+                    (job) => (count += job.attempts.length) > sentSoFar
+                ) ?? null
+            );
+        }
+        setPhase({ kind: "finished", outcome, total });
+    };
+
+    const failureMessage = (outcome: FillOutcome | FastFillOutcome) =>
+        outcome.status !== "failed"
+            ? ""
+            : "exchange" in outcome
+              ? replyMessage(outcome.exchange)
+              : outcome.message;
+
     const replyMessage = (exchange: StationExchange) => {
         const reply = exchange.reply as {
             data?: { message?: string };
@@ -331,25 +365,15 @@ const FillGroupForm = ({
 
     return (
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-            <div className="flex flex-col gap-1.5">
-                <Label htmlFor={`${id}-round`}>Round</Label>
-                <Select
+            {/* A fieldset, so the picker's buttons lock while filling */}
+            <fieldset disabled={isRunning} className="contents">
+                <RoundPicker
+                    wcif={wcif}
+                    liveRoundIds={liveRoundIds}
                     value={roundId}
                     onValueChange={selectRound}
-                    disabled={isRunning}
-                >
-                    <SelectTrigger id={`${id}-round`} aria-label="Round">
-                        <SelectValue placeholder="Select round" />
-                    </SelectTrigger>
-                    <SelectContent>
-                        {roundIds.map((value) => (
-                            <SelectItem key={value} value={value}>
-                                {roundName(value)}
-                            </SelectItem>
-                        ))}
-                    </SelectContent>
-                </Select>
-            </div>
+                />
+            </fieldset>
             {roundId && !unfillableReason && (
                 <div className="flex flex-col gap-1.5">
                     <Label>Group</Label>
@@ -400,13 +424,21 @@ const FillGroupForm = ({
                     />
                 </div>
             </div>
+            <SwitchRow
+                label="Fast mode"
+                description="Saves each competitor's attempts as one scorecard, instead of sending them one by one from a station."
+                checked={fastMode}
+                onCheckedChange={setFastMode}
+                disabled={isRunning}
+            />
             {roundId && !unfillableReason && (
                 <p className="text-sm text-muted-foreground">
                     {competitorCount}{" "}
                     {competitorCount === 1 ? "competitor" : "competitors"},
-                    every attempt the format needs, cut short by the cutoff.
-                    Sent from the station "{FILLER_STATION_NAME}", pointed at
-                    the round while filling. Competitors without a card get one.
+                    every attempt the format needs, cut short by the cutoff.{" "}
+                    {fastMode
+                        ? "Saved as scorecards: no station, cards or judges."
+                        : `Sent from the station "${FILLER_STATION_NAME}", pointed at the round while filling. Competitors without a card get one.`}
                 </p>
             )}
             {phase.kind === "preparing" && (
@@ -440,7 +472,7 @@ const FillGroupForm = ({
             <InlineError>
                 {phase.kind === "finished" &&
                     phase.outcome.status === "failed" &&
-                    `Stopped${failedJob ? ` at ${failedJob.person.name}` : ""}: ${replyMessage(phase.outcome.exchange)}`}
+                    `Stopped${failedJob ? ` at ${failedJob.person.name}` : ""}: ${failureMessage(phase.outcome)}`}
             </InlineError>
             <InlineError>{error}</InlineError>
             {skipped.length > 0 && (
