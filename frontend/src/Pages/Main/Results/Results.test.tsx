@@ -1,5 +1,5 @@
 import { QueryClient } from "@tanstack/react-query";
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createStore, Provider } from "jotai";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
@@ -269,23 +269,27 @@ describe("Results", () => {
             ];
             renderResults();
 
-            await userEvent.click(
-                await screen.findByRole("link", { name: "Anna First" })
-            );
+            // Anywhere on the row opens it, not only the name
+            const table = within(await screen.findByRole("table"));
+            const firstRow = table
+                .getByRole("button", { name: "Anna First" })
+                .closest("tr")!;
+            await userEvent.click(firstRow.querySelector("td")!);
 
             expect(
                 screen.getByRole("complementary", { name: "Result" })
                     .textContent
             ).toContain("Result r1");
             // The table stays, with the open competitor marked
-            const row = screen
-                .getByRole("link", { name: "Anna First" })
-                .closest("tr");
-            expect(row?.getAttribute("aria-current")).toBe("true");
+            expect(firstRow.getAttribute("aria-current")).toBe("true");
+            // The panel has these itself
+            expect(
+                screen.queryByRole("button", { name: "View attempts" })
+            ).toBeNull();
 
             // Another competitor swaps the panel's result
             await userEvent.click(
-                screen.getByRole("link", { name: "Ben Second" })
+                table.getByRole("button", { name: "Ben Second" })
             );
             expect(
                 screen.getByRole("complementary", { name: "Result" })

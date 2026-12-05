@@ -152,11 +152,14 @@ test.describe("round results", () => {
         await expect(page.getByText("No results match.")).toBeVisible();
     });
 
-    test("deletes a result from the list", async ({ page, api }) => {
+    test("deletes a result from beside the list", async ({ page, api }) => {
         const person = await getPersonByRegistrantId(api, 6);
         await createAttempts(api, "333-r1", person.id, [1500]);
         await page.goto("/results/round/333-r1");
+        // On a wide screen the result opens in a panel beside the table
+        await resultRow(page, person.name).click();
         await page
+            .getByRole("complementary", { name: "Result" })
             .getByRole("button", { name: `More actions for ${person.name}` })
             .click();
         await page.getByRole("menuitem", { name: "Delete result" }).click();

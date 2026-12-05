@@ -62,8 +62,9 @@ interface ResultsTableProps {
      */
     stageReached?: (result: Result) => H2hStage | null;
     /**
-     * Opens a result beside the table instead of on its own page; the
-     * name's link still opens the page in a new tab
+     * Opens a result beside the table instead of on its own page: a click
+     * anywhere on its row does. The panel has Delete result and View
+     * attempts itself, so the row drops them.
      */
     onOpenResult?: (resultId: string) => void;
     /** The result open beside the table, highlighted */
@@ -124,6 +125,7 @@ const ResultsTable = ({
             label: "Delete result",
             icon: Trash2,
             destructive: true,
+            hidden: !!onOpenResult,
             onSelect: () => handleDelete(result),
         },
     ];
@@ -139,6 +141,7 @@ const ResultsTable = ({
             primary={{
                 label: "View attempts",
                 icon: List,
+                hidden: !!onOpenResult,
                 onSelect: () => openResult(result.id),
             }}
             items={menuItems(result)}
@@ -223,30 +226,36 @@ const ResultsTable = ({
                                     row.result.id === selectedResultId ||
                                     undefined
                                 }
+                                className={
+                                    onOpenResult ? "cursor-pointer" : undefined
+                                }
+                                onClick={
+                                    onOpenResult
+                                        ? () => onOpenResult(row.result.id)
+                                        : undefined
+                                }
                             >
                                 <TableCell className="pl-5 text-muted-foreground">
                                     {row.position}
                                 </TableCell>
                                 <TableCell>
-                                    <Link
-                                        to={`/results/${row.result.id}`}
-                                        className="hover:underline"
-                                        onClick={(event) => {
-                                            // Ctrl/Cmd-click still opens a tab
-                                            if (
-                                                !onOpenResult ||
-                                                event.metaKey ||
-                                                event.ctrlKey ||
-                                                event.shiftKey ||
-                                                event.button !== 0
-                                            )
-                                                return;
-                                            event.preventDefault();
-                                            onOpenResult(row.result.id);
-                                        }}
-                                    >
-                                        {name(row.result)}
-                                    </Link>
+                                    {onOpenResult ? (
+                                        // The row's click opens it; the
+                                        // button gives keyboards a way in
+                                        <button
+                                            type="button"
+                                            className="text-left hover:underline"
+                                        >
+                                            {name(row.result)}
+                                        </button>
+                                    ) : (
+                                        <Link
+                                            to={`/results/${row.result.id}`}
+                                            className="hover:underline"
+                                        >
+                                            {name(row.result)}
+                                        </Link>
+                                    )}
                                     {badges(row.result)}
                                 </TableCell>
                                 {Array.from({ length: maxAttempts }, (_, i) => (
@@ -280,7 +289,12 @@ const ResultsTable = ({
                                         {stageText(row.result)}
                                     </TableCell>
                                 )}
-                                <TableCell className="pr-3">
+                                <TableCell
+                                    className="pr-3"
+                                    // The menu's clicks, its portal's too,
+                                    // aren't the row's
+                                    onClick={(event) => event.stopPropagation()}
+                                >
                                     {actions(row.result)}
                                 </TableCell>
                             </TableRow>

@@ -237,7 +237,11 @@ const Results = () => {
                 label: "Clear in WCA live results",
                 icon: Eraser,
                 destructive: true,
-                hidden: !view?.registrationId || !view.wcaAttempts?.length,
+                // Beside the table, the result's panel has it
+                hidden:
+                    isWide ||
+                    !view?.registrationId ||
+                    !view.wcaAttempts?.length,
                 onSelect: () =>
                     clearInWca(view!.registrationId!, result.person.name, true),
             },

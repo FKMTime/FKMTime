@@ -9,7 +9,7 @@ import {
     Trash2,
     UserX,
 } from "lucide-react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 
 import FlagIcon from "@/Components/Icons/FlagIcon";
 import RowActions from "@/Components/shared/RowActions";
@@ -187,7 +187,12 @@ const SingleResultHeader = ({
                 )}
                 <div className="min-w-0">
                     <h2 className="truncate text-xl font-bold">
-                        {result.person.name}
+                        <Link
+                            to={`/persons/${result.person.id}`}
+                            className="hover:underline"
+                        >
+                            {result.person.name}
+                        </Link>
                         {result.person.registrantId && (
                             <span className="font-normal text-muted-foreground">
                                 {" "}
