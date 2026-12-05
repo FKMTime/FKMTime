@@ -115,21 +115,25 @@ outline and adds a warning; an extra waiting replaces it with "Open the
 result". The progress card gets a "Not finished" button listing who is left,
 read-only.
 
-The keyboard works as for a finished scorecard: Enter on the card opens the
-confirmation, and Enter there fills and confirms, so a delegate going through
-a pile with the keyboard never reaches for the mouse. When the group is still
-solving, the confirmation opens with Cancel focused instead, so two Enters
-can't fill it by accident.
+The ID field already opens a scorecard as the ID is typed, and Enter
+confirms it. Unfinished scorecards join the list it searches (today it only
+has finished and already-checked ones), and the keyboard works the same way:
+typing the ID opens the scorecard, Enter opens the confirmation, and Enter
+there fills and confirms, so a delegate going through a pile with the
+keyboard never reaches for the mouse. When the group is still solving, the
+confirmation opens with Cancel focused instead, so the second Enter can't
+fill it by accident.
 
-Clicks on a phone, measured in the mockup (budget: frequent 2, important 4):
+Interactions per action (budget: frequent 2, important 4). Typing an ID
+counts as one:
 
 | Action                                         | A          | B                          |
 |------------------------------------------------|------------|----------------------------|
-| DNS the rest of one scorecard                  | 2          | 4 (ID, Enter, button, confirm) |
-| … and double-check it                          | 2 + 3 = 5  | 4                          |
-| DNS the rest of every scorecard of finished groups (4) | 2  | 16                         |
+| Confirm a finished scorecard (today)           | 2 (ID, Enter) | 2 (ID, Enter)           |
+| DNS the rest of one scorecard and double-check it | 2 + 2 = 4 | 3 (ID, Enter, Enter)     |
+| DNS the rest of every scorecard of finished groups (4) | 2  | 12 by ID, 2 with the bulk action |
 
-B costs one tap more than a normal confirm, and it is what the delegate is
+B costs one step more than a normal confirm, the confirmation, and it is what the delegate is
 already doing: going through the paper scorecards by ID. A is cheaper for the
 end-of-round sweep, when nobody holds the scorecards.
 
