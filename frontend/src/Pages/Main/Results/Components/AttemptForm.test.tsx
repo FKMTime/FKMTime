@@ -153,4 +153,21 @@ describe("AttemptForm", () => {
             )
         );
     });
+
+    it("focuses the time when entering a new attempt", () => {
+        renderForm();
+        expect(document.activeElement).toBe(screen.getByLabelText(/^Time/));
+    });
+
+    it("leaves the focus alone when editing an attempt", () => {
+        renderForm({
+            id: "a1",
+            attemptNumber: 1,
+            type: AttemptType.STANDARD_ATTEMPT,
+            status: AttemptStatus.STANDARD,
+            value: 1234,
+            penalty: 0,
+        } as Attempt);
+        expect(document.activeElement).not.toBe(screen.getByLabelText(/^Time/));
+    });
 });
