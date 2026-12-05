@@ -72,7 +72,7 @@ const DnfRulingCard = ({
     return (
         <section
             aria-label="Attempts ruled DNF"
-            className="flex flex-col gap-3 rounded-mobile-card border bg-card px-5 py-[18px] md:rounded-2xl"
+            className="flex flex-col gap-3 rounded-mobile-card border bg-card px-5 py-[18px] @xl:rounded-2xl"
         >
             <div className="flex flex-wrap items-center justify-between gap-3">
                 <h3 className="text-sm font-semibold">Ruled DNF</h3>

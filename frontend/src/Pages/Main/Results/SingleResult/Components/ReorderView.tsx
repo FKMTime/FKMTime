@@ -66,7 +66,7 @@ const ReorderRow = ({
             ref={setNodeRef}
             style={{ transform: CSS.Transform.toString(transform), transition }}
             className={cn(
-                "relative flex items-center gap-2 bg-card py-1.5 pl-1 pr-2 md:pl-2 md:pr-3",
+                "relative flex items-center gap-2 bg-card py-1.5 pl-1 pr-2 @xl:pl-2 @xl:pr-3",
                 isDragging && "z-10 opacity-60 shadow-popover"
             )}
         >
@@ -233,9 +233,9 @@ const ReorderView = ({
     return (
         <section
             aria-label="Reorder attempts"
-            className="overflow-hidden rounded-mobile-card border bg-card md:rounded-2xl"
+            className="overflow-hidden rounded-mobile-card border bg-card @xl:rounded-2xl"
         >
-            <div className="flex items-center justify-between gap-2 px-4 py-3 md:px-5">
+            <div className="flex items-center justify-between gap-2 px-4 py-3 @xl:px-5">
                 <h2 className="text-sm font-semibold">Reorder</h2>
                 <div className="flex gap-1.5">
                     <Button
@@ -255,7 +255,7 @@ const ReorderView = ({
                 role="status"
                 aria-label="Time changes"
                 className={cn(
-                    "border-y px-4 py-2 text-[13px] md:px-5",
+                    "border-y px-4 py-2 text-[13px] @xl:px-5",
                     message.length
                         ? "bg-primary/5 font-medium text-foreground"
                         : "text-muted-foreground"

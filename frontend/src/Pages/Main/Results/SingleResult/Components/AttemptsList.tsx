@@ -173,9 +173,9 @@ const AttemptsList = ({
     return (
         <section
             aria-label="Attempts"
-            className="overflow-hidden rounded-mobile-card border bg-card md:rounded-2xl"
+            className="overflow-hidden rounded-mobile-card border bg-card @xl:rounded-2xl"
         >
-            <div className="flex items-start gap-2 px-4 py-3 md:px-5">
+            <div className="flex items-start gap-2 px-4 py-3 @xl:px-5">
                 <div className="min-w-0 flex-1">
                     <SubmittedHeading
                         platform={platform}
@@ -215,13 +215,13 @@ const AttemptsList = ({
                         <TableRow className="hover:bg-transparent">
                             <TableHead className="pl-4">#</TableHead>
                             <TableHead>Time</TableHead>
-                            <TableHead className="hidden md:table-cell">
+                            <TableHead className="hidden @xl:table-cell">
                                 <span className="sr-only">Notes</span>
                             </TableHead>
                             <TableHead>
                                 <span className="sr-only">Penalty</span>
                             </TableHead>
-                            <TableHead className="hidden md:table-cell">
+                            <TableHead className="hidden @xl:table-cell">
                                 <span className="sr-only">Details</span>
                             </TableHead>
                         </TableRow>
@@ -260,9 +260,9 @@ const AttemptsList = ({
                                     <TableCell className="py-2 font-mono text-base text-faint">
                                         —
                                     </TableCell>
-                                    <TableCell className="hidden md:table-cell" />
+                                    <TableCell className="hidden @xl:table-cell" />
                                     <TableCell />
-                                    <TableCell className="hidden md:table-cell" />
+                                    <TableCell className="hidden @xl:table-cell" />
                                 </TableRow>
                             )
                         )}

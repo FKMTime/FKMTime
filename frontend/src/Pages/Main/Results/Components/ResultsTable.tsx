@@ -61,6 +61,13 @@ interface ResultsTableProps {
      * and no attempts or average.
      */
     stageReached?: (result: Result) => H2hStage | null;
+    /**
+     * Opens a result beside the table instead of on its own page; the
+     * name's link still opens the page in a new tab
+     */
+    onOpenResult?: (resultId: string) => void;
+    /** The result open beside the table, highlighted */
+    selectedResultId?: string | null;
 }
 
 const averageText = (row: RankedResult) =>
@@ -74,6 +81,8 @@ const ResultsTable = ({
     showLastEntered = false,
     live,
     stageReached,
+    onOpenResult,
+    selectedResultId,
 }: ResultsTableProps) => {
     const isH2h = stageReached !== undefined;
     const maxAttempts = isH2h ? 0 : roundAttempts;
@@ -119,13 +128,18 @@ const ResultsTable = ({
         },
     ];
 
+    const openResult = (resultId: string) =>
+        onOpenResult
+            ? onOpenResult(resultId)
+            : navigate(`/results/${resultId}`);
+
     const actions = (result: Result) => (
         <RowActions
             subject={result.person.name}
             primary={{
                 label: "View attempts",
                 icon: List,
-                onSelect: () => navigate(`/results/${result.id}`),
+                onSelect: () => openResult(result.id),
             }}
             items={menuItems(result)}
         />
@@ -198,7 +212,18 @@ const ResultsTable = ({
                     </TableHeader>
                     <TableBody>
                         {rows.map((row) => (
-                            <TableRow key={row.result.id}>
+                            <TableRow
+                                key={row.result.id}
+                                data-state={
+                                    row.result.id === selectedResultId
+                                        ? "selected"
+                                        : undefined
+                                }
+                                aria-current={
+                                    row.result.id === selectedResultId ||
+                                    undefined
+                                }
+                            >
                                 <TableCell className="pl-5 text-muted-foreground">
                                     {row.position}
                                 </TableCell>
@@ -206,6 +231,19 @@ const ResultsTable = ({
                                     <Link
                                         to={`/results/${row.result.id}`}
                                         className="hover:underline"
+                                        onClick={(event) => {
+                                            // Ctrl/Cmd-click still opens a tab
+                                            if (
+                                                !onOpenResult ||
+                                                event.metaKey ||
+                                                event.ctrlKey ||
+                                                event.shiftKey ||
+                                                event.button !== 0
+                                            )
+                                                return;
+                                            event.preventDefault();
+                                            onOpenResult(row.result.id);
+                                        }}
                                     >
                                         {name(row.result)}
                                     </Link>
