@@ -1,4 +1,5 @@
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { createStore, Provider } from "jotai";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -10,7 +11,9 @@ import {
     Person as PersonData,
 } from "@/lib/interfaces";
 import { isDelegate } from "@/lib/permissions";
+import { getPersonById, updatePerson } from "@/lib/persons";
 import { clearQueryCache } from "@/lib/queryCache";
+import { getWarningsForPerson, issueWarning } from "@/lib/warnings";
 import { renderWithQueryClient } from "@/test/queryClient";
 
 import Person from "./Person";
@@ -25,6 +28,7 @@ const person = {
 vi.mock("@/lib/persons", () => {
     const mocks = {
         getPersonById: vi.fn(() => Promise.resolve(person)),
+        updatePerson: vi.fn(() => Promise.resolve(200)),
     };
     return {
         ...mocks,
@@ -72,6 +76,7 @@ vi.mock("@/lib/warnings", () => {
             ])
         ),
         deleteWarning: vi.fn(),
+        issueWarning: vi.fn(() => Promise.resolve(201)),
     };
     return {
         ...mocks,
@@ -190,7 +195,10 @@ const renderAt = (path: string) => {
     );
 };
 
-beforeEach(() => clearQueryCache());
+beforeEach(() => {
+    clearQueryCache();
+    vi.clearAllMocks();
+});
 
 describe("Person", () => {
     beforeEach(() => vi.mocked(isDelegate).mockReturnValue(true));
@@ -221,12 +229,53 @@ describe("Person", () => {
         expect(screen.getByText(/by Dana Delegate/)).toBeTruthy();
     });
 
+    it("assigns a card from the person's page", async () => {
+        renderAt("/persons/p1");
+        await userEvent.click(
+            await screen.findByRole("button", { name: "Assign card" })
+        );
+        await userEvent.type(screen.getByLabelText("Card"), "456");
+        await userEvent.click(screen.getByRole("button", { name: "Save" }));
+
+        expect(updatePerson).toHaveBeenCalledWith(
+            expect.objectContaining({ id: "p1", cardId: "456" })
+        );
+        expect(screen.queryByLabelText("Card")).toBeNull();
+        // The page reloads the person so it shows the new card
+        expect(getPersonById).toHaveBeenCalledTimes(2);
+    });
+
+    it("issues a warning from any tab", async () => {
+        renderAt("/persons/p1");
+        await userEvent.click(
+            await screen.findByRole("button", { name: "Issue warning" })
+        );
+        await userEvent.type(
+            screen.getByLabelText("Description"),
+            "Talked during the solve"
+        );
+        await userEvent.click(
+            within(screen.getByRole("dialog")).getByRole("button", {
+                name: "Issue warning",
+            })
+        );
+
+        expect(issueWarning).toHaveBeenCalledWith("p1", {
+            description: "Talked during the solve",
+        });
+        // The Warnings tab count reloads
+        expect(getWarningsForPerson).toHaveBeenCalledTimes(2);
+    });
+
     it("hides incidents and warnings from non-delegates", async () => {
         vi.mocked(isDelegate).mockReturnValue(false);
         renderAt("/persons/p1/warnings");
         expect(
             await screen.findByRole("tab", { name: /Schedule/, selected: true })
         ).toBeTruthy();
+        expect(
+            screen.queryByRole("button", { name: "Issue warning" })
+        ).toBeNull();
         expect(screen.queryByRole("tab", { name: /Warnings/ })).toBeNull();
         expect(screen.queryByRole("tab", { name: /Incidents/ })).toBeNull();
     });

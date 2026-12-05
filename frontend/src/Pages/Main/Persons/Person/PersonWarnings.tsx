@@ -1,15 +1,11 @@
-import { ShieldAlert, Trash2 } from "lucide-react";
-import { useState } from "react";
+import { Trash2 } from "lucide-react";
 
 import EmptyState from "@/Components/shared/EmptyState";
 import RowActions from "@/Components/shared/RowActions";
-import { Button } from "@/Components/ui/button";
 import { useDeferredDelete } from "@/hooks/useDeferredDelete";
 import { Person, Warning } from "@/lib/interfaces";
 import { formatDayTime } from "@/lib/time";
 import { deleteWarning } from "@/lib/warnings";
-
-import IssueWarningModal from "../Components/IssueWarningModal";
 
 interface PersonWarningsProps {
     person: Person;
@@ -22,7 +18,6 @@ const PersonWarnings = ({
     warnings,
     onChange,
 }: PersonWarningsProps) => {
-    const [isIssueOpen, setIsIssueOpen] = useState(false);
     const { deleteLater, isPending } = useDeferredDelete({
         remove: deleteWarning,
         onDeleted: onChange,
@@ -32,13 +27,6 @@ const PersonWarnings = ({
 
     return (
         <div className="flex flex-col gap-4">
-            <div className="flex justify-end">
-                <Button onClick={() => setIsIssueOpen(true)}>
-                    <ShieldAlert />
-                    Issue warning
-                </Button>
-            </div>
-
             {visibleWarnings.length === 0 ? (
                 <EmptyState>No warnings issued.</EmptyState>
             ) : (
@@ -76,15 +64,6 @@ const PersonWarnings = ({
                     ))}
                 </ul>
             )}
-
-            <IssueWarningModal
-                isOpen={isIssueOpen}
-                onClose={() => {
-                    setIsIssueOpen(false);
-                    onChange();
-                }}
-                person={person}
-            />
         </div>
     );
 };
