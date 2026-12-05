@@ -391,6 +391,16 @@ export const moveReorderRow = (
         if (to === -1) to = groups.length - 1;
         return [...moveItem(groups, from, to).flat(), ...rest];
     }
+    // An extra dropped on an attempt goes into it, as its latest redo
+    if (isStandardRow(attempts, overId)) {
+        const without = rows.filter((id) => id !== activeId);
+        const { groups, rest } = groupsOf(attempts, without);
+        const group = groups.find((members) => members[0] === overId);
+        if (group) {
+            group.push(activeId);
+            return [...groups.flat(), ...rest];
+        }
+    }
     // Above the first attempt an extra would redo nothing
     const to = Math.max(1, rows.indexOf(overId));
     return moveItem(rows, rows.indexOf(activeId), to);
@@ -414,19 +424,4 @@ export const stepReorderRow = (
     const to = from + by;
     if (to < 1 || to >= rows.length) return rows;
     return moveItem(rows, from, to);
-};
-
-/** Reorder's rows with a row moved to the end of an attempt's group */
-export const moveRowToAttempt = (
-    attempts: Attempt[],
-    rows: string[],
-    id: string,
-    position: number
-) => {
-    const without = rows.filter((row) => row !== id);
-    const { groups, rest } = groupsOf(attempts, without);
-    const group = groups[position - 1];
-    if (!group) return rows;
-    group.push(id);
-    return [...groups.flat(), ...rest];
 };

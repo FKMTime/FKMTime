@@ -115,6 +115,53 @@ test.describe("a competitor's result", () => {
         expect(byNumber).toEqual({ 1: 2200, 2: 2100 });
     });
 
+    test("drops an extra that counts nowhere on an attempt", async ({
+        page,
+        api,
+    }) => {
+        const { person } = await openResult(page, api, 24, [1000, 1100]);
+        await createAttempt(api, {
+            roundId: ROUND,
+            competitorId: person.id,
+            attemptNumber: 1,
+            value: 950,
+            type: "EXTRA_ATTEMPT",
+        });
+        await page.reload();
+        await page.getByRole("button", { name: "Reorder" }).click();
+        const reorder = page.getByRole("region", { name: "Reorder attempts" });
+        const rowOf = (name: string) =>
+            reorder.getByRole("listitem").filter({
+                has: page.getByRole("button", { name: `Drag ${name}` }),
+            });
+
+        // Onto attempt 1's own row, not between rows
+        const from = await reorder
+            .getByRole("button", { name: "Drag extra 1" })
+            .boundingBox();
+        const to = await rowOf("attempt 1").boundingBox();
+        await page.mouse.move(
+            from!.x + from!.width / 2,
+            from!.y + from!.height / 2
+        );
+        await page.mouse.down();
+        await page.mouse.move(to!.x + to!.width / 2, to!.y + to!.height / 2, {
+            steps: 20,
+        });
+        await expect(
+            reorder.getByRole("status", { name: "Time changes" })
+        ).toHaveText("Attempt 1: 10.00 → 9.50");
+        await page.mouse.up();
+
+        await reorder.getByRole("button", { name: "Done" }).click();
+        await expectToast(page, "Attempts saved");
+        const result = await getResult(api, ROUND, person.id);
+        const first = result.attempts.find(
+            (a) => a.type === "STANDARD_ATTEMPT" && a.attemptNumber === 1
+        );
+        expect(first?.replacedBy).toBe(1);
+    });
+
     test("counts the original time again instead of its extra", async ({
         page,
         api,

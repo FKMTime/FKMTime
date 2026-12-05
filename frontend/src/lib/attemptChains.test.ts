@@ -10,7 +10,6 @@ import {
     attemptTimeText,
     describeArrangementChanges,
     moveReorderRow,
-    moveRowToAttempt,
     NOT_COUNTED_LINE,
     reorderRowsOf,
     stepReorderRow,
@@ -227,8 +226,28 @@ describe("reorder rows", () => {
         });
     });
 
-    it("never puts an extra above the first attempt", () => {
-        expect(moveReorderRow(nested, rows, "e3", "s1")[0]).toBe("s1");
+    it("puts an extra dropped on an attempt into it, as its latest redo", () => {
+        const moved = moveReorderRow(nested, rows, "e3", "s1");
+        expect(moved[0]).toBe("s1");
+        expect(arrangementFromRows(nested, moved)).toEqual({
+            attempts: [{ chain: ["s1", "e3"] }, { chain: ["s2", "e1", "e2"] }],
+            notCounted: [],
+        });
+        // From another attempt too, and a second drop changes nothing
+        const fromAttempt2 = moveReorderRow(nested, rows, "e1", "s1");
+        expect(arrangementFromRows(nested, fromAttempt2).attempts).toEqual([
+            { chain: ["s1", "e1"] },
+            { chain: ["s2", "e2"] },
+        ]);
+        expect(moveReorderRow(nested, moved, "e3", "s1")).toEqual(moved);
+    });
+
+    it("places an extra dropped on another extra at that extra's place", () => {
+        const moved = moveReorderRow(nested, rows, "e3", "e1");
+        expect(arrangementFromRows(nested, moved).attempts).toEqual([
+            { chain: ["s1"] },
+            { chain: ["s2", "e3", "e1", "e2"] },
+        ]);
     });
 
     it("counts an extra moved below the line for no attempt", () => {
@@ -248,29 +267,5 @@ describe("reorder rows", () => {
                 2
             )
         ).toEqual(["Attempt 2: 22.00 → 21.00"]);
-    });
-});
-
-describe("moveRowToAttempt", () => {
-    const rows = reorderRowsOf(nested);
-
-    it("puts an extra from below the line at the end of an attempt's group", () => {
-        const moved = moveRowToAttempt(nested, rows, "e3", 1);
-        expect(moved).toEqual(["s1", "e3", "s2", "e1", "e2", NOT_COUNTED_LINE]);
-        expect(arrangementFromRows(nested, moved)).toEqual(
-            arrangementUsingFor(nested, "e3", 1)
-        );
-    });
-
-    it("follows the attempts' order in Reorder, not their numbers", () => {
-        const swapped = stepReorderRow(nested, rows, "s1", 1);
-        expect(moveRowToAttempt(nested, swapped, "e3", 1)).toEqual([
-            "s2",
-            "e1",
-            "e2",
-            "e3",
-            "s1",
-            NOT_COUNTED_LINE,
-        ]);
     });
 });

@@ -26,30 +26,22 @@ import {
     attemptRowsOf,
     attemptShortLabel,
     attemptTimeText,
-    chainOf,
     describeArrangementChanges,
-    isWaitingForExtra,
     moveReorderRow,
-    moveRowToAttempt,
     NOT_COUNTED_LINE,
     reorderRowsOf,
-    standardAttemptsOf,
     stepReorderRow,
 } from "@/lib/attemptChains";
 import { Attempt, AttemptStatus } from "@/lib/interfaces";
 import { cn } from "@/lib/utils";
 
 import { INDENT } from "./AttemptListRow";
-import UseForMenu, { UseForOption } from "./UseForMenu";
 
 interface ReorderRowProps {
     row: AttemptRowInfo;
     canMoveUp: boolean;
     canMoveDown: boolean;
     onStep: (by: -1 | 1) => void;
-    /** Below the Not counted line: the attempts it can go to, without a drag */
-    useFor?: UseForOption[];
-    onUseFor?: (position: number) => void;
 }
 
 const ReorderRow = ({
@@ -57,8 +49,6 @@ const ReorderRow = ({
     canMoveUp,
     canMoveDown,
     onStep,
-    useFor,
-    onUseFor,
 }: ReorderRowProps) => {
     const { attempt, level, hasChild, counts } = row;
     const {
@@ -127,9 +117,6 @@ const ReorderRow = ({
             >
                 {attemptTimeText(attempt)}
             </span>
-            {useFor && onUseFor && useFor.length > 0 && (
-                <UseForMenu name={name} options={useFor} onSelect={onUseFor} />
-            )}
             <Button
                 size="icon-sm"
                 variant="ghost"
@@ -209,29 +196,18 @@ const ReorderView = ({
     const message = changesFor(preview ?? rows);
     const isMoved = rows.join() !== initial.join();
 
+    // While dragging, the rows take the order a drop would leave, so an
+    // extra over an attempt already shows nested under it
+    const displayed = preview ?? rows;
     // How each row reads in the order shown: its level and whether it counts
     const shown = applyArrangement(
         attempts,
-        arrangementFromRows(attempts, rows)
+        arrangementFromRows(attempts, displayed)
     );
     const infoById = new Map(
         attemptRowsOf(shown, maxAttempts).flatMap((row) =>
             row.attempt ? [[row.attempt.id, row] as const] : []
         )
-    );
-
-    // What an extra below the line could count for, in the order shown
-    const useForOptions: UseForOption[] = standardAttemptsOf(shown).map(
-        (standard) => {
-            const chain = chainOf(shown, standard);
-            const last = chain[chain.length - 1];
-            return {
-                position: standard.attemptNumber,
-                countingTime: isWaitingForExtra(last)
-                    ? null
-                    : attemptTimeText(last),
-            };
-        }
     );
 
     const handleDone = async () => {
@@ -292,13 +268,16 @@ const ReorderView = ({
                     ? message.join(". ")
                     : preview || isMoved
                       ? "No time changes."
-                      : "Drag a row or use the arrows. The last time in each group counts. An extra under Not counted can go to an attempt with Use for."}
+                      : "Drag a row or use the arrows. Drop an extra on an attempt to redo that attempt with it. The last time in each group counts."}
             </p>
             <DndContext
                 sensors={sensors}
                 collisionDetection={closestCenter}
-                onDragOver={(event) =>
-                    event.over &&
+                onDragOver={(event) => {
+                    // Once the rows follow the drag, the dragged row can be
+                    // under the pointer itself; that changes nothing
+                    if (!event.over || event.over.id === event.active.id)
+                        return;
                     setPreview(
                         moveReorderRow(
                             attempts,
@@ -306,29 +285,31 @@ const ReorderView = ({
                             String(event.active.id),
                             String(event.over.id)
                         )
-                    )
-                }
+                    );
+                }}
                 onDragCancel={() => setPreview(null)}
                 onDragEnd={(event) => {
-                    setPreview(null);
                     if (event.over) {
                         setRows(
-                            moveReorderRow(
-                                attempts,
-                                rows,
-                                String(event.active.id),
-                                String(event.over.id)
-                            )
+                            event.over.id === event.active.id
+                                ? preview ?? rows
+                                : moveReorderRow(
+                                      attempts,
+                                      rows,
+                                      String(event.active.id),
+                                      String(event.over.id)
+                                  )
                         );
                     }
+                    setPreview(null);
                 }}
             >
                 <SortableContext
-                    items={rows}
+                    items={displayed}
                     strategy={verticalListSortingStrategy}
                 >
                     <ol className="divide-y">
-                        {rows.map((id) => {
+                        {displayed.map((id) => {
                             if (id === NOT_COUNTED_LINE) {
                                 return <NotCountedLine key={id} />;
                             }
@@ -343,21 +324,6 @@ const ReorderView = ({
                                     canMoveUp={step(-1) !== rows}
                                     canMoveDown={step(1) !== rows}
                                     onStep={(by) => setRows(step(by))}
-                                    useFor={
-                                        row.position === null
-                                            ? useForOptions
-                                            : undefined
-                                    }
-                                    onUseFor={(position) =>
-                                        setRows(
-                                            moveRowToAttempt(
-                                                attempts,
-                                                rows,
-                                                id,
-                                                position
-                                            )
-                                        )
-                                    }
                                 />
                             );
                         })}

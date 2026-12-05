@@ -125,8 +125,8 @@ E4   ~~14.20~~  Given by mistake  [Use for ▾]
   longer needs, and only the grant brings them back.
 - **Use for** on an extra that counts nowhere is a menu of the attempts, each
   with the time it would replace ("Attempt 2 instead of 12.00"). Picking one
-  saves the extra as that attempt's latest redo, so it counts. Dragging it
-  into place in Reorder was too easy to get wrong.
+  saves the extra as that attempt's latest redo, so it counts, without
+  opening Reorder.
 - **Badges**, short and without icons: Open incident, Inspection 17.20, Fast,
   DNS, Scrambled, not solved yet, WCA Live: 12.36. The table leaves out
   staffing warnings, "Counts", "Not done yet" and the +N badge (the time
@@ -147,9 +147,11 @@ table, and the order of the rows is the meaning:
 
 - An attempt's row starts its group. The extras under it are its redos, in
   that order, and the last one counts.
-- Extras under the **Not counted** line count for no attempt. Each has the
-  same **Use for** menu, which moves it to the end of the picked attempt's
-  group, so it doesn't have to be dragged there.
+- Extras under the **Not counted** line count for no attempt.
+- **Dropping an extra on an attempt's row** puts it into that attempt, as its
+  latest redo, so it counts. While it's dragged the rows already take the
+  order a drop would leave, with the extra nested under the attempt. Dropped
+  on another extra, it takes that extra's place in the group.
 
 Moving rows:
 

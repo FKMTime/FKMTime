@@ -41,7 +41,7 @@ const attempts = [
 describe("ReorderView", () => {
     beforeEach(() => vi.mocked(arrangeAttempts).mockReset());
 
-    it("moves an extra from Not counted to an attempt without dragging", async () => {
+    it("moves an extra from Not counted into the attempt above with ↑", async () => {
         vi.mocked(arrangeAttempts).mockResolvedValue({ status: 200 });
         const onClose = vi.fn();
         render(
@@ -53,13 +53,9 @@ describe("ReorderView", () => {
             />
         );
 
+        // On a touch screen, without dragging
         await userEvent.click(
-            screen.getByRole("button", { name: "Use extra 1 for an attempt" })
-        );
-        await userEvent.click(
-            screen.getByRole("menuitem", {
-                name: "Attempt 2 instead of 12.00",
-            })
+            screen.getByRole("button", { name: "Move extra 1 up" })
         );
 
         // Shown before anything is saved
