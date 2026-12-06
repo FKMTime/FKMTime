@@ -1,9 +1,10 @@
 import {
     Ban,
-    CircleCheck,
+    Eraser,
     MessageSquarePlus,
     OctagonX,
     Plus,
+    Repeat,
     Send,
     Trash2,
     UserX,
@@ -12,12 +13,21 @@ import { useNavigate } from "react-router-dom";
 
 import FlagIcon from "@/Components/Icons/FlagIcon";
 import RowActions from "@/Components/shared/RowActions";
-import { StatusBadge } from "@/Components/shared/StatusBadge";
 import { Button } from "@/Components/ui/button";
 import { useConfirm } from "@/hooks/useConfirm";
+import { useIntegratedLiveRound } from "@/hooks/useIntegratedLiveRound";
 import { useSubmissionPlatformName } from "@/hooks/useSubmissionPlatformName";
 import { useToast } from "@/hooks/useToast";
 import { activityCodeToName } from "@/lib/activities";
+import {
+    ExtraGrantState,
+    reapplyExtraGrant,
+    restoreExtraGrant,
+} from "@/lib/attempt";
+import {
+    clearIntegratedLiveResult,
+    invalidateIntegratedLiveRounds,
+} from "@/lib/integratedLive";
 import { Attempt, Result } from "@/lib/interfaces";
 import { WCA_ORIGIN } from "@/lib/request";
 import {
@@ -43,6 +53,8 @@ interface SingleResultHeaderProps {
     onRemove?: () => void;
     /** Removed under Regulation 9t: nothing more is entered */
     isRemoved?: boolean;
+    /** The extras given for several attempts at once, to switch back from */
+    grant?: ExtraGrantState | null;
 }
 
 const SingleResultHeader = ({
@@ -56,11 +68,16 @@ const SingleResultHeader = ({
     onDnfAll,
     onRemove,
     isRemoved = false,
+    grant,
 }: SingleResultHeaderProps) => {
     const navigate = useNavigate();
     const confirm = useConfirm();
     const { toast } = useToast();
     const platform = useSubmissionPlatformName()(result.eventId || "");
+    const { byResultId } = useIntegratedLiveRound(result.roundId);
+    const view = byResultId.get(result.id);
+    const registrationId = view?.registrationId ?? null;
+    const canClear = registrationId !== null && !!view?.wcaAttempts?.length;
 
     const report = (ok: boolean, success: string) =>
         toast(
@@ -111,6 +128,55 @@ const SingleResultHeader = ({
             },
         }).catch(() => undefined);
 
+    const handleClear = () =>
+        confirm({
+            title: `Clear ${result.person.name} in WCA live results?`,
+            description:
+                "FKMTime sends its result again right after, so WCA live results ends up matching it.",
+            confirmLabel: "Clear",
+            onConfirm: async () => {
+                if (registrationId === null) return;
+                const { ok, message } = await clearIntegratedLiveResult(
+                    result.roundId,
+                    registrationId
+                );
+                toast(
+                    ok
+                        ? { title: message, variant: "success" }
+                        : {
+                              title: "Error",
+                              description: message,
+                              variant: "destructive",
+                          }
+                );
+                void invalidateIntegratedLiveRounds();
+            },
+        }).catch(() => undefined);
+
+    // Voided attempts come back only through the grant they were voided by
+    const handleSwitchGrant = async () => {
+        if (!grant) return;
+        const toOriginals = !grant.usingOriginals;
+        const { status, message } = toOriginals
+            ? await restoreExtraGrant(grant.id)
+            : await reapplyExtraGrant(grant.id);
+        if (status === 200) {
+            toast({
+                title: toOriginals
+                    ? "Now counting the original attempts"
+                    : "Now counting the extras",
+                variant: "success",
+            });
+            fetchData();
+        } else {
+            toast({
+                title: "Error",
+                description: message ?? "Something went wrong",
+                variant: "destructive",
+            });
+        }
+    };
+
     const groupNumber = result.groupId?.split("-g")[1];
 
     return (
@@ -149,33 +215,39 @@ const SingleResultHeader = ({
                             "Newcomer"
                         )}
                     </p>
-                    {result.isDoubleChecked && result.doubleCheckedAt && (
-                        <StatusBadge tone="success" className="mt-1.5">
-                            <CircleCheck />
-                            Double checked{" "}
-                            {new Date(result.doubleCheckedAt).toLocaleString()}
-                            {result.doubleCheckedBy?.fullName &&
-                                ` by ${result.doubleCheckedBy.fullName}`}
-                        </StatusBadge>
-                    )}
                 </div>
             </div>
-            <div className="flex items-center gap-1">
+            {/* On a phone the actions take a line of their own, Resubmit
+                stretching across it */}
+            <div className="flex w-full items-center gap-1.5 sm:w-auto">
+                {platform && canManageResult && (
+                    // A phone has no room for the platform's name: the
+                    // full label would push the page wider than the screen
+                    <Button
+                        variant="outline"
+                        className="flex-1 sm:flex-none"
+                        aria-label={`Resubmit to ${platform}`}
+                        title={`Resubmit to ${platform}`}
+                        onClick={handleResubmit}
+                    >
+                        <Send />
+                        Resubmit
+                        <span className="hidden sm:inline">to {platform}</span>
+                    </Button>
+                )}
                 {!isRemoved && onEnterAttempt && (
-                    <Button onClick={onEnterAttempt}>
+                    <Button
+                        size="icon"
+                        aria-label="Enter attempt"
+                        title="Enter attempt"
+                        onClick={onEnterAttempt}
+                    >
                         <Plus />
-                        Enter attempt
                     </Button>
                 )}
                 <RowActions
                     subject={result.person.name}
                     items={[
-                        {
-                            label: "Give extras for several attempts",
-                            icon: MessageSquarePlus,
-                            hidden: !onGiveExtras,
-                            onSelect: () => onGiveExtras?.(),
-                        },
                         {
                             label: "DNF all attempts",
                             icon: Ban,
@@ -183,10 +255,28 @@ const SingleResultHeader = ({
                             onSelect: () => onDnfAll?.(),
                         },
                         {
-                            label: `Resubmit scorecard to ${platform}`,
-                            icon: Send,
-                            hidden: !platform || !canManageResult,
-                            onSelect: handleResubmit,
+                            label: "Give extras for several attempts",
+                            icon: MessageSquarePlus,
+                            hidden: !onGiveExtras,
+                            onSelect: () => onGiveExtras?.(),
+                        },
+                        {
+                            label: "Clear in WCA live results",
+                            icon: Eraser,
+                            hidden: !canClear,
+                            onSelect: handleClear,
+                        },
+                        {
+                            label: "Count the original attempts",
+                            icon: Repeat,
+                            hidden: !grant || grant.usingOriginals,
+                            onSelect: handleSwitchGrant,
+                        },
+                        {
+                            label: "Count the extras again",
+                            icon: Repeat,
+                            hidden: !grant?.usingOriginals,
+                            onSelect: handleSwitchGrant,
                         },
                         {
                             label: "Assign DNS on remaining attempts",
