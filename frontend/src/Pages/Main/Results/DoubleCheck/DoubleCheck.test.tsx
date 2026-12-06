@@ -138,33 +138,32 @@ describe("DoubleCheck", () => {
         expect(screen.getByText("Quitting []")).toBeTruthy();
     });
 
-    it("lists who isn't finished, read-only, from the progress card", async () => {
+    it("fills the scorecards of groups that are over from Not finished", async () => {
         renderPage();
 
         await userEvent.click(
             await screen.findByRole("button", { name: "Not finished" })
         );
-
         expect(screen.getByText(/Ada Stopped/)).toBeTruthy();
         expect(screen.getByText(/Group still solving/)).toBeTruthy();
-        expect(
-            screen.queryByRole("button", { name: "DNS the rest…" })
-        ).toBeNull();
-    });
-
-    it("fills the scorecards of groups that are over from Who's left", async () => {
-        renderPage();
-
         await userEvent.click(
-            await screen.findByRole("button", { name: "Who's left" })
-        );
-        await userEvent.click(
-            await screen.findByRole("button", { name: "DNS the rest…" })
+            screen.getByRole("button", { name: "DNS the rest…" })
         );
         await userEvent.click(
             await screen.findByRole("button", { name: "DNS the rest" })
         );
 
         expect(assignDnsInRound).toHaveBeenCalledWith("333-r1", ["11"]);
+    });
+
+    it("keeps Who's left free of scorecards that have attempts", async () => {
+        renderPage();
+
+        await userEvent.click(
+            await screen.findByRole("button", { name: "Who's left" })
+        );
+
+        expect(await screen.findByText(/Ada Example/)).toBeTruthy();
+        expect(screen.queryByText(/Ada Stopped/)).toBeNull();
     });
 });

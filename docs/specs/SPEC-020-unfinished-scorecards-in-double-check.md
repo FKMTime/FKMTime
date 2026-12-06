@@ -126,7 +126,7 @@ and confirm"; it opens a confirmation, and confirming fills and double-checks
 in one go (`doubleCheck: true`). A group still solving turns the button to
 outline and adds a warning; an extra waiting replaces it with "Open the
 result". The progress card gets a "Not finished" button listing who is left,
-read-only.
+with the bulk action below.
 
 The ID field already opens a scorecard as the ID is typed, and Enter
 confirms it. Unfinished scorecards join the list it searches (today it only
@@ -155,10 +155,14 @@ B costs one step more than a normal confirm, the confirmation, and it is what th
 already doing: going through the paper scorecards by ID. A is cheaper for the
 end-of-round sweep, when nobody holds the scorecards.
 
-So B keeps A's bulk action, without A's card: **"DNS the rest…" sits in the
-existing "Who's left" list** (WCA integrated live results) **and the "Missing
-competitors" list** (everything else), under a "Not finished" heading that
-lists the same scorecards as B's read-only button. It opens one confirmation
+So B keeps A's bulk action, without A's card: **"DNS the rest…" sits under
+the "Not finished" list** that the progress card's button opens. It is the
+one place for scorecards that have attempts but aren't done, with or without
+WCA integrated live results. "Missing competitors" stays the list of
+competitors with no attempts at all (no-shows), and "Who's left" stays the
+WCA's roster; neither lists unfinished scorecards. (An earlier draft put the
+bulk action in those two lists; in use, two lists showing different kinds of
+"missing" read as one and confused.) It opens one confirmation
 with a checkbox per fillable scorecard, ticked for every group that is over and
 unticked, with a warning, for a group still solving. It uses the round
 endpoint, fills all or none, and filled scorecards join the normal
@@ -203,7 +207,7 @@ refused with "No attempts left".
       result is sent to WCA Live once.
 - [x] Enter on an unfinished scorecard opens the confirmation and Enter
       there confirms; with the group still solving, Enter there cancels.
-- [x] "DNS the rest…" in Who's left / Missing competitors fills several at
+- [x] "DNS the rest…" in the Not finished list fills several at
       once, all or none, starting with only the groups that are over ticked,
       and leaves them to be double-checked.
 - [x] A scorecard whose group is still on is marked, on the card and in the

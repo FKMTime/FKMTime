@@ -452,10 +452,9 @@ const DoubleCheck = () => {
             </Button>
         </div>
     );
-    /** From Who's left / Missing competitors: close it, ask about all */
+    /** From the Not finished list: close it, ask about all of them */
     const openFillAll = () => {
-        setShowRoster(false);
-        setShowMissingPersons(false);
+        setShowUnfinished(false);
         setDnsDialog("all");
     };
 
@@ -667,27 +666,21 @@ const DoubleCheck = () => {
                 title="Who's left"
             >
                 <RoundRoster roundId={id} />
-                <UnfinishedScorecardsList
-                    scorecards={unfinished}
-                    onFillAll={openFillAll}
-                />
             </Modal>
             <MissingPersonsModal
                 isOpen={showMissingPersons}
                 onClose={() => setShowMissingPersons(false)}
                 persons={missingPersons}
-            >
-                <UnfinishedScorecardsList
-                    scorecards={unfinished}
-                    onFillAll={openFillAll}
-                />
-            </MissingPersonsModal>
+            />
             <Modal
                 isOpen={showUnfinished}
                 onClose={() => setShowUnfinished(false)}
                 title={`Not finished (${unfinished.length})`}
             >
-                <UnfinishedScorecardsList scorecards={unfinished} />
+                <UnfinishedScorecardsList
+                    scorecards={unfinished}
+                    onFillAll={openFillAll}
+                />
             </Modal>
             {dnsDialog === "one" && result?.unfinished && (
                 <DnsTheRestDialog

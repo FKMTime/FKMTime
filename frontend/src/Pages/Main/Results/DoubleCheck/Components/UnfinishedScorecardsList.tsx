@@ -7,11 +7,14 @@ import { isFillable, progressLabel, REASON_LABELS } from "./unfinishedLabels";
 
 interface UnfinishedScorecardsListProps {
     scorecards: UnfinishedScorecard[];
-    /** Opens the bulk confirmation; left out, the list is read-only */
-    onFillAll?: () => void;
+    /** Opens the bulk confirmation */
+    onFillAll: () => void;
 }
 
-/** Scorecards with attempts still missing, and why (SPEC-020) */
+/**
+ * Scorecards with attempts but not finished, why, and "DNS the rest…" for
+ * them (SPEC-020). Competitors with no attempts are in Missing competitors.
+ */
 const UnfinishedScorecardsList = ({
     scorecards,
     onFillAll,
@@ -23,7 +26,6 @@ const UnfinishedScorecardsList = ({
             aria-label="Not finished"
             className="flex flex-col gap-1.5 text-left text-sm"
         >
-            <h4 className="font-semibold">Not finished</h4>
             <ul className="flex max-h-80 flex-col gap-1 overflow-y-auto">
                 {scorecards.map((scorecard) => (
                     <li key={scorecard.id}>
@@ -41,7 +43,7 @@ const UnfinishedScorecardsList = ({
                     </li>
                 ))}
             </ul>
-            {onFillAll && anyFillable && (
+            {anyFillable && (
                 <Button
                     size="sm"
                     variant="outline"
