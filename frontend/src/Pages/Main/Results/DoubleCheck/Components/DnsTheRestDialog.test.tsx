@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
@@ -54,7 +54,35 @@ describe("DnsTheRestDialog", () => {
         expect(onConfirm).toHaveBeenCalledWith(["7"]);
     });
 
-    it("focuses Cancel while the group is still solving", async () => {
+    it("ignores the keypress of the Enter that opened it", () => {
+        // In a browser the Enter typed in the ID field opens the dialog on
+        // keydown, then its keypress lands on whatever has the focus
+        const onConfirm = vi.fn();
+        const onClose = vi.fn();
+        render(
+            <DnsTheRestDialog
+                scorecards={[scorecard("7", "Ada Example", "missing")]}
+                confirmLabel="DNS the rest and confirm"
+                isSubmitting={false}
+                onConfirm={onConfirm}
+                onClose={onClose}
+            />
+        );
+
+        const focused = document.activeElement as HTMLElement;
+        expect(focused.tagName).not.toBe("BUTTON");
+        fireEvent.keyPress(focused, {
+            key: "Enter",
+            code: "Enter",
+            charCode: 13,
+        });
+        fireEvent.keyDown(focused, { key: "Enter", repeat: true });
+
+        expect(onConfirm).not.toHaveBeenCalled();
+        expect(onClose).not.toHaveBeenCalled();
+    });
+
+    it("backs out on Enter while the group is still solving", async () => {
         const onConfirm = vi.fn();
         const onClose = vi.fn();
         render(

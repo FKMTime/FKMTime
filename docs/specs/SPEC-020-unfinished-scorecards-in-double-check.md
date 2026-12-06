@@ -133,9 +133,14 @@ confirms it. Unfinished scorecards join the list it searches (today it only
 has finished and already-checked ones), and the keyboard works the same way:
 typing the ID opens the scorecard, Enter opens the confirmation, and Enter
 there fills and confirms, so a delegate going through a pile with the
-keyboard never reaches for the mouse. When the group is still solving, the
-confirmation opens with Cancel focused instead, so the second Enter can't
-fill it by accident.
+keyboard never reaches for the mouse. When the group is still solving, Enter
+in the confirmation cancels instead, so the second Enter can't fill it by
+accident.
+
+The confirmation keeps the focus on itself, not on a button: in a browser the
+Enter that opens it is still going, and its keypress would click whichever
+button had the focus. Only a new Enter, pressed once the dialog is open,
+confirms or cancels.
 
 Interactions per action (budget: frequent 2, important 4). Typing an ID
 counts as one:
@@ -197,7 +202,7 @@ refused with "No attempts left".
 - [x] Filling from the ID flow also double-checks the result, and the
       result is sent to WCA Live once.
 - [x] Enter on an unfinished scorecard opens the confirmation and Enter
-      there confirms; with the group still solving, Cancel has the focus.
+      there confirms; with the group still solving, Enter there cancels.
 - [x] "DNS the rest…" in Who's left / Missing competitors fills several at
       once, all or none, starting with only the groups that are over ticked,
       and leaves them to be double-checked.

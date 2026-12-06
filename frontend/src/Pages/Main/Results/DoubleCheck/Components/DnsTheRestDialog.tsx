@@ -33,7 +33,7 @@ interface DnsTheRestDialogProps {
 /**
  * Asks before the remaining attempts of unfinished scorecards become DNS: who,
  * which attempts and the time they had left (SPEC-020). Enter confirms,
- * unless a group is still solving: then Cancel has the focus.
+ * unless a group is still solving: then Enter cancels.
  */
 const DnsTheRestDialog = ({
     scorecards,
@@ -50,8 +50,7 @@ const DnsTheRestDialog = ({
                 fillable.filter((s) => s.reason === "missing").map((s) => s.id)
             )
     );
-    const cancelRef = useRef<HTMLButtonElement>(null);
-    const confirmRef = useRef<HTMLButtonElement>(null);
+    const contentRef = useRef<HTMLDivElement>(null);
     const anyRunning = fillable.some((s) => s.reason === "groupRunning");
     const chosen = selectable
         ? fillable.filter((s) => selected.has(s.id))
@@ -68,9 +67,30 @@ const DnsTheRestDialog = ({
     return (
         <Dialog open onOpenChange={(open) => !open && onClose()}>
             <DialogContent
+                ref={contentRef}
+                className="focus:outline-hidden"
+                // Not a button: the Enter that opened the dialog is still
+                // going (its keypress clicks whatever button has the focus)
                 onOpenAutoFocus={(event) => {
                     event.preventDefault();
-                    (anyRunning ? cancelRef : confirmRef).current?.focus();
+                    contentRef.current?.focus();
+                }}
+                onKeyDown={(event) => {
+                    // Only a new Enter on the dialog itself; a focused button
+                    // or checkbox handles its own keys
+                    if (
+                        event.key !== "Enter" ||
+                        event.repeat ||
+                        event.target !== contentRef.current
+                    ) {
+                        return;
+                    }
+                    event.preventDefault();
+                    // With a group still solving, Enter backs out instead
+                    if (anyRunning) onClose();
+                    else if (chosen.length > 0 && !isSubmitting) {
+                        onConfirm(chosen.map((s) => s.id));
+                    }
                 }}
             >
                 <DialogHeader>
@@ -130,11 +150,10 @@ const DnsTheRestDialog = ({
                     })}
                 </ul>
                 <DialogFooter className="mt-2 flex flex-col-reverse gap-2.5 sm:flex-row sm:justify-end sm:space-x-0">
-                    <Button ref={cancelRef} variant="outline" onClick={onClose}>
+                    <Button variant="outline" onClick={onClose}>
                         Cancel
                     </Button>
                     <Button
-                        ref={confirmRef}
                         variant="destructive"
                         disabled={chosen.length === 0 || isSubmitting}
                         onClick={() => onConfirm(chosen.map((s) => s.id))}
