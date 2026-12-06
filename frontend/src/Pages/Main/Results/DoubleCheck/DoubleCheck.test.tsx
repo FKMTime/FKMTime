@@ -142,7 +142,7 @@ describe("DoubleCheck", () => {
         renderPage();
 
         await userEvent.click(
-            await screen.findByRole("button", { name: "Not finished" })
+            await screen.findByRole("button", { name: /^Not finished/ })
         );
         expect(screen.getByText(/Ada Stopped/)).toBeTruthy();
         expect(screen.getByText(/Group still solving/)).toBeTruthy();
@@ -160,7 +160,7 @@ describe("DoubleCheck", () => {
         renderPage();
 
         await userEvent.click(
-            await screen.findByRole("button", { name: "Who's left" })
+            await screen.findByRole("button", { name: /^Who's left/ })
         );
 
         expect(await screen.findByText(/Ada Example/)).toBeTruthy();

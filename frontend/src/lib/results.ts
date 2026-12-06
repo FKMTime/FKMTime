@@ -255,6 +255,13 @@ export const doubleCheckResult = async (
     return response.status;
 };
 
+/** Competitors in the round with no attempts at all */
+export const missingPersonsQuery = queryFamily((roundId) =>
+    backendQuery<Pick<Person, "id" | "name" | "registrantId" | "wcaId">[]>(
+        `result/round/${roundId}/missing-persons`
+    )
+);
+
 export const getPersonsWithNoResultsByRoundId = async (roundId: string) => {
     const response = await backendRequest(
         `result/round/${roundId}/missing-persons`,

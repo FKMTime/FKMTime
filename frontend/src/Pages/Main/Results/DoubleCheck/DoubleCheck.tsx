@@ -44,7 +44,7 @@ import {
     assignDnsInRound,
     doubleCheckQuery,
     doubleCheckResult,
-    getPersonsWithNoResultsByRoundId,
+    missingPersonsQuery,
     resultQuery,
     undoDoubleCheck,
 } from "@/lib/results";
@@ -112,9 +112,6 @@ const DoubleCheck = () => {
         useState<CheckedResult | null>(null);
     const [justSelected, setJustSelected] = useState<boolean>(false);
     const [isSubmitting, setIsSubmitting] = useState(false);
-    const [missingPersons, setMissingPersons] = useState<
-        Pick<Person, "id" | "name" | "registrantId" | "wcaId">[]
-    >([]);
     const [showMissingPersons, setShowMissingPersons] = useState(false);
     const [showRoster, setShowRoster] = useState(false);
     const [showUnfinished, setShowUnfinished] = useState(false);
@@ -126,13 +123,29 @@ const DoubleCheck = () => {
     const { data: roster } = useLiveQuery(integratedLiveRosterQuery(roundId), {
         enabled: !!id && usesIntegratedLive,
     });
+    // Loaded with the page, so the button can show how many
+    const { data: missingPersonsData, refetch: refetchMissingPersons } =
+        useLiveQuery(missingPersonsQuery(roundId), {
+            enabled: !!id && !usesIntegratedLive,
+        });
+    const missingPersons = missingPersonsData ?? [];
     const isMobile = useIsMobile();
     const competition = useAtomValue(competitionAtom);
     const idInputRef = useRef<HTMLInputElement>(null);
 
     const fetchData = useCallback(
-        () => Promise.all([refetchRound(), refetchIncidents()]),
-        [refetchRound, refetchIncidents]
+        () =>
+            Promise.all([
+                refetchRound(),
+                refetchIncidents(),
+                usesIntegratedLive ? undefined : refetchMissingPersons(),
+            ]),
+        [
+            refetchRound,
+            refetchIncidents,
+            refetchMissingPersons,
+            usesIntegratedLive,
+        ]
     );
     // Results entered while this page is open must be findable by ID
     // without a reload
@@ -339,13 +352,6 @@ const DoubleCheck = () => {
             });
     };
 
-    const handleShowMissingPersons = async () => {
-        if (!id) return;
-        const persons = await getPersonsWithNoResultsByRoundId(id);
-        setMissingPersons(persons);
-        setShowMissingPersons(true);
-    };
-
     useEffect(() => {
         const handleKeyDown = (e: KeyboardEvent) => {
             if (
@@ -412,9 +418,13 @@ const DoubleCheck = () => {
             onClick={() => setShowUnfinished(true)}
         >
             <ClipboardList />
-            Not finished
+            Not finished ({unfinished.length})
         </Button>
     );
+    // Who isn't done in the WCA's roster: not double-checked or no attempts
+    const whoIsLeft = (roster ?? []).filter((entry) =>
+        ["toCheck", "noAttempts"].includes(rosterStatus(entry))
+    ).length;
     const missingButton = usesIntegratedLive ? (
         // The roster covers missing competitors too, and who has quit
         <div className="flex flex-wrap gap-2">
@@ -427,6 +437,7 @@ const DoubleCheck = () => {
             >
                 <ListChecks />
                 Who's left
+                {roster && ` (${whoIsLeft})`}
             </Button>
             <Button
                 variant="outline"
@@ -445,10 +456,11 @@ const DoubleCheck = () => {
                 variant="outline"
                 size="sm"
                 className="w-fit"
-                onClick={handleShowMissingPersons}
+                onClick={() => setShowMissingPersons(true)}
             >
                 <Users />
                 Missing competitors
+                {missingPersonsData && ` (${missingPersons.length})`}
             </Button>
         </div>
     );
