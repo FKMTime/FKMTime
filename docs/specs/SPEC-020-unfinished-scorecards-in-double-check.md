@@ -1,6 +1,6 @@
 # SPEC-020: Unfinished scorecards in double check
 
-- **Status:** Accepted
+- **Status:** Implemented
 - **Created:** 2026-12-05
 - **Related:** [mockup](mockups/unfinished-scorecards-dns/index.html), SPEC-002 (extras for all attempts), SPEC-006 (WCA integrated live results), SPEC-007 (stations running a different group), #874 (send the result after assigning DNS), #882 (quit list and "Who's left" in double check)
 
@@ -73,7 +73,13 @@ latter. It returns them too, each with the reason it isn't checkable:
 Each entry carries the person, the attempts so far, the attempt numbers that
 would become DNS and, for a cumulative limit, the used and remaining time
 (`getRemainingAndUsedCumulativeLimit`, computed per person). A result whose
-cutoff was missed is finished, as today, and never listed.
+cutoff was missed is finished, as today, and never listed. A result with no
+counting attempt isn't listed either, and no longer counts as "not finished":
+the count beside the progress is the length of this list.
+
+The competitor's group is their competitor assignment in the round. With no
+assignment, any running group of the round counts. An attempt scrambled and
+never solved doesn't hold its number: filling turns it into the DNS.
 
 ### Filling DNS
 
@@ -91,6 +97,13 @@ Live (#874), and notifies the round. Two additions:
   transaction, like the quit list.
 
 Both need the same permission as the result page's button today.
+
+The attempts filled are the ones that finish the result: up to the cutoff's
+attempts while the competitor hasn't made it (a DNS never does), otherwise up
+to the format. The result page's button follows the same rule; before, it
+filled up to the format even when that left DNS after a missed cutoff.
+A fill waits for any other fill of the same result, and from the ID flow it is
+refused if an attempt came in since the scorecard was opened.
 
 ### Double check
 
@@ -113,16 +126,21 @@ and confirm"; it opens a confirmation, and confirming fills and double-checks
 in one go (`doubleCheck: true`). A group still solving turns the button to
 outline and adds a warning; an extra waiting replaces it with "Open the
 result". The progress card gets a "Not finished" button listing who is left,
-read-only.
+with the bulk action below.
 
 The ID field already opens a scorecard as the ID is typed, and Enter
 confirms it. Unfinished scorecards join the list it searches (today it only
 has finished and already-checked ones), and the keyboard works the same way:
 typing the ID opens the scorecard, Enter opens the confirmation, and Enter
 there fills and confirms, so a delegate going through a pile with the
-keyboard never reaches for the mouse. When the group is still solving, the
-confirmation opens with Cancel focused instead, so the second Enter can't
-fill it by accident.
+keyboard never reaches for the mouse. When the group is still solving, Enter
+in the confirmation cancels instead, so the second Enter can't fill it by
+accident.
+
+The confirmation keeps the focus on itself, not on a button: in a browser the
+Enter that opens it is still going, and its keypress would click whichever
+button had the focus. Only a new Enter, pressed once the dialog is open,
+confirms or cancels.
 
 Interactions per action (budget: frequent 2, important 4). Typing an ID
 counts as one:
@@ -137,10 +155,14 @@ B costs one step more than a normal confirm, the confirmation, and it is what th
 already doing: going through the paper scorecards by ID. A is cheaper for the
 end-of-round sweep, when nobody holds the scorecards.
 
-So B keeps A's bulk action, without A's card: **"DNS the rest…" sits in the
-existing "Who's left" list** (WCA integrated live results) **and the "Missing
-competitors" list** (everything else), under a "Not finished" heading that
-lists the same scorecards as B's read-only button. It opens one confirmation
+So B keeps A's bulk action, without A's card: **"DNS the rest…" sits under
+the "Not finished" list** that the progress card's button opens. It is the
+one place for scorecards that have attempts but aren't done, with or without
+WCA integrated live results. "Missing competitors" stays the list of
+competitors with no attempts at all (no-shows), and "Who's left" stays the
+WCA's roster; neither lists unfinished scorecards. (An earlier draft put the
+bulk action in those two lists; in use, two lists showing different kinds of
+"missing" read as one and confused.) It opens one confirmation
 with a checkbox per fillable scorecard, ticked for every group that is over and
 unticked, with a warning, for a group still solving. It uses the round
 endpoint, fills all or none, and filled scorecards join the normal
@@ -161,7 +183,9 @@ Home warns about a round whose groups are all over (every group in a room's
 `startedGroupIds` and none in `currentGroupIds` or run by a station) and that
 still has `missing` scorecards, the same way it warns about no-shows: a
 warning alert per round, "3 scorecards in 3x3x3 Blindfolded, round 1 aren't
-finished", with "Open double check". It shows with or without WCA integrated
+finished", with "Open double check" (`GET /result/unfinished-rounds`, for
+delegates). Home refetches it when a room's groups change, and every minute,
+since it doesn't join a finished round's results room. It shows with or without WCA integrated
 live results, uses the same list as double check, and disappears once the
 last one is filled or finished. Head-to-head rounds never show it.
 
@@ -175,27 +199,27 @@ refused with "No attempts left".
 
 ## Acceptance criteria
 
-- [ ] Double check lists every unfinished scorecard with its reason, attempts
+- [x] Double check lists every unfinished scorecard with its reason, attempts
       so far and, for a cumulative limit, the time left.
-- [ ] A scorecard with attempts missing can be filled with DNS from double
+- [x] A scorecard with attempts missing can be filled with DNS from double
       check after a confirmation that names the attempts.
-- [ ] Filling from the ID flow also double-checks the result, and the
+- [x] Filling from the ID flow also double-checks the result, and the
       result is sent to WCA Live once.
-- [ ] Enter on an unfinished scorecard opens the confirmation and Enter
-      there confirms; with the group still solving, Cancel has the focus.
-- [ ] "DNS the rest…" in Who's left / Missing competitors fills several at
+- [x] Enter on an unfinished scorecard opens the confirmation and Enter
+      there confirms; with the group still solving, Enter there cancels.
+- [x] "DNS the rest…" in the Not finished list fills several at
       once, all or none, starting with only the groups that are over ticked,
       and leaves them to be double-checked.
-- [ ] A scorecard whose group is still on is marked, on the card and in the
+- [x] A scorecard whose group is still on is marked, on the card and in the
       confirmation.
-- [ ] A scorecard with an extra waiting or an unresolved attempt can't be
+- [x] A scorecard with an extra waiting or an unresolved attempt can't be
       filled from double check.
-- [ ] Head-to-head rounds and results with no attempts never appear in the
+- [x] Head-to-head rounds and results with no attempts never appear in the
       list.
-- [ ] Home warns about a round whose groups are all over and that still has
+- [x] Home warns about a round whose groups are all over and that still has
       scorecards with attempts missing, links to its double check, and stops
       once none is left.
-- [ ] `DNS auto-assigned` is logged on each new attempt, by the user who
+- [x] `DNS auto-assigned` is logged on each new attempt, by the user who
       confirmed it.
 
 ## Rollout

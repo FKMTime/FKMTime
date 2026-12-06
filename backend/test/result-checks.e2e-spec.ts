@@ -515,7 +515,7 @@ describe('Result checks, double check and submission (e2e)', () => {
       expect(attempts[1].editLogs).toEqual([
         expect.objectContaining({
           comment: 'DNS auto-assigned',
-          editedById: null,
+          editedById: users.userIds.ORGANIZER,
           penalty: DNS,
         }),
       ]);
@@ -566,6 +566,97 @@ describe('Result checks, double check and submission (e2e)', () => {
         .post(`/result/${NON_EXISTENT_ID}/assign-dns`)
         .set(auth(users.tokens.STAGE_LEADER))
         .expect(403);
+    });
+
+    const checked = (attempts: Attempt[]) =>
+      attempts.map((a) => ({
+        id: a.id,
+        attemptNumber: a.attemptNumber,
+        status: a.status,
+        type: a.type,
+        penalty: a.penalty,
+        value: a.value,
+      }));
+
+    it('fills and double-checks from double check in one go', async () => {
+      const bld = await createResult(persons[3], '333bf-r1', [
+        { value: 30000 },
+      ]);
+
+      await request(server())
+        .post(`/result/${bld.result.id}/assign-dns`)
+        .set(auth(delegate))
+        .send({ doubleCheck: true, attempts: checked(bld.attempts) })
+        .expect(200);
+
+      const result = await db.result.findUniqueOrThrow({
+        where: { id: bld.result.id },
+        include: { attempts: true },
+      });
+      expect(result).toMatchObject({
+        isDoubleChecked: true,
+        doubleCheckedById: users.userIds.DELEGATE,
+      });
+      expect(result.attempts).toHaveLength(5);
+    });
+
+    it('refuses to double-check an attempt entered since the scorecard was opened', async () => {
+      const bld = await createResult(persons[4], '333bf-r1', [
+        { value: 30000 },
+        { value: 31000 },
+      ]);
+
+      await request(server())
+        .post(`/result/${bld.result.id}/assign-dns`)
+        .set(auth(delegate))
+        .send({ doubleCheck: true, attempts: checked([bld.attempts[0]]) })
+        .expect(409);
+
+      expect(
+        await db.result.findUniqueOrThrow({ where: { id: bld.result.id } }),
+      ).toMatchObject({ isDoubleChecked: false });
+      expect(
+        await db.attempt.count({ where: { resultId: bld.result.id } }),
+      ).toBe(2);
+    });
+  });
+
+  describe('POST /result/round/:roundId/assign-dns', () => {
+    afterAll(clearResults);
+
+    it('fills all or none, and leaves them to be double-checked', async () => {
+      const stopped = await createResult(persons[0], '333bf-r1', [
+        { value: 30000 },
+      ]);
+      const full = await createResult(
+        persons[1],
+        '333bf-r1',
+        [1, 2, 3, 4, 5].map(() => ({ value: 30000 })),
+      );
+
+      const refused = await request(server())
+        .post('/result/round/333bf-r1/assign-dns')
+        .set(auth(delegate))
+        .send({ resultIds: [stopped.result.id, full.result.id] })
+        .expect(400);
+      expect(refused.body.message).toContain(
+        `${persons[1].name} (${persons[1].registrantId}): No attempts left`,
+      );
+      expect(
+        await db.attempt.count({ where: { resultId: stopped.result.id } }),
+      ).toBe(1);
+
+      await request(server())
+        .post('/result/round/333bf-r1/assign-dns')
+        .set(auth(delegate))
+        .send({ resultIds: [stopped.result.id] })
+        .expect(200);
+      const result = await db.result.findUniqueOrThrow({
+        where: { id: stopped.result.id },
+        include: { attempts: true },
+      });
+      expect(result.attempts).toHaveLength(5);
+      expect(result.isDoubleChecked).toBe(false);
     });
   });
 

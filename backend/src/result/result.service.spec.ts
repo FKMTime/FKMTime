@@ -538,18 +538,24 @@ describe('ResultService results to double check', () => {
       type: AttemptType.STANDARD_ATTEMPT,
       status: AttemptStatus.STANDARD,
     }));
+  const person = (registrantId: number) => ({
+    name: `Person ${registrantId}`,
+    registrantId,
+  });
 
-  it('counts only finished results towards the total', async () => {
-    const findMany = jest.fn().mockImplementation(async ({ where }) =>
-      where.isDoubleChecked
-        ? [{ id: 'checked' }]
-        : [
-            { id: 'finished', attempts: attempts(5) },
-            { id: 'solving', attempts: attempts(2) },
-            { id: 'not-started', attempts: [] },
-          ],
-    );
-    const service = new ResultService(
+  const serviceFor = (
+    unchecked: Record<string, unknown>[],
+    {
+      rooms = [] as { currentGroupIds: string[]; startedGroupIds: string[] }[],
+      stations = [] as { customGroupId: string }[],
+    } = {},
+  ) => {
+    const findMany = jest
+      .fn()
+      .mockImplementation(async ({ where }) =>
+        where.isDoubleChecked ? [{ id: 'checked' }] : unchecked,
+      );
+    return new ResultService(
       {
         competition: {
           findFirstOrThrow: jest.fn().mockResolvedValue({
@@ -560,10 +566,41 @@ describe('ResultService results to double check', () => {
                   rounds: [{ id: '333-r1', format: 'a', cutoff: null }],
                 },
               ],
+              schedule: {
+                venues: [
+                  {
+                    rooms: [
+                      {
+                        activities: [
+                          {
+                            id: 1,
+                            activityCode: '333-r1',
+                            childActivities: [
+                              { id: 11, activityCode: '333-r1-g1' },
+                              { id: 12, activityCode: '333-r1-g2' },
+                            ],
+                          },
+                        ],
+                      },
+                    ],
+                  },
+                ],
+              },
+              persons: [1, 2, 3, 4].map((registrantId) => ({
+                registrantId,
+                assignments: [
+                  {
+                    activityId: registrantId === 4 ? 12 : 11,
+                    assignmentCode: 'competitor',
+                  },
+                ],
+              })),
             },
           }),
         },
         result: { findMany },
+        room: { findMany: jest.fn().mockResolvedValue(rooms) },
+        device: { findMany: jest.fn().mockResolvedValue(stations) },
       } as unknown as DbService,
       unusedDependency(),
       unusedDependency(),
@@ -576,6 +613,14 @@ describe('ResultService results to double check', () => {
       unusedDependency(),
       noH2hPoints(),
     );
+  };
+
+  it('counts only finished results towards the total', async () => {
+    const service = serviceFor([
+      { id: 'finished', person: person(1), attempts: attempts(5) },
+      { id: 'solving', person: person(2), attempts: attempts(2) },
+      { id: 'not-started', person: person(3), attempts: [] },
+    ]);
 
     const data = await service.getResultsToDoubleCheckByRoundId('333-r1');
 
@@ -583,9 +628,182 @@ describe('ResultService results to double check', () => {
     expect(data).toMatchObject({
       totalCount: 2,
       doubleCheckedCount: 1,
-      notFinishedCount: 2,
+      notFinishedCount: 1,
     });
   });
+
+  it('lists unfinished scorecards with their reason and missing attempts', async () => {
+    const service = serviceFor([
+      { id: 'stopped', person: person(1), attempts: attempts(2) },
+      {
+        id: 'extra',
+        person: person(2),
+        attempts: [
+          ...attempts(1),
+          { ...attempts(2)[1], status: AttemptStatus.EXTRA_GIVEN },
+        ],
+      },
+      {
+        id: 'incident',
+        person: person(3),
+        attempts: [{ ...attempts(1)[0], status: AttemptStatus.UNRESOLVED }],
+      },
+      { id: 'no-show', person: person(4), attempts: [] },
+    ]);
+
+    const { unfinished } =
+      await service.getResultsToDoubleCheckByRoundId('333-r1');
+
+    expect(
+      unfinished.map(({ id, reason, missingAttemptNumbers, groupId }) => ({
+        id,
+        reason,
+        missingAttemptNumbers,
+        groupId,
+      })),
+    ).toEqual([
+      {
+        id: 'stopped',
+        reason: 'missing',
+        missingAttemptNumbers: [3, 4, 5],
+        groupId: '333-r1-g1',
+      },
+      {
+        id: 'extra',
+        reason: 'extraWaiting',
+        missingAttemptNumbers: [3, 4, 5],
+        groupId: '333-r1-g1',
+      },
+      {
+        id: 'incident',
+        reason: 'unresolved',
+        missingAttemptNumbers: [2, 3, 4, 5],
+        groupId: '333-r1-g1',
+      },
+    ]);
+  });
+
+  it.each([
+    [
+      'in a room',
+      { rooms: [{ currentGroupIds: ['333-r1-g1'], startedGroupIds: [] }] },
+    ],
+    ['on a station', { stations: [{ customGroupId: '333-r1-g1' }] }],
+  ])(
+    'marks a scorecard whose group is still running %s',
+    async (_label, running) => {
+      const service = serviceFor(
+        [
+          { id: 'g1', person: person(1), attempts: attempts(1) },
+          { id: 'g2', person: person(4), attempts: attempts(1) },
+        ],
+        running,
+      );
+
+      const { unfinished } =
+        await service.getResultsToDoubleCheckByRoundId('333-r1');
+
+      expect(unfinished.map((u) => [u.id, u.reason])).toEqual([
+        ['g1', 'groupRunning'],
+        ['g2', 'missing'],
+      ]);
+    },
+  );
+});
+
+describe('ResultService rounds with unfinished scorecards', () => {
+  const wcif = {
+    events: [
+      {
+        id: '333bf',
+        rounds: [{ id: '333bf-r1', format: '3', cutoff: null }],
+      },
+    ],
+    schedule: {
+      venues: [
+        {
+          rooms: [
+            {
+              activities: [
+                {
+                  id: 1,
+                  activityCode: '333bf-r1',
+                  childActivities: [
+                    { id: 11, activityCode: '333bf-r1-g1' },
+                    { id: 12, activityCode: '333bf-r1-g2' },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    },
+    persons: [],
+  };
+  const standard = (attemptNumber: number) => ({
+    id: `a${attemptNumber}`,
+    attemptNumber,
+    value: 6000,
+    penalty: 0,
+    replacedBy: null,
+    type: AttemptType.STANDARD_ATTEMPT,
+    status: AttemptStatus.STANDARD,
+  });
+  const serviceWith = (room: {
+    currentGroupIds: string[];
+    startedGroupIds: string[];
+  }) =>
+    new ResultService(
+      {
+        room: { findMany: jest.fn().mockResolvedValue([room]) },
+        device: { findMany: jest.fn().mockResolvedValue([]) },
+        result: {
+          findMany: jest.fn().mockResolvedValue([
+            { roundId: '333bf-r1', attempts: [standard(1)] },
+            { roundId: '333bf-r1', attempts: [standard(1), standard(2)] },
+            { roundId: '333bf-r1', attempts: [1, 2, 3].map(standard) },
+          ]),
+        },
+      } as unknown as DbService,
+      unusedDependency(),
+      unusedDependency(),
+      unusedDependency(),
+      unusedDependency(),
+      unusedDependency(),
+      unusedDependency(),
+      unusedDependency(),
+      competitionStub,
+      storedWcifOf(wcif),
+      noH2hPoints(),
+    );
+
+  it('counts the scorecards missing attempts once every group is over', async () => {
+    const service = serviceWith({
+      currentGroupIds: [],
+      startedGroupIds: ['333bf-r1-g1', '333bf-r1-g2'],
+    });
+
+    expect(await service.getRoundsWithUnfinishedScorecards()).toEqual([
+      { roundId: '333bf-r1', count: 2 },
+    ]);
+  });
+
+  it.each([
+    [
+      'a group is still running',
+      ['333bf-r1-g2'],
+      ['333bf-r1-g1', '333bf-r1-g2'],
+    ],
+    ['a group has not started yet', [], ['333bf-r1-g1']],
+  ])(
+    'says nothing while %s',
+    async (_label, currentGroupIds, startedGroupIds) => {
+      const service = serviceWith({ currentGroupIds, startedGroupIds });
+
+      expect(await service.getRoundsWithUnfinishedScorecards()).toEqual([]);
+    },
+  );
 });
 
 describe('ResultService removing a result (Regulation 9t)', () => {
@@ -810,27 +1028,72 @@ describe('ResultService deleting a result', () => {
 });
 
 describe('ResultService assigning DNS to the remaining attempts', () => {
-  const setup = (
-    sendingResultsFrequency: SendingResultsFrequency = SendingResultsFrequency.AFTER_SOLVE,
-  ) => {
+  const attempt = (
+    attemptNumber: number,
+    extra: Record<string, unknown> = {},
+  ) => ({
+    id: `a${attemptNumber}`,
+    resultId: 'result-1',
+    attemptNumber,
+    type: AttemptType.STANDARD_ATTEMPT,
+    status: AttemptStatus.STANDARD,
+    replacedBy: null,
+    penalty: 0,
+    value: 1500,
+    ...extra,
+  });
+
+  const setup = ({
+    sendingResultsFrequency = SendingResultsFrequency.AFTER_SOLVE as SendingResultsFrequency,
+    results = [
+      {
+        id: 'result-1',
+        roundId: '333-r1',
+        person: { name: 'Alice', registrantId: 1 },
+        attempts: [attempt(1)],
+      },
+    ] as Record<string, any>[],
+    round = { id: '333-r1', format: 'a', cutoff: null } as Record<
+      string,
+      unknown
+    >,
+  } = {}) => {
     const request = competitionStub.requestGroupChangeCheck as jest.Mock;
     request.mockClear();
-    const created: number[] = [];
-    const prisma = {
+    const created: { resultId: string; attemptNumber: number }[] = [];
+    const logged: [string | null, string][] = [];
+    const prisma: Record<string, any> = {
+      result: {
+        findUnique: jest.fn(
+          async ({ where }) => results.find((r) => r.id === where.id) ?? null,
+        ),
+        findMany: jest.fn(async ({ where }) =>
+          results.filter((r) => where.id.in.includes(r.id)),
+        ),
+        update: jest.fn(async ({ where, data }) => {
+          const result = results.find((r) => r.id === where.id)!;
+          Object.assign(result, { isDoubleChecked: data.isDoubleChecked });
+          return result;
+        }),
+      },
       attempt: {
-        findMany: jest.fn().mockResolvedValue([
-          {
-            id: 'a1',
-            attemptNumber: 1,
-            type: AttemptType.STANDARD_ATTEMPT,
-            status: AttemptStatus.STANDARD,
-            penalty: 0,
-            value: 1500,
-          },
-        ]),
+        findMany: jest.fn(
+          async ({ where }) =>
+            results.find((r) => r.id === where.resultId)!.attempts,
+        ),
+        update: jest.fn(async ({ where, data }) => {
+          const updated = results
+            .flatMap((r) => r.attempts)
+            .find((a) => a.id === where.id);
+          Object.assign(updated, data);
+          return updated;
+        }),
         create: jest.fn(async ({ data }) => {
           expect(request).not.toHaveBeenCalled();
-          created.push(data.attemptNumber);
+          created.push({
+            resultId: data.result.connect.id,
+            attemptNumber: data.attemptNumber,
+          });
           return data;
         }),
       },
@@ -838,61 +1101,300 @@ describe('ResultService assigning DNS to the remaining attempts', () => {
         findFirstOrThrow: jest.fn().mockResolvedValue({
           sendingResultsFrequency,
           wcif: {
-            events: [{ id: '333', rounds: [{ id: '333-r1', format: 'a' }] }],
+            events: [{ id: '333', rounds: [round] }],
+            schedule: { venues: [] },
+            persons: [],
           },
         }),
       },
     };
+    prisma.$transaction = jest.fn(async (work) => work(prisma));
+    prisma.$executeRaw = jest.fn(async () => 0);
+    const appGateway = { handleResultEntered: jest.fn() };
     const service = new ResultService(
       prisma as unknown as DbService,
-      { handleResultEntered: jest.fn() } as unknown as AppGateway,
+      appGateway as unknown as AppGateway,
       unusedDependency(),
       unusedDependency(),
       unusedDependency(),
       unusedDependency(),
-      { log: jest.fn() } as unknown as AttemptEditLogService,
+      {
+        log: jest.fn(async (_snapshot, _at, userId, comment) => {
+          logged.push([userId, comment]);
+        }),
+      } as unknown as AttemptEditLogService,
       unusedDependency(),
       competitionStub,
       storedWcifFrom(prisma),
       noH2hPoints(),
     );
-    jest.spyOn(service, 'getResultById').mockResolvedValue({
-      id: 'result-1',
-      eventId: '333',
-      roundId: '333-r1',
-    } as never);
     const sendResult = jest
       .spyOn(service, 'sendResult')
-      .mockImplementation(async () => {
-        expect(created).toEqual([2, 3, 4, 5]);
-        return { message: 'Sent' };
-      });
-    return { service, created, request, sendResult };
+      .mockResolvedValue({ message: 'Sent' });
+    return {
+      service,
+      prisma,
+      created,
+      logged,
+      request,
+      sendResult,
+      appGateway,
+      results,
+    };
   };
 
   it('asks for a group change check once the DNS attempts are saved', async () => {
     const { service, created, request } = setup();
 
-    await service.assignDnsOnRemainingAttempts('result-1');
+    await service.assignDnsOnRemainingAttempts('result-1', 'user-1');
 
-    expect(created).toEqual([2, 3, 4, 5]);
+    expect(created.map((c) => c.attemptNumber)).toEqual([2, 3, 4, 5]);
     expect(request).toHaveBeenCalledWith('333-r1');
   });
 
+  it('logs each DNS attempt as assigned by the user who confirmed it', async () => {
+    const { service, logged } = setup();
+
+    await service.assignDnsOnRemainingAttempts('result-1', 'user-1');
+
+    expect(logged).toEqual(
+      Array.from({ length: 4 }, () => ['user-1', 'DNS auto-assigned']),
+    );
+  });
+
   it('sends the result with its DNS attempts to live results', async () => {
-    const { service, sendResult } = setup();
+    const { service, sendResult, created } = setup();
+    sendResult.mockImplementation(async () => {
+      expect(created).toHaveLength(4);
+      return { message: 'Sent' };
+    });
 
-    await service.assignDnsOnRemainingAttempts('result-1');
+    await service.assignDnsOnRemainingAttempts('result-1', 'user-1');
 
+    expect(sendResult).toHaveBeenCalledTimes(1);
     expect(sendResult).toHaveBeenCalledWith('result-1');
   });
 
   it('sends nothing when the competition never sends results', async () => {
-    const { service, sendResult } = setup(SendingResultsFrequency.NEVER);
+    const { service, sendResult } = setup({
+      sendingResultsFrequency: SendingResultsFrequency.NEVER,
+    });
 
-    await service.assignDnsOnRemainingAttempts('result-1');
+    await service.assignDnsOnRemainingAttempts('result-1', 'user-1');
 
     expect(sendResult).not.toHaveBeenCalled();
+  });
+
+  it('fills only up to the cutoff while the competitor has not made it', async () => {
+    const { service, created } = setup({
+      round: {
+        id: '333-r1',
+        format: 'a',
+        cutoff: { numberOfAttempts: 2, attemptResult: 1000, resultValue: 1000 },
+      },
+    });
+
+    await service.assignDnsOnRemainingAttempts('result-1', 'user-1');
+
+    // 15.00 is over the 10.00 cutoff: attempt 2 as DNS finishes the result
+    expect(created.map((c) => c.attemptNumber)).toEqual([2]);
+  });
+
+  it('refuses a result with no attempts left', async () => {
+    const { service, created } = setup({
+      results: [
+        {
+          id: 'result-1',
+          roundId: '333-r1',
+          attempts: [1, 2, 3, 4, 5].map((n) => attempt(n)),
+        },
+      ],
+    });
+
+    await expect(
+      service.assignDnsOnRemainingAttempts('result-1', 'user-1'),
+    ).rejects.toMatchObject({ message: 'No attempts left' });
+    expect(created).toEqual([]);
+  });
+
+  describe('from double check', () => {
+    it('saves the checked attempts, fills and double-checks, sending once', async () => {
+      const { service, created, sendResult, results, prisma, logged } = setup();
+
+      await service.assignDnsOnRemainingAttempts('result-1', 'user-1', {
+        doubleCheck: true,
+        attempts: [{ ...attempt(1), penalty: 2 } as never],
+      });
+
+      expect(prisma.attempt.update).toHaveBeenCalledWith({
+        where: { id: 'a1', resultId: 'result-1' },
+        data: { penalty: 2, value: 1500 },
+      });
+      expect(created.map((c) => c.attemptNumber)).toEqual([2, 3, 4, 5]);
+      expect(results[0].isDoubleChecked).toBe(true);
+      expect(logged[0]).toEqual(['user-1', 'Double checked']);
+      expect(sendResult).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+      ['an extra still waiting', { status: AttemptStatus.EXTRA_GIVEN }],
+      ['an unresolved attempt', { status: AttemptStatus.UNRESOLVED }],
+    ])('refuses a result with %s', async (_label, extra) => {
+      const { service, created, sendResult } = setup({
+        results: [
+          {
+            id: 'result-1',
+            roundId: '333-r1',
+            attempts: [attempt(1), attempt(2, extra)],
+          },
+        ],
+      });
+
+      await expect(
+        service.assignDnsOnRemainingAttempts('result-1', 'user-1', {
+          doubleCheck: true,
+          attempts: [attempt(1), attempt(2)] as never,
+        }),
+      ).rejects.toMatchObject({ status: 400 });
+      expect(created).toEqual([]);
+      expect(sendResult).not.toHaveBeenCalled();
+    });
+  });
+
+  it('turns a scrambled attempt never solved into the DNS', async () => {
+    const { service, created, prisma } = setup({
+      results: [
+        {
+          id: 'result-1',
+          roundId: '333-r1',
+          attempts: [
+            attempt(1),
+            attempt(2, { status: AttemptStatus.SCRAMBLED, value: 0 }),
+          ],
+        },
+      ],
+    });
+
+    await service.assignDnsOnRemainingAttempts('result-1', 'user-1');
+
+    expect(prisma.attempt.update).toHaveBeenCalledWith({
+      where: { id: 'a2' },
+      data: expect.objectContaining({
+        status: AttemptStatus.STANDARD,
+        penalty: -2,
+      }),
+    });
+    expect(created.map((c) => c.attemptNumber)).toEqual([3, 4, 5]);
+  });
+
+  describe('from double check, more', () => {
+    it('sends the double-checked result even when results are never sent', async () => {
+      const { service, sendResult } = setup({
+        sendingResultsFrequency: SendingResultsFrequency.NEVER,
+      });
+
+      await service.assignDnsOnRemainingAttempts('result-1', 'user-1', {
+        doubleCheck: true,
+        attempts: [attempt(1)] as never,
+      });
+
+      expect(sendResult).toHaveBeenCalledTimes(1);
+    });
+
+    it('refuses when an attempt came in since the scorecard was opened', async () => {
+      const { service, created, results } = setup({
+        results: [
+          {
+            id: 'result-1',
+            roundId: '333-r1',
+            attempts: [attempt(1), attempt(2)],
+          },
+        ],
+      });
+
+      await expect(
+        service.assignDnsOnRemainingAttempts('result-1', 'user-1', {
+          doubleCheck: true,
+          attempts: [attempt(1)] as never,
+        }),
+      ).rejects.toMatchObject({ status: 409 });
+      expect(created).toEqual([]);
+      expect(results[0].isDoubleChecked).toBeUndefined();
+    });
+  });
+
+  describe('for several results of a round', () => {
+    const two = () => [
+      {
+        id: 'result-1',
+        roundId: '333-r1',
+        person: { name: 'Alice', registrantId: 1 },
+        attempts: [attempt(1)],
+      },
+      {
+        id: 'result-2',
+        roundId: '333-r1',
+        person: { name: 'Bob', registrantId: 2 },
+        attempts: [1, 2, 3].map((n) => ({ ...attempt(n), id: `b${n}` })),
+      },
+    ];
+
+    it('fills each, sends each once, and leaves them to be double-checked', async () => {
+      const { service, created, sendResult, results, appGateway } = setup({
+        results: two(),
+      });
+
+      await service.assignDnsOnRemainingAttemptsInRound(
+        '333-r1',
+        ['result-1', 'result-2'],
+        'user-1',
+      );
+
+      expect(created).toEqual([
+        { resultId: 'result-1', attemptNumber: 2 },
+        { resultId: 'result-1', attemptNumber: 3 },
+        { resultId: 'result-1', attemptNumber: 4 },
+        { resultId: 'result-1', attemptNumber: 5 },
+        { resultId: 'result-2', attemptNumber: 4 },
+        { resultId: 'result-2', attemptNumber: 5 },
+      ]);
+      expect(sendResult.mock.calls).toEqual([['result-1'], ['result-2']]);
+      expect(results.every((r) => !r.isDoubleChecked)).toBe(true);
+      expect(appGateway.handleResultEntered).toHaveBeenCalledTimes(1);
+    });
+
+    it('fills none when one is refused, naming who and why', async () => {
+      const results = two();
+      results[1].attempts = [1, 2, 3, 4, 5].map((n) => attempt(n));
+      const { service, created, sendResult } = setup({ results });
+
+      await expect(
+        service.assignDnsOnRemainingAttemptsInRound(
+          '333-r1',
+          ['result-1', 'result-2'],
+          'user-1',
+        ),
+      ).rejects.toMatchObject({
+        message: 'Nothing was filled. Bob (2): No attempts left',
+      });
+      expect(created).toEqual([]);
+      expect(sendResult).not.toHaveBeenCalled();
+    });
+
+    it('refuses a result from another round', async () => {
+      const results = two();
+      results[1].roundId = '333-r2';
+      const { service, created } = setup({ results });
+
+      await expect(
+        service.assignDnsOnRemainingAttemptsInRound(
+          '333-r1',
+          ['result-1', 'result-2'],
+          'user-1',
+        ),
+      ).rejects.toMatchObject({ message: expect.stringContaining('Bob (2)') });
+      expect(created).toEqual([]);
+    });
   });
 });
 

@@ -72,4 +72,4 @@ Clickable design mockups, for trying options before building them, live in
 | [SPEC-016](SPEC-016-stage-lead-rooms.md) | Stage leads for one room | Implemented |
 | [SPEC-017](SPEC-017-live-solving-forecast-and-records.md) | Live solving with avatars, a forecast, record tags and live penalties | Implemented |
 | [SPEC-019](SPEC-019-result-detail-page.md) | Result detail page | Implemented |
-| [SPEC-020](SPEC-020-unfinished-scorecards-in-double-check.md) | Unfinished scorecards in double check | Accepted |
+| [SPEC-020](SPEC-020-unfinished-scorecards-in-double-check.md) | Unfinished scorecards in double check | Implemented |

@@ -1,5 +1,11 @@
 import { useAtomValue } from "jotai";
-import { CircleCheck, ListChecks, Users, UserX } from "lucide-react";
+import {
+    CircleCheck,
+    ClipboardList,
+    ListChecks,
+    Users,
+    UserX,
+} from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 
@@ -30,21 +36,27 @@ import {
     RemainingAndUsedCumulativeLimit,
     Result,
     ResultToDoubleCheck,
+    UnfinishedScorecard,
 } from "@/lib/interfaces";
 import { attemptWithPenaltyToString } from "@/lib/resultFormatters";
 import {
+    assignDnsAndDoubleCheck,
+    assignDnsInRound,
     doubleCheckQuery,
     doubleCheckResult,
-    getPersonsWithNoResultsByRoundId,
+    missingPersonsQuery,
     resultQuery,
     undoDoubleCheck,
 } from "@/lib/results";
 
 import RoundSubpageHeader from "../Components/RoundSubpageHeader";
+import DnsTheRestDialog from "./Components/DnsTheRestDialog";
 import MissingPersonsModal from "./Components/MissingPersonsModal";
 import ResultCheckCard from "./Components/ResultCheckCard";
 import RoundRoster from "./Components/RoundRoster";
 import SelectCompetitor from "./Components/SelectCompetitor";
+import { isFillable } from "./Components/unfinishedLabels";
+import UnfinishedScorecardsList from "./Components/UnfinishedScorecardsList";
 
 interface CheckedResult {
     id: string;
@@ -73,6 +85,22 @@ const DoubleCheck = () => {
             })),
         [roundData]
     );
+    const unfinished: UnfinishedScorecard[] = useMemo(
+        () => roundData?.unfinished ?? [],
+        [roundData]
+    );
+    // Unfinished scorecards open by ID too, to fill them (SPEC-020)
+    const selectableResults: ResultToDoubleCheck[] = useMemo(
+        () => [
+            ...resultsToDoubleCheck,
+            ...unfinished.map((u) => ({
+                ...u,
+                combinedName: `${u.person.name} (${u.person.registrantId})`,
+                unfinished: u,
+            })),
+        ],
+        [resultsToDoubleCheck, unfinished]
+    );
     const checkedResults: CheckedResult[] = roundData?.checkedResults ?? [];
     const totalResults = roundData?.totalCount ?? 0;
     const doubleCheckedResults = roundData?.doubleCheckedCount ?? 0;
@@ -84,24 +112,40 @@ const DoubleCheck = () => {
         useState<CheckedResult | null>(null);
     const [justSelected, setJustSelected] = useState<boolean>(false);
     const [isSubmitting, setIsSubmitting] = useState(false);
-    const [missingPersons, setMissingPersons] = useState<
-        Pick<Person, "id" | "name" | "registrantId" | "wcaId">[]
-    >([]);
     const [showMissingPersons, setShowMissingPersons] = useState(false);
     const [showRoster, setShowRoster] = useState(false);
+    const [showUnfinished, setShowUnfinished] = useState(false);
+    // The DNS confirmation: this scorecard's, or every fillable one's
+    const [dnsDialog, setDnsDialog] = useState<"one" | "all" | null>(null);
     const usesIntegratedLive = useIntegratedLiveEnabled();
     // Who the quit list starts with, while it is open
     const [quitIds, setQuitIds] = useState<number[] | null>(null);
     const { data: roster } = useLiveQuery(integratedLiveRosterQuery(roundId), {
         enabled: !!id && usesIntegratedLive,
     });
+    // Loaded with the page, so the button can show how many
+    const { data: missingPersonsData, refetch: refetchMissingPersons } =
+        useLiveQuery(missingPersonsQuery(roundId), {
+            enabled: !!id && !usesIntegratedLive,
+        });
+    const missingPersons = missingPersonsData ?? [];
     const isMobile = useIsMobile();
     const competition = useAtomValue(competitionAtom);
     const idInputRef = useRef<HTMLInputElement>(null);
 
     const fetchData = useCallback(
-        () => Promise.all([refetchRound(), refetchIncidents()]),
-        [refetchRound, refetchIncidents]
+        () =>
+            Promise.all([
+                refetchRound(),
+                refetchIncidents(),
+                usesIntegratedLive ? undefined : refetchMissingPersons(),
+            ]),
+        [
+            refetchRound,
+            refetchIncidents,
+            refetchMissingPersons,
+            usesIntegratedLive,
+        ]
     );
     // Results entered while this page is open must be findable by ID
     // without a reload
@@ -117,6 +161,24 @@ const DoubleCheck = () => {
         ? selectedResult?.remainingAndUsedCumulativeLimit ?? null
         : null;
 
+    // An attempt entered while a scorecard is open: show the scorecard as it
+    // is now, so nothing is confirmed or filled unseen
+    const attemptIdsKey = (r: Result) =>
+        r.attempts
+            .map((a) => a.id)
+            .sort()
+            .join();
+    const freshResult = result
+        ? selectableResults.find((r) => r.id === result.id)
+        : undefined;
+    if (
+        result &&
+        freshResult &&
+        attemptIdsKey(freshResult) !== attemptIdsKey(result)
+    ) {
+        setResult(freshResult);
+    }
+
     const handleUpdateAttempt = (attempt: Attempt) => {
         if (!result) return;
         setResult({
@@ -127,18 +189,22 @@ const DoubleCheck = () => {
         });
     };
 
+    const goToNextScorecard = useCallback(async () => {
+        setResult(null);
+        setAlreadyCheckedResult(null);
+        setInputValue("");
+        await fetchData();
+        window.scrollTo({ top: 0, behavior: "smooth" });
+        idInputRef.current?.focus();
+    }, [fetchData]);
+
     const submitDoubleCheckedResult = useCallback(async () => {
         if (!result) return;
         setIsSubmitting(true);
         try {
             const status = await doubleCheckResult(result.id, result.attempts);
             if (status === 200) {
-                setResult(null);
-                setAlreadyCheckedResult(null);
-                setInputValue("");
-                await fetchData();
-                window.scrollTo({ top: 0, behavior: "smooth" });
-                idInputRef.current?.focus();
+                await goToNextScorecard();
             } else {
                 toast({
                     title: "Error",
@@ -149,11 +215,58 @@ const DoubleCheck = () => {
         } finally {
             setIsSubmitting(false);
         }
-    }, [fetchData, result, toast]);
+    }, [goToNextScorecard, result, toast]);
+
+    /** Fills the open scorecard with DNS and double-checks it (SPEC-020) */
+    const fillAndConfirm = useCallback(async () => {
+        if (!result) return;
+        setIsSubmitting(true);
+        try {
+            const response = await assignDnsAndDoubleCheck(
+                result.id,
+                result.attempts
+            );
+            if (response.status === 200) {
+                setDnsDialog(null);
+                await goToNextScorecard();
+            } else {
+                toast({
+                    title: "Nothing was filled",
+                    description:
+                        response.data?.message ?? "Something went wrong",
+                    variant: "destructive",
+                });
+            }
+        } finally {
+            setIsSubmitting(false);
+        }
+    }, [goToNextScorecard, result, toast]);
+
+    /** Fills the chosen scorecards; they still need double-checking */
+    const fillAll = async (resultIds: string[]) => {
+        setIsSubmitting(true);
+        try {
+            const response = await assignDnsInRound(roundId, resultIds);
+            if (response.status === 200) {
+                setDnsDialog(null);
+                toast({ title: response.data.message });
+                await fetchData();
+            } else {
+                toast({
+                    title: "Nothing was filled",
+                    description:
+                        response.data?.message ?? "Something went wrong",
+                    variant: "destructive",
+                });
+            }
+        } finally {
+            setIsSubmitting(false);
+        }
+    };
 
     const handleSubmit = useCallback(async () => {
-        // Enter inside the quit list belongs to the list
-        if (quitIds !== null) return;
+        // Enter inside the quit list or a DNS confirmation belongs to it
+        if (quitIds !== null || dnsDialog !== null) return;
         if (!result) {
             // A no-show's empty scorecard: Enter opens the quit list
             const entry = roster?.find(
@@ -162,6 +275,11 @@ const DoubleCheck = () => {
             if (entry?.registrantId && rosterStatus(entry) === "noAttempts") {
                 setQuitIds([entry.registrantId]);
             }
+            return;
+        }
+        // An unfinished scorecard: Enter asks before filling it with DNS
+        if (result.unfinished) {
+            if (isFillable(result.unfinished.reason)) setDnsDialog("one");
             return;
         }
         const originalResult = resultsToDoubleCheck.find(
@@ -193,6 +311,7 @@ const DoubleCheck = () => {
         }
     }, [
         confirm,
+        dnsDialog,
         inputValue,
         platformName,
         quitIds,
@@ -231,13 +350,6 @@ const DoubleCheck = () => {
             .catch(() => {
                 // Declined: closing the dialog is feedback enough
             });
-    };
-
-    const handleShowMissingPersons = async () => {
-        if (!id) return;
-        const persons = await getPersonsWithNoResultsByRoundId(id);
-        setMissingPersons(persons);
-        setShowMissingPersons(true);
     };
 
     useEffect(() => {
@@ -298,9 +410,25 @@ const DoubleCheck = () => {
             {progressBar}
         </div>
     );
+    const unfinishedButton = unfinished.length > 0 && (
+        <Button
+            variant="outline"
+            size="sm"
+            className="w-fit"
+            onClick={() => setShowUnfinished(true)}
+        >
+            <ClipboardList />
+            Not finished ({unfinished.length})
+        </Button>
+    );
+    // Who isn't done in the WCA's roster: not double-checked or no attempts
+    const whoIsLeft = (roster ?? []).filter((entry) =>
+        ["toCheck", "noAttempts"].includes(rosterStatus(entry))
+    ).length;
     const missingButton = usesIntegratedLive ? (
         // The roster covers missing competitors too, and who has quit
         <div className="flex flex-wrap gap-2">
+            {unfinishedButton}
             <Button
                 variant="outline"
                 size="sm"
@@ -309,6 +437,7 @@ const DoubleCheck = () => {
             >
                 <ListChecks />
                 Who's left
+                {roster && ` (${whoIsLeft})`}
             </Button>
             <Button
                 variant="outline"
@@ -321,16 +450,25 @@ const DoubleCheck = () => {
             </Button>
         </div>
     ) : (
-        <Button
-            variant="outline"
-            size="sm"
-            className="w-fit"
-            onClick={handleShowMissingPersons}
-        >
-            <Users />
-            Missing competitors
-        </Button>
+        <div className="flex flex-wrap gap-2">
+            {unfinishedButton}
+            <Button
+                variant="outline"
+                size="sm"
+                className="w-fit"
+                onClick={() => setShowMissingPersons(true)}
+            >
+                <Users />
+                Missing competitors
+                {missingPersonsData && ` (${missingPersons.length})`}
+            </Button>
+        </div>
     );
+    /** From the Not finished list: close it, ask about all of them */
+    const openFillAll = () => {
+        setShowUnfinished(false);
+        setDnsDialog("all");
+    };
 
     return (
         <div className="flex flex-col gap-5">
@@ -369,7 +507,7 @@ const DoubleCheck = () => {
                         <SelectCompetitor
                             idInputRef={idInputRef}
                             handleSubmit={handleSubmit}
-                            resultsToDoubleCheck={resultsToDoubleCheck}
+                            resultsToDoubleCheck={selectableResults}
                             checkedResults={checkedResults}
                             setResult={setResult}
                             setAlreadyCheckedResult={setAlreadyCheckedResult}
@@ -546,6 +684,38 @@ const DoubleCheck = () => {
                 onClose={() => setShowMissingPersons(false)}
                 persons={missingPersons}
             />
+            <Modal
+                isOpen={showUnfinished}
+                onClose={() => setShowUnfinished(false)}
+                title={`Not finished (${unfinished.length})`}
+            >
+                <UnfinishedScorecardsList
+                    scorecards={unfinished}
+                    onFillAll={openFillAll}
+                />
+            </Modal>
+            {dnsDialog === "one" && result?.unfinished && (
+                <DnsTheRestDialog
+                    scorecards={[result.unfinished]}
+                    confirmLabel="DNS the rest and confirm"
+                    isSubmitting={isSubmitting}
+                    onConfirm={() => void fillAndConfirm()}
+                    onClose={() => {
+                        setDnsDialog(null);
+                        idInputRef.current?.focus();
+                    }}
+                />
+            )}
+            {dnsDialog === "all" && (
+                <DnsTheRestDialog
+                    scorecards={unfinished}
+                    selectable
+                    confirmLabel="DNS the rest"
+                    isSubmitting={isSubmitting}
+                    onConfirm={(ids) => void fillAll(ids)}
+                    onClose={() => setDnsDialog(null)}
+                />
+            )}
         </div>
     );
 };

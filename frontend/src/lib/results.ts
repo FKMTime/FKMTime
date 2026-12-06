@@ -8,6 +8,8 @@ import {
     Person,
     RemainingAndUsedCumulativeLimit,
     Result,
+    RoundWithUnfinishedScorecards,
+    UnfinishedScorecard,
 } from "./interfaces";
 import { queryFamily } from "./queryCache";
 import { queryClient } from "./queryClient";
@@ -96,8 +98,15 @@ export const doubleCheckQuery = queryFamily((roundId) =>
         doubleCheckedCount: number;
         /** Results still waiting for attempts, not in totalCount */
         notFinishedCount: number;
+        /** The same results, and why each isn't finished (SPEC-020) */
+        unfinished?: UnfinishedScorecard[];
     }>(`result/round/${roundId}/double-check`)
 );
+
+/** Rounds that are over with scorecards still missing attempts (SPEC-020) */
+export const roundsWithUnfinishedScorecardsQuery = backendQuery<
+    RoundWithUnfinishedScorecards[]
+>("result/unfinished-rounds");
 
 export const getResultById = async (id: string) => {
     const response = await backendRequest(`result/${id}`, "GET", true);
@@ -189,6 +198,43 @@ export const assignDnsOnRemainingSolves = async (id: string) => {
     };
 };
 
+/**
+ * Fills a scorecard's remaining attempts with DNS and double-checks it with
+ * the attempts as checked, in one go (SPEC-020)
+ */
+export const assignDnsAndDoubleCheck = async (
+    resultId: string,
+    attempts: Attempt[]
+) => {
+    const response = await backendRequest(
+        `result/${resultId}/assign-dns`,
+        "POST",
+        true,
+        { doubleCheck: true, attempts }
+    );
+    return {
+        data: await response.json(),
+        status: response.status,
+    };
+};
+
+/** Fills several scorecards of a round with DNS, all or none (SPEC-020) */
+export const assignDnsInRound = async (
+    roundId: string,
+    resultIds: string[]
+) => {
+    const response = await backendRequest(
+        `result/round/${roundId}/assign-dns`,
+        "POST",
+        true,
+        { resultIds }
+    );
+    return {
+        data: await response.json(),
+        status: response.status,
+    };
+};
+
 export const getResultsToDoubleCheckByRoundId = async (roundId: string) => {
     const response = await backendRequest(
         `result/round/${roundId}/double-check`,
@@ -208,6 +254,13 @@ export const doubleCheckResult = async (
     });
     return response.status;
 };
+
+/** Competitors in the round with no attempts at all */
+export const missingPersonsQuery = queryFamily((roundId) =>
+    backendQuery<Pick<Person, "id" | "name" | "registrantId" | "wcaId">[]>(
+        `result/round/${roundId}/missing-persons`
+    )
+);
 
 export const getPersonsWithNoResultsByRoundId = async (roundId: string) => {
     const response = await backendRequest(

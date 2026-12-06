@@ -1,4 +1,4 @@
-import { Check, Loader2 } from "lucide-react";
+import { Check, Loader2, TriangleAlert } from "lucide-react";
 import { Link } from "react-router-dom";
 import {
     getCutoffByRoundId,
@@ -11,6 +11,7 @@ import { Button } from "@/Components/ui/button";
 import { average, formattedBest } from "@/lib/average";
 import {
     Attempt,
+    AttemptStatus,
     Competition,
     RemainingAndUsedCumulativeLimit,
     ResultToDoubleCheck,
@@ -22,6 +23,7 @@ import {
 import { getSubmittedAttempts } from "@/lib/utils";
 
 import AttemptsList from "./AttemptsList";
+import { isFillable } from "./unfinishedLabels";
 
 interface ResultCheckCardProps {
     result: ResultToDoubleCheck;
@@ -50,6 +52,15 @@ const ResultCheckCard = ({
     const cutoff = getCutoffByRoundId(result.roundId, wcif);
     const limit = getLimitByRoundId(result.roundId, wcif);
     const isCumulative = !!limit && limit.cumulativeRoundIds.length > 0;
+    const { unfinished } = result;
+    // An incident's page is its unresolved attempt's
+    const incidentId = result.attempts.find(
+        (a) => a.status === AttemptStatus.UNRESOLVED
+    )?.id;
+    const openLink =
+        unfinished?.reason === "unresolved" && incidentId
+            ? `/incidents/${incidentId}`
+            : `/results/${result.id}`;
 
     const averageValue =
         (format === "a" || format === "m") && submitted.length === maxAttempts
@@ -105,20 +116,45 @@ const ResultCheckCard = ({
                 competition={competition}
                 updateAttempt={updateAttempt}
             />
+            {unfinished?.reason === "groupRunning" && (
+                <p className="flex items-start gap-1.5 rounded-chip bg-warning-soft px-3 py-2.5 text-sm font-semibold text-warning">
+                    <TriangleAlert className="mt-0.5 size-4 shrink-0" />
+                    Their group is still solving. Fill only if they won't start
+                    another attempt.
+                </p>
+            )}
             <div className="flex gap-2">
-                <Button
-                    variant="success"
-                    className="h-11 flex-1 rounded-chip text-[15px] md:h-11 [&_svg]:size-5"
-                    onClick={onConfirm}
-                    disabled={isSubmitting}
-                >
-                    {isSubmitting ? (
-                        <Loader2 className="animate-spin" />
-                    ) : (
-                        <Check />
-                    )}
-                    Confirm
-                </Button>
+                {unfinished && !isFillable(unfinished.reason) ? (
+                    <Button
+                        variant="outline"
+                        className="h-11 flex-1 rounded-chip md:h-11"
+                        asChild
+                    >
+                        <Link to={openLink}>
+                            {unfinished.reason === "unresolved" && incidentId
+                                ? "Open the incident"
+                                : "Open the result"}
+                        </Link>
+                    </Button>
+                ) : (
+                    <Button
+                        variant={
+                            unfinished?.reason === "groupRunning"
+                                ? "outline"
+                                : "success"
+                        }
+                        className="h-11 flex-1 rounded-chip text-[15px] md:h-11 [&_svg]:size-5"
+                        onClick={onConfirm}
+                        disabled={isSubmitting}
+                    >
+                        {isSubmitting ? (
+                            <Loader2 className="animate-spin" />
+                        ) : (
+                            <Check />
+                        )}
+                        {unfinished ? "DNS the rest and confirm" : "Confirm"}
+                    </Button>
+                )}
                 <Button
                     variant="ghost"
                     className="h-11 rounded-chip md:h-11"
