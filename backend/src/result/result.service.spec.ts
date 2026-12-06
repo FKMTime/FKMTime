@@ -1109,6 +1109,7 @@ describe('ResultService assigning DNS to the remaining attempts', () => {
       },
     };
     prisma.$transaction = jest.fn(async (work) => work(prisma));
+    prisma.$executeRaw = jest.fn(async () => 0);
     const appGateway = { handleResultEntered: jest.fn() };
     const service = new ResultService(
       prisma as unknown as DbService,
@@ -1252,10 +1253,73 @@ describe('ResultService assigning DNS to the remaining attempts', () => {
       await expect(
         service.assignDnsOnRemainingAttempts('result-1', 'user-1', {
           doubleCheck: true,
+          attempts: [attempt(1), attempt(2)] as never,
         }),
       ).rejects.toMatchObject({ status: 400 });
       expect(created).toEqual([]);
       expect(sendResult).not.toHaveBeenCalled();
+    });
+  });
+
+  it('turns a scrambled attempt never solved into the DNS', async () => {
+    const { service, created, prisma } = setup({
+      results: [
+        {
+          id: 'result-1',
+          roundId: '333-r1',
+          attempts: [
+            attempt(1),
+            attempt(2, { status: AttemptStatus.SCRAMBLED, value: 0 }),
+          ],
+        },
+      ],
+    });
+
+    await service.assignDnsOnRemainingAttempts('result-1', 'user-1');
+
+    expect(prisma.attempt.update).toHaveBeenCalledWith({
+      where: { id: 'a2' },
+      data: expect.objectContaining({
+        status: AttemptStatus.STANDARD,
+        penalty: -2,
+      }),
+    });
+    expect(created.map((c) => c.attemptNumber)).toEqual([3, 4, 5]);
+  });
+
+  describe('from double check, more', () => {
+    it('sends the double-checked result even when results are never sent', async () => {
+      const { service, sendResult } = setup({
+        sendingResultsFrequency: SendingResultsFrequency.NEVER,
+      });
+
+      await service.assignDnsOnRemainingAttempts('result-1', 'user-1', {
+        doubleCheck: true,
+        attempts: [attempt(1)] as never,
+      });
+
+      expect(sendResult).toHaveBeenCalledTimes(1);
+    });
+
+    it('refuses when an attempt came in since the scorecard was opened', async () => {
+      const { service, created, results } = setup({
+        results: [
+          {
+            id: 'result-1',
+            roundId: '333-r1',
+            attempts: [attempt(1), attempt(2)],
+          },
+        ],
+      });
+
+      await expect(
+        service.assignDnsOnRemainingAttempts('result-1', 'user-1', {
+          doubleCheck: true,
+          attempts: [attempt(1)] as never,
+        }),
+      ).rejects.toMatchObject({ status: 409 });
+      expect(created).toEqual([]);
+      expect(results[0].isDoubleChecked).toBeUndefined();
     });
   });
 

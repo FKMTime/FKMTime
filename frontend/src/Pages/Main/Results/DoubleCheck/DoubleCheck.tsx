@@ -148,6 +148,24 @@ const DoubleCheck = () => {
         ? selectedResult?.remainingAndUsedCumulativeLimit ?? null
         : null;
 
+    // An attempt entered while a scorecard is open: show the scorecard as it
+    // is now, so nothing is confirmed or filled unseen
+    const attemptIdsKey = (r: Result) =>
+        r.attempts
+            .map((a) => a.id)
+            .sort()
+            .join();
+    const freshResult = result
+        ? selectableResults.find((r) => r.id === result.id)
+        : undefined;
+    if (
+        result &&
+        freshResult &&
+        attemptIdsKey(freshResult) !== attemptIdsKey(result)
+    ) {
+        setResult(freshResult);
+    }
+
     const handleUpdateAttempt = (attempt: Attempt) => {
         if (!result) return;
         setResult({

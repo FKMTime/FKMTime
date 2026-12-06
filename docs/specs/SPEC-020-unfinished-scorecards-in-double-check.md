@@ -78,8 +78,8 @@ counting attempt isn't listed either, and no longer counts as "not finished":
 the count beside the progress is the length of this list.
 
 The competitor's group is their competitor assignment in the round. With no
-assignment, any running group of the round counts. A scrambled attempt not yet
-solved counts as the group still solving.
+assignment, any running group of the round counts. An attempt scrambled and
+never solved doesn't hold its number: filling turns it into the DNS.
 
 ### Filling DNS
 
@@ -102,6 +102,8 @@ The attempts filled are the ones that finish the result: up to the cutoff's
 attempts while the competitor hasn't made it (a DNS never does), otherwise up
 to the format. The result page's button follows the same rule; before, it
 filled up to the format even when that left DNS after a missed cutoff.
+A fill waits for any other fill of the same result, and from the ID flow it is
+refused if an attempt came in since the scorecard was opened.
 
 ### Double check
 

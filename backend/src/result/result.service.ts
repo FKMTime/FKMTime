@@ -791,19 +791,28 @@ export class ResultService {
       roundInfo?.cutoff,
     );
     for (const attemptNumber of missing) {
-      const created = await tx.db.attempt.create({
-        data: {
-          attemptNumber,
-          status: AttemptStatus.STANDARD,
-          type: AttemptType.STANDARD_ATTEMPT,
-          penalty: DNS_VALUE,
-          solvedAt: now,
-          value: 0,
-          result: { connect: { id: resultId } },
-        },
-      });
+      const dns = {
+        status: AttemptStatus.STANDARD,
+        penalty: DNS_VALUE,
+        solvedAt: now,
+        value: 0,
+      };
+      // A scrambled attempt never solved keeps its row and becomes the DNS
+      const unsolved = getSortedStandardAttempts(attempts).find(
+        (a) => a.attemptNumber === attemptNumber,
+      );
+      const saved = unsolved
+        ? await tx.db.attempt.update({ where: { id: unsolved.id }, data: dns })
+        : await tx.db.attempt.create({
+            data: {
+              ...dns,
+              attemptNumber,
+              type: AttemptType.STANDARD_ATTEMPT,
+              result: { connect: { id: resultId } },
+            },
+          });
       await this.attemptEditLogService.log(
-        created as AttemptSnapshot,
+        saved as AttemptSnapshot,
         now,
         userId,
         'DNS auto-assigned',
@@ -811,6 +820,15 @@ export class ResultService {
       );
     }
     return missing;
+  }
+
+  /**
+   * Waits for any other fill of the result: two at once would both read the
+   * same last attempt and create its DNS twice
+   */
+  private async lockResultForFill(tx: Tx, resultId: string) {
+    await tx.db
+      .$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`assign-dns:${resultId}`}))`;
   }
 
   /**
@@ -825,6 +843,7 @@ export class ResultService {
   ) {
     const wcif = await this.storedWcif.getOrThrow();
     const roundId = await runInTransaction(this.prisma, async (tx) => {
+      await this.lockResultForFill(tx, resultId);
       const result = await tx.db.result.findUnique({
         where: { id: resultId },
         include: { attempts: true },
@@ -834,6 +853,15 @@ export class ResultService {
       }
       const now = new Date();
       if (options.doubleCheck) {
+        // An attempt entered since the scorecard was opened was never
+        // compared with the paper: it can't be double-checked unseen
+        const seen = new Set((options.attempts ?? []).map((a) => a.id));
+        if (getCountingAttempts(result.attempts).some((a) => !seen.has(a.id))) {
+          throw new HttpException(
+            'New attempts came in since this scorecard was opened. Open it again.',
+            HttpStatus.CONFLICT,
+          );
+        }
         for (const attempt of options.attempts ?? []) {
           const updated = await tx.db.attempt.update({
             where: { id: attempt.id, resultId },
@@ -882,8 +910,17 @@ export class ResultService {
       }
       return result.roundId;
     });
-    // The DNS attempts change the result: live results need them too
-    await this.sendScorecardUnlessNever(resultId);
+    // The DNS attempts change the result: live results need them too. A
+    // double-checked result is sent whatever the frequency, as by Confirm
+    if (options.doubleCheck) {
+      try {
+        await this.sendResult(resultId);
+      } catch (e) {
+        console.error(e);
+      }
+    } else {
+      await this.sendScorecardUnlessNever(resultId);
+    }
     this.appGateway.handleResultEntered(roundId);
     this.competitionService.requestGroupChangeCheck(roundId);
     return {
@@ -906,6 +943,10 @@ export class ResultService {
     const wcif = await this.storedWcif.getOrThrow();
     const ids = [...new Set(resultIds)];
     await runInTransaction(this.prisma, async (tx) => {
+      // In a fixed order, so two bulk fills can't wait on each other
+      for (const id of [...ids].sort()) {
+        await this.lockResultForFill(tx, id);
+      }
       const results = await tx.db.result.findMany({
         where: { id: { in: ids } },
         include: { attempts: true, person: publicPersonSelect },

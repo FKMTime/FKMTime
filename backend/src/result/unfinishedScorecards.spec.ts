@@ -50,6 +50,30 @@ describe('getMissingAttemptNumbers', () => {
   });
 });
 
+describe('getMissingAttemptNumbers with an attempt scrambled and never solved', () => {
+  it('fills its number too', () => {
+    expect(
+      getMissingAttemptNumbers(
+        [attempt(1), attempt(2, { status: AttemptStatus.SCRAMBLED })],
+        3,
+      ),
+    ).toEqual([2, 3]);
+  });
+
+  it('fills its number before a missed cutoff', () => {
+    expect(
+      getMissingAttemptNumbers(
+        [
+          attempt(1, { penalty: DNF_VALUE }),
+          attempt(2, { status: AttemptStatus.SCRAMBLED }),
+        ],
+        5,
+        cutoff,
+      ),
+    ).toEqual([2]);
+  });
+});
+
 describe('classifyResult', () => {
   const context = { maxAttempts: 3, isGroupRunning: false };
 
@@ -80,15 +104,6 @@ describe('classifyResult', () => {
     expect(classifyResult([attempt(1)], context)).toBe('missing');
     expect(
       classifyResult([attempt(1)], { ...context, isGroupRunning: true }),
-    ).toBe('groupRunning');
-  });
-
-  it('counts an attempt being solved as its group still running', () => {
-    expect(
-      classifyResult(
-        [attempt(1), attempt(2, { status: AttemptStatus.SCRAMBLED })],
-        context,
-      ),
     ).toBe('groupRunning');
   });
 

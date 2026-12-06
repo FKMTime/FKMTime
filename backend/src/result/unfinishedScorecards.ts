@@ -39,7 +39,18 @@ export const getAttemptsToFinish = (
     ? cutoff.numberOfAttempts
     : maxAttempts;
 
-/** The attempt numbers that would become DNS to finish the result */
+/**
+ * A standard attempt that holds its number for good. A scrambled attempt
+ * never solved, or a voided one, doesn't: its number can still become DNS.
+ */
+export const holdsItsNumber = (attempt: Attempt) =>
+  attempt.status !== AttemptStatus.SCRAMBLED &&
+  attempt.status !== AttemptStatus.VOIDED;
+
+/**
+ * The attempt numbers that would become DNS to finish the result: every
+ * number up to what finishes it that no attempt holds yet
+ */
 export const getMissingAttemptNumbers = (
   attempts: Attempt[],
   maxAttempts: number,
@@ -50,11 +61,14 @@ export const getMissingAttemptNumbers = (
     maxAttempts,
     cutoff,
   );
-  const standard = getSortedStandardAttempts(attempts);
-  const last = standard[standard.length - 1]?.attemptNumber ?? 0;
+  const held = new Set(
+    getSortedStandardAttempts(attempts)
+      .filter(holdsItsNumber)
+      .map((a) => a.attemptNumber),
+  );
   const missing: number[] = [];
-  for (let number = last + 1; number <= toFinish; number++) {
-    missing.push(number);
+  for (let number = 1; number <= toFinish; number++) {
+    if (!held.has(number)) missing.push(number);
   }
   return missing;
 };
@@ -90,11 +104,9 @@ export const classifyResult = (
   if (counting.length >= getAttemptsToFinish(counting, maxAttempts, cutoff)) {
     return null;
   }
-  // A scrambled attempt is being solved right now
-  const beingSolved = attempts.some(
-    (a) => a.status === AttemptStatus.SCRAMBLED,
-  );
-  return isGroupRunning || beingSolved ? 'groupRunning' : 'missing';
+  // A scrambled attempt left once the group is over was never started: it
+  // becomes DNS with the rest
+  return isGroupRunning ? 'groupRunning' : 'missing';
 };
 
 interface ScheduleActivity {
