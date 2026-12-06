@@ -203,8 +203,20 @@ beforeEach(() => {
 describe("Person", () => {
     beforeEach(() => vi.mocked(isDelegate).mockReturnValue(true));
 
-    it("opens on the schedule built from the assignments", async () => {
+    it("opens on the overview with the person's status", async () => {
         renderAt("/persons/p1");
+        expect(
+            await screen.findByRole("tab", { name: /Overview/, selected: true })
+        ).toBeTruthy();
+        expect(screen.getByText("Not checked in")).toBeTruthy();
+        expect(screen.getByText("No card")).toBeTruthy();
+        expect(
+            await screen.findByRole("link", { name: /1 warning/ })
+        ).toBeTruthy();
+    });
+
+    it("shows the schedule built from the assignments", async () => {
+        renderAt("/persons/p1/schedule");
         expect(
             await screen.findByRole("tab", { name: /Schedule/, selected: true })
         ).toBeTruthy();
@@ -271,7 +283,7 @@ describe("Person", () => {
         vi.mocked(isDelegate).mockReturnValue(false);
         renderAt("/persons/p1/warnings");
         expect(
-            await screen.findByRole("tab", { name: /Schedule/, selected: true })
+            await screen.findByRole("tab", { name: /Overview/, selected: true })
         ).toBeTruthy();
         expect(
             screen.queryByRole("button", { name: "Issue warning" })

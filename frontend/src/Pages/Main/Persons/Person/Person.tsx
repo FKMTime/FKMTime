@@ -1,15 +1,18 @@
 import { useAtomValue } from "jotai";
-import { IdCard, ShieldAlert } from "lucide-react";
+import { CircleCheck, CircleDashed, IdCard, ShieldAlert } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Navigate, useParams } from "react-router-dom";
 import { getPersonFromWcif } from "wcif-helpers";
 
 import Avatar from "@/Components/Avatar/Avatar";
 import PageTabs, { PageTab } from "@/Components/shared/PageTabs";
+import RequestError from "@/Components/shared/RequestError";
 import SectionLoading from "@/Components/shared/SectionLoading";
+import { StatusBadge } from "@/Components/shared/StatusBadge";
 import { Button } from "@/Components/ui/button";
 import { useAttendanceScope } from "@/hooks/useAttendanceScope";
 import { useLiveQuery } from "@/hooks/useLiveQuery";
+import { useNow } from "@/hooks/useNow";
 import { usePageHeader } from "@/hooks/usePageHeader";
 import { competitionAtom } from "@/lib/atoms";
 import { noShowGroupIds, personStaffActivitiesQuery } from "@/lib/attendance";
@@ -28,6 +31,7 @@ import {
 import { personQuery } from "@/lib/persons";
 import { getPersonSchedule } from "@/lib/personSchedule";
 import { personResultsQuery } from "@/lib/results";
+import { formatDayTime } from "@/lib/time";
 import { regionNameByIso2 } from "@/lib/utils";
 import { personWarningsQuery } from "@/lib/warnings";
 import { useNoShow } from "@/Pages/Main/Attendance/useNoShow";
@@ -35,13 +39,15 @@ import AssignCardModal from "@/Pages/Main/Persons/Components/AssignCardModal";
 import IssueWarningModal from "@/Pages/Main/Persons/Components/IssueWarningModal";
 
 import PersonIncidents from "./PersonIncidents";
+import PersonOverview from "./PersonOverview";
 import PersonResults from "./PersonResults";
 import PersonSchedule from "./PersonSchedule";
 import PersonWarnings from "./PersonWarnings";
 
-type PersonTab = "schedule" | "results" | "incidents" | "warnings";
+type PersonTab = "overview" | "schedule" | "results" | "incidents" | "warnings";
 
 const TAB_LABELS: Record<PersonTab, string> = {
+    overview: "Overview",
     schedule: "Schedule",
     results: "Results",
     incidents: "Incidents",
@@ -55,10 +61,11 @@ const incidentsCount = (incidents: PersonIncidentsData | null) =>
           incidents.noteworthy.length
         : undefined;
 
-/** One person: their schedule, results, incidents and warnings */
+/** One person: an overview, their schedule, results, incidents and warnings */
 const Person = () => {
-    const { id, tab = "schedule" } = useParams<{ id: string; tab?: string }>();
+    const { id, tab = "overview" } = useParams<{ id: string; tab?: string }>();
     const competition = useAtomValue(competitionAtom);
+    const now = useNow();
 
     const showResults = !!competition?.useFkmTimeDevices;
     const showAttendance = isStageLeaderOrOrganizerOrDelegate();
@@ -110,12 +117,14 @@ const Person = () => {
     );
 
     const counts: Record<PersonTab, number | undefined> = {
+        overview: undefined,
         schedule: schedule.length,
         results: results?.length,
         incidents: incidentsCount(incidents),
         warnings: warnings?.length,
     };
     const visible: Record<PersonTab, boolean> = {
+        overview: true,
         schedule: true,
         results: showResults,
         incidents: showIncidents,
@@ -127,7 +136,7 @@ const Person = () => {
             value,
             label: TAB_LABELS[value],
             count: counts[value],
-            to: `/persons/${id}${value === "schedule" ? "" : `/${value}`}`,
+            to: `/persons/${id}${value === "overview" ? "" : `/${value}`}`,
         }));
     const activeTab = tabs.find((item) => item.value === tab);
 
@@ -141,6 +150,8 @@ const Person = () => {
         backTo: "/persons",
     });
 
+    if (!person && personResult.isError)
+        return <RequestError onRetry={() => void personResult.refetch()} />;
     if (!person || !competition)
         return <SectionLoading label="Loading person" />;
     if (!activeTab) return <Navigate to={`/persons/${id}`} replace />;
@@ -155,6 +166,25 @@ const Person = () => {
 
     const content = () => {
         switch (activeTab.value) {
+            case "overview":
+                return (
+                    <PersonOverview
+                        personId={person.id}
+                        basePath={`/persons/${id}`}
+                        eventIds={competition.wcif.events
+                            .map((event) => event.id)
+                            .filter((eventId) =>
+                                wcifPerson?.registration?.eventIds.includes(
+                                    eventId
+                                )
+                            )}
+                        schedule={schedule}
+                        results={results}
+                        incidents={incidents}
+                        warnings={warnings}
+                        now={now}
+                    />
+                );
             case "results":
                 return results ? (
                     <PersonResults results={results} onChange={fetchResults} />
@@ -210,7 +240,7 @@ const Person = () => {
 
     return (
         <div className="flex flex-col gap-5">
-            <header className="flex flex-wrap items-center gap-4">
+            <header className="flex flex-wrap items-start gap-4">
                 <Avatar
                     username={person.name}
                     avatarUrl={wcifPerson?.avatar?.thumbUrl}
@@ -223,24 +253,52 @@ const Person = () => {
                     </h2>
                     <p className="text-sm text-muted-foreground">
                         {[
-                            person.registrantId && `ID ${person.registrantId}`,
-                            person.wcaId ?? "Newcomer",
+                            person.wcaId,
                             person.countryIso2 &&
                                 regionNameByIso2(person.countryIso2),
+                            person.registrantId && `ID ${person.registrantId}`,
                         ]
                             .filter(Boolean)
                             .join(" · ")}
                     </p>
+                    <div className="mt-1.5 flex flex-wrap gap-1.5">
+                        {person.checkedInAt ? (
+                            <StatusBadge tone="success">
+                                <CircleCheck />
+                                Checked in {formatDayTime(person.checkedInAt)}
+                            </StatusBadge>
+                        ) : (
+                            <StatusBadge tone="warning">
+                                <CircleDashed />
+                                Not checked in
+                            </StatusBadge>
+                        )}
+                        {canAssignCard &&
+                            (person.cardId ? (
+                                <StatusBadge tone="success">
+                                    <IdCard />
+                                    Card assigned
+                                </StatusBadge>
+                            ) : (
+                                <StatusBadge tone="warning">
+                                    <IdCard />
+                                    No card
+                                </StatusBadge>
+                            ))}
+                        {!person.wcaId && (
+                            <StatusBadge tone="primary">Newcomer</StatusBadge>
+                        )}
+                    </div>
                 </div>
                 {(canAssignCard || canIssueWarning) && (
                     <div className="flex gap-2 max-md:w-full max-md:[&>*]:flex-1">
                         {canAssignCard && (
                             <Button
-                                variant="outline"
+                                variant={person.cardId ? "outline" : "default"}
                                 onClick={() => setDialog("card")}
                             >
                                 <IdCard />
-                                Assign card
+                                {person.cardId ? "Change card" : "Assign card"}
                             </Button>
                         )}
                         {canIssueWarning && (
