@@ -115,6 +115,53 @@ test.describe("a competitor's result", () => {
         expect(byNumber).toEqual({ 1: 2200, 2: 2100 });
     });
 
+    test("drops an extra that counts nowhere on an attempt", async ({
+        page,
+        api,
+    }) => {
+        const { person } = await openResult(page, api, 24, [1000, 1100]);
+        await createAttempt(api, {
+            roundId: ROUND,
+            competitorId: person.id,
+            attemptNumber: 1,
+            value: 950,
+            type: "EXTRA_ATTEMPT",
+        });
+        await page.reload();
+        await page.getByRole("button", { name: "Reorder" }).click();
+        const reorder = page.getByRole("region", { name: "Reorder attempts" });
+        const rowOf = (name: string) =>
+            reorder.getByRole("listitem").filter({
+                has: page.getByRole("button", { name: `Drag ${name}` }),
+            });
+
+        // Onto attempt 1's own row, not between rows
+        const from = await reorder
+            .getByRole("button", { name: "Drag extra 1" })
+            .boundingBox();
+        const to = await rowOf("attempt 1").boundingBox();
+        await page.mouse.move(
+            from!.x + from!.width / 2,
+            from!.y + from!.height / 2
+        );
+        await page.mouse.down();
+        await page.mouse.move(to!.x + to!.width / 2, to!.y + to!.height / 2, {
+            steps: 20,
+        });
+        await expect(
+            reorder.getByRole("status", { name: "Time changes" })
+        ).toHaveText("Attempt 1: 10.00 → 9.50");
+        await page.mouse.up();
+
+        await reorder.getByRole("button", { name: "Done" }).click();
+        await expectToast(page, "Attempts saved");
+        const result = await getResult(api, ROUND, person.id);
+        const first = result.attempts.find(
+            (a) => a.type === "STANDARD_ATTEMPT" && a.attemptNumber === 1
+        );
+        expect(first?.replacedBy).toBe(1);
+    });
+
     test("counts the original time again instead of its extra", async ({
         page,
         api,
@@ -241,7 +288,10 @@ test.describe("a competitor's result", () => {
         await expect(page).toHaveURL(new RegExp(`/results/round/${ROUND}$`));
     });
 
-    test("lists an extra that counts for no attempt", async ({ page, api }) => {
+    test("makes an extra that counts for no attempt count for one", async ({
+        page,
+        api,
+    }) => {
         const person = await getPersonByRegistrantId(api, 20);
         await createAttempts(api, ROUND, person.id, [1000]);
         await createAttempt(api, {
@@ -257,8 +307,61 @@ test.describe("a competitor's result", () => {
         await page
             .getByRole("button", { name: "Use extra 1 for an attempt" })
             .click();
+        // Picked from a list, not dragged into place
+        await page.getByRole("menuitem", { name: /^Attempt 1/ }).click();
+        await expectToast(page, "10.50 now counts for attempt 1");
         await expect(
-            page.getByRole("region", { name: "Reorder attempts" })
-        ).toContainText("Not counted");
+            page.getByRole("button", { name: "Use 10.00 for attempt 1" })
+        ).toBeVisible();
+
+        const saved = await getResult(api, ROUND, person.id);
+        const original = saved.attempts.find(
+            (a) => a.type === "STANDARD_ATTEMPT"
+        );
+        expect(original?.replacedBy).toBe(1);
+    });
+});
+
+test.describe("a result beside the round's table", () => {
+    test("opens next to the table, which stays usable", async ({
+        page,
+        api,
+    }) => {
+        const first = await getPersonByRegistrantId(api, 22);
+        const second = await getPersonByRegistrantId(api, 23);
+        await createAttempts(api, ROUND, first.id, [1000, 2000]);
+        await createAttempts(api, ROUND, second.id, [1500]);
+        await page.goto(`/results/round/${ROUND}`);
+        const table = page.getByRole("main").getByRole("table").first();
+        const panel = page.getByRole("complementary", { name: "Result" });
+
+        const rowOf = (name: string) =>
+            table.getByRole("row").filter({ hasText: name });
+
+        // Anywhere on the row opens it
+        await rowOf(first.name).getByRole("cell").nth(2).click();
+        await expect(
+            panel.getByRole("heading", { name: first.name })
+        ).toBeVisible();
+        await expect(page).toHaveURL(/\?result=/);
+
+        // A penalty in the panel shows in the table too
+        await panel.getByRole("button", { name: "+2 on attempt 2" }).click();
+        await expect(rowOf(first.name)).toContainText("22.00");
+
+        // No overlay: the table's next competitor swaps the panel
+        await rowOf(second.name).click();
+        await expect(
+            panel.getByRole("heading", { name: second.name })
+        ).toBeVisible();
+
+        // The panel's name goes to the person
+        await expect(
+            panel.getByRole("link", { name: second.name })
+        ).toHaveAttribute("href", `/persons/${second.id}`);
+
+        await panel.getByRole("button", { name: "Close" }).click();
+        await expect(panel).toBeHidden();
+        await expect(page).toHaveURL(new RegExp(`/results/round/${ROUND}$`));
     });
 });

@@ -47,7 +47,7 @@ const RemovedResultBanner = ({
         <section
             role="status"
             aria-label="Removed result"
-            className="flex flex-wrap items-center justify-between gap-3 rounded-mobile-card border border-destructive/40 bg-card px-5 py-[18px] md:rounded-2xl"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-mobile-card border border-destructive/40 bg-card px-5 py-[18px] @xl:rounded-2xl"
         >
             <div className="text-sm">
                 <p className="font-semibold">

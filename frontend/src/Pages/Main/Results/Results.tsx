@@ -1,6 +1,6 @@
 import { useAtomValue } from "jotai";
 import { Eraser, UserMinus } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { getLimitByRoundId, getNumberOfAttemptsForRound } from "wcif-helpers";
 
@@ -21,7 +21,7 @@ import {
     useIntegratedLiveRounds,
 } from "@/hooks/useIntegratedLiveRound";
 import { useLiveQuery } from "@/hooks/useLiveQuery";
-import { useIsMobile } from "@/hooks/useMobile";
+import { useIsMobile, useIsWide } from "@/hooks/useMobile";
 import { usePageHeader } from "@/hooks/usePageHeader";
 import { useSocketEvents } from "@/hooks/useSocketEvents";
 import { useSocketRoom } from "@/hooks/useSocketRoom";
@@ -53,6 +53,7 @@ import { cn, getAdvancementText } from "@/lib/utils";
 
 import CreateAttemptModal from "./Components/CreateAttemptModal";
 import RestartGroupModal from "./Components/RestartGroupModal";
+import ResultSidePanel from "./Components/ResultSidePanel";
 import ResultsTable, { ResultsTableLive } from "./Components/ResultsTable";
 import ResultsTabs from "./Components/ResultsTabs";
 import RoundHeader from "./Components/RoundHeader";
@@ -134,6 +135,25 @@ const Results = () => {
     const isMobile = useIsMobile();
     // The scorecard ID of the competitor quitting from a row
     const [quitId, setQuitId] = useState<number | null>(null);
+    // Wide screens open a result beside the table, kept in the URL so a
+    // reload or a shared link shows it again
+    const isWide = useIsWide();
+    const openResultId = isWide ? searchParams.get("result") : null;
+    const openResult = (resultId: string) =>
+        setSearchParams((params) => {
+            const next = new URLSearchParams(params);
+            next.set("result", resultId);
+            return next;
+        });
+    const closeResult = useCallback(
+        () =>
+            setSearchParams((params) => {
+                const next = new URLSearchParams(params);
+                next.delete("result");
+                return next;
+            }),
+        [setSearchParams]
+    );
     const confirm = useConfirm();
     const { toast } = useToast();
     const liveRounds = useIntegratedLiveRounds();
@@ -217,7 +237,11 @@ const Results = () => {
                 label: "Clear in WCA live results",
                 icon: Eraser,
                 destructive: true,
-                hidden: !view?.registrationId || !view.wcaAttempts?.length,
+                // Beside the table, the result's panel has it
+                hidden:
+                    isWide ||
+                    !view?.registrationId ||
+                    !view.wcaAttempts?.length,
                 onSelect: () =>
                     clearInWca(view!.registrationId!, result.person.name, true),
             },
@@ -227,7 +251,9 @@ const Results = () => {
                 label: "Quit from round",
                 icon: UserMinus,
                 destructive: true,
+                // Beside the table, the result's panel has it
                 hidden:
+                    isWide ||
                     !result.person.registrantId ||
                     live.state !== "open" ||
                     !view ||
@@ -340,83 +366,107 @@ const Results = () => {
             {roundId && canManage && (
                 <>
                     {showResults && (
-                        <section className="overflow-hidden rounded-mobile-card border bg-card md:rounded-2xl">
-                            <div className="flex flex-wrap items-center gap-3 border-b p-3 md:px-5">
-                                <SearchInput
-                                    value={search}
-                                    onChange={(e) => setSearch(e.target.value)}
-                                    label="Search results"
-                                    placeholder="Search by name, WCA ID or ID"
-                                    className="md:max-w-xs"
-                                />
-                                <SegmentedControl
-                                    label="Order"
-                                    value={order}
-                                    onValueChange={setOrder}
-                                    options={[
-                                        { value: "ranking", label: "Ranking" },
-                                        { value: "latest", label: "Latest" },
-                                    ]}
-                                />
-                                {!isMobile && (
-                                    <RoundMetaLine
-                                        meta={getRoundMeta(roundId, wcif)}
-                                        advancement={getAdvancementText(
-                                            roundId,
-                                            event
+                        <div className="flex items-start gap-4">
+                            <section className="min-w-0 flex-1 overflow-hidden rounded-mobile-card border bg-card md:rounded-2xl">
+                                <div className="flex flex-wrap items-center gap-3 border-b p-3 md:px-5">
+                                    <SearchInput
+                                        value={search}
+                                        onChange={(e) =>
+                                            setSearch(e.target.value)
+                                        }
+                                        label="Search results"
+                                        placeholder="Search by name, WCA ID or ID"
+                                        className="md:max-w-xs"
+                                    />
+                                    <SegmentedControl
+                                        label="Order"
+                                        value={order}
+                                        onValueChange={setOrder}
+                                        options={[
+                                            {
+                                                value: "ranking",
+                                                label: "Ranking",
+                                            },
+                                            {
+                                                value: "latest",
+                                                label: "Latest",
+                                            },
+                                        ]}
+                                    />
+                                    {!isMobile && (
+                                        <RoundMetaLine
+                                            meta={getRoundMeta(roundId, wcif)}
+                                            advancement={getAdvancementText(
+                                                roundId,
+                                                event
+                                            )}
+                                            live={live}
+                                            className="ml-auto"
+                                        />
+                                    )}
+                                    <span
+                                        className={cn(
+                                            "text-sm text-muted-foreground",
+                                            isMobile
+                                                ? "ml-auto"
+                                                : "border-l pl-4"
                                         )}
-                                        live={live}
-                                        className="ml-auto"
+                                    >
+                                        {results.length}{" "}
+                                        {results.length === 1
+                                            ? "result"
+                                            : "results"}
+                                    </span>
+                                </div>
+                                {isError && (
+                                    <RequestError
+                                        hasData={!!data}
+                                        onRetry={() => void refetch()}
                                     />
                                 )}
-                                <span
-                                    className={cn(
-                                        "text-sm text-muted-foreground",
-                                        isMobile ? "ml-auto" : "border-l pl-4"
+                                <RefreshingRegion isRefreshing={isPreviousData}>
+                                    {rows.length === 0 &&
+                                    !liveTable?.onlyInWca.length ? (
+                                        <p className="p-8 text-center text-sm text-muted-foreground">
+                                            {search
+                                                ? "No results match."
+                                                : "No results yet."}
+                                        </p>
+                                    ) : (
+                                        <ResultsTable
+                                            rows={rows}
+                                            maxAttempts={maxAttempts}
+                                            format={format}
+                                            onChanged={refreshResults}
+                                            showLastEntered={order === "latest"}
+                                            onOpenResult={
+                                                isWide ? openResult : undefined
+                                            }
+                                            selectedResultId={openResultId}
+                                            live={liveTable}
+                                            stageReached={
+                                                h2hRanked
+                                                    ? (result) =>
+                                                          h2hRanked.find(
+                                                              (row) =>
+                                                                  row.result
+                                                                      .id ===
+                                                                  result.id
+                                                          )?.stageReached ??
+                                                          null
+                                                    : undefined
+                                            }
+                                        />
                                     )}
-                                >
-                                    {results.length}{" "}
-                                    {results.length === 1
-                                        ? "result"
-                                        : "results"}
-                                </span>
-                            </div>
-                            {isError && (
-                                <RequestError
-                                    hasData={!!data}
-                                    onRetry={() => void refetch()}
+                                </RefreshingRegion>
+                            </section>
+                            {openResultId && (
+                                <ResultSidePanel
+                                    resultId={openResultId}
+                                    onClose={closeResult}
                                 />
                             )}
-                            <RefreshingRegion isRefreshing={isPreviousData}>
-                                {rows.length === 0 &&
-                                !liveTable?.onlyInWca.length ? (
-                                    <p className="p-8 text-center text-sm text-muted-foreground">
-                                        {search
-                                            ? "No results match."
-                                            : "No results yet."}
-                                    </p>
-                                ) : (
-                                    <ResultsTable
-                                        rows={rows}
-                                        maxAttempts={maxAttempts}
-                                        format={format}
-                                        onChanged={refreshResults}
-                                        showLastEntered={order === "latest"}
-                                        live={liveTable}
-                                        stageReached={
-                                            h2hRanked
-                                                ? (result) =>
-                                                      h2hRanked.find(
-                                                          (row) =>
-                                                              row.result.id ===
-                                                              result.id
-                                                      )?.stageReached ?? null
-                                                : undefined
-                                        }
-                                    />
-                                )}
-                            </RefreshingRegion>
-                        </section>
+                        </div>
                     )}
 
                     <CreateAttemptModal

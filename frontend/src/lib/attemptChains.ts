@@ -177,6 +177,28 @@ export const arrangementUsing = (
 };
 
 /**
+ * The arrangement in which an extra that counts for no attempt counts for
+ * the given one, as its latest redo
+ */
+export const arrangementUsingFor = (
+    attempts: Attempt[],
+    extraId: string,
+    position: number
+): Arrangement => {
+    const current = arrangementOf(attempts);
+    const index = standardAttemptsOf(attempts).findIndex(
+        (standard) => standard.attemptNumber === position
+    );
+    return {
+        attempts: current.attempts.map((entry, i) =>
+            // Waiting for an extra ends: this one is it
+            i === index ? { chain: [...entry.chain, extraId] } : entry
+        ),
+        notCounted: current.notCounted.filter((id) => id !== extraId),
+    };
+};
+
+/**
  * The attempts as an arrangement would leave them, to preview it: standard
  * attempts numbered by position, each redone by the next in its chain.
  */
@@ -368,6 +390,16 @@ export const moveReorderRow = (
         let to = groups.findIndex((group) => group.includes(overId));
         if (to === -1) to = groups.length - 1;
         return [...moveItem(groups, from, to).flat(), ...rest];
+    }
+    // An extra dropped on an attempt goes into it, as its latest redo
+    if (isStandardRow(attempts, overId)) {
+        const without = rows.filter((id) => id !== activeId);
+        const { groups, rest } = groupsOf(attempts, without);
+        const group = groups.find((members) => members[0] === overId);
+        if (group) {
+            group.push(activeId);
+            return [...groups.flat(), ...rest];
+        }
     }
     // Above the first attempt an extra would redo nothing
     const to = Math.max(1, rows.indexOf(overId));

@@ -62,7 +62,7 @@ const ResultSummaryCard = ({
     return (
         <section
             aria-label="Summary"
-            className="flex flex-col gap-3 rounded-mobile-card border bg-card px-5 py-4 sm:flex-row sm:items-center sm:gap-8 md:rounded-2xl"
+            className="flex flex-col gap-3 rounded-mobile-card border bg-card px-5 py-4 @xl:flex-row @xl:items-center @xl:gap-8 @xl:rounded-2xl"
         >
             <div className="flex gap-8">
                 {hasAverage && (

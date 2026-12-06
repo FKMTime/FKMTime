@@ -5,6 +5,7 @@ import {
     arrangementFromRows,
     arrangementOf,
     arrangementUsing,
+    arrangementUsingFor,
     attemptRowsOf,
     attemptTimeText,
     describeArrangementChanges,
@@ -171,6 +172,23 @@ describe("attemptTimeText", () => {
     });
 });
 
+describe("arrangementUsingFor", () => {
+    it("makes an extra that counts nowhere the attempt's latest redo", () => {
+        expect(arrangementUsingFor(nested, "e3", 1)).toEqual({
+            attempts: [{ chain: ["s1", "e3"] }, { chain: ["s2", "e1", "e2"] }],
+            notCounted: [],
+        });
+    });
+
+    it("ends the attempt's wait for an extra", () => {
+        const attempts = [standard(1, waiting), extra(1)];
+        expect(arrangementUsingFor(attempts, "e1", 1)).toEqual({
+            attempts: [{ chain: ["s1", "e1"] }],
+            notCounted: [],
+        });
+    });
+});
+
 describe("reorder rows", () => {
     const rows = reorderRowsOf(nested);
 
@@ -208,8 +226,28 @@ describe("reorder rows", () => {
         });
     });
 
-    it("never puts an extra above the first attempt", () => {
-        expect(moveReorderRow(nested, rows, "e3", "s1")[0]).toBe("s1");
+    it("puts an extra dropped on an attempt into it, as its latest redo", () => {
+        const moved = moveReorderRow(nested, rows, "e3", "s1");
+        expect(moved[0]).toBe("s1");
+        expect(arrangementFromRows(nested, moved)).toEqual({
+            attempts: [{ chain: ["s1", "e3"] }, { chain: ["s2", "e1", "e2"] }],
+            notCounted: [],
+        });
+        // From another attempt too, and a second drop changes nothing
+        const fromAttempt2 = moveReorderRow(nested, rows, "e1", "s1");
+        expect(arrangementFromRows(nested, fromAttempt2).attempts).toEqual([
+            { chain: ["s1", "e1"] },
+            { chain: ["s2", "e2"] },
+        ]);
+        expect(moveReorderRow(nested, moved, "e3", "s1")).toEqual(moved);
+    });
+
+    it("places an extra dropped on another extra at that extra's place", () => {
+        const moved = moveReorderRow(nested, rows, "e3", "e1");
+        expect(arrangementFromRows(nested, moved).attempts).toEqual([
+            { chain: ["s1"] },
+            { chain: ["s2", "e3", "e1", "e2"] },
+        ]);
     });
 
     it("counts an extra moved below the line for no attempt", () => {

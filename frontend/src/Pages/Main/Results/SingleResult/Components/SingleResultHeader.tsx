@@ -7,11 +7,14 @@ import {
     Repeat,
     Send,
     Trash2,
+    UserMinus,
     UserX,
 } from "lucide-react";
-import { useNavigate } from "react-router-dom";
+import { useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
 
 import FlagIcon from "@/Components/Icons/FlagIcon";
+import QuitCompetitorsModal from "@/Components/IntegratedLive/QuitCompetitorsModal";
 import RowActions from "@/Components/shared/RowActions";
 import { Button } from "@/Components/ui/button";
 import { useConfirm } from "@/hooks/useConfirm";
@@ -33,6 +36,7 @@ import { WCA_ORIGIN } from "@/lib/request";
 import {
     assignDnsOnRemainingSolves,
     deleteResultById,
+    invalidateRoundResults,
     reSubmitScorecardToWcaLive,
 } from "@/lib/results";
 
@@ -74,10 +78,22 @@ const SingleResultHeader = ({
     const confirm = useConfirm();
     const { toast } = useToast();
     const platform = useSubmissionPlatformName()(result.eventId || "");
-    const { byResultId } = useIntegratedLiveRound(result.roundId);
+    const { details: live, byResultId } = useIntegratedLiveRound(
+        result.roundId
+    );
     const view = byResultId.get(result.id);
     const registrationId = view?.registrationId ?? null;
     const canClear = registrationId !== null && !!view?.wcaAttempts?.length;
+    // A competitor who hasn't competed quits the round (9p3), as the round's
+    // table offers too
+    const registrantId = result.person.registrantId ?? null;
+    const canQuit =
+        registrantId !== null &&
+        live?.state === "open" &&
+        !!view &&
+        view.wcaAttempts !== null &&
+        view.wcaAttempts.length === 0;
+    const [isQuitOpen, setIsQuitOpen] = useState(false);
 
     const report = (ok: boolean, success: string) =>
         toast(
@@ -123,8 +139,11 @@ const SingleResultHeader = ({
             onConfirm: async () => {
                 const status = await deleteResultById(result.id);
                 report(status === 204, "Successfully deleted result.");
-                if (status === 204)
-                    navigate(`/results/round/${result.roundId}`);
+                if (status !== 204) return;
+                // From the round's side panel this stays on the round, so
+                // its table has to drop the row itself
+                void invalidateRoundResults(result.roundId);
+                navigate(`/results/round/${result.roundId}`);
             },
         }).catch(() => undefined);
 
@@ -180,131 +199,161 @@ const SingleResultHeader = ({
     const groupNumber = result.groupId?.split("-g")[1];
 
     return (
-        <header className="flex flex-wrap items-start gap-x-3 gap-y-3">
-            <div className="flex min-w-0 flex-[1_1_320px] items-center gap-3">
-                {result.person.countryIso2 && (
-                    <FlagIcon country={result.person.countryIso2} size={28} />
-                )}
-                <div className="min-w-0">
-                    <h2 className="truncate text-xl font-bold">
-                        {result.person.name}
-                        {result.person.registrantId && (
-                            <span className="font-normal text-muted-foreground">
-                                {" "}
-                                ({result.person.registrantId})
-                            </span>
-                        )}
-                    </h2>
-                    <p className="text-sm text-muted-foreground">
-                        {activityCodeToName(result.roundId).replace(
-                            ", ",
-                            " · "
-                        )}
-                        {groupNumber && ` · Group ${groupNumber}`}
-                        {" · "}
-                        {result.person.wcaId ? (
-                            <a
-                                href={`${WCA_ORIGIN}/persons/${result.person.wcaId}`}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="text-primary hover:underline"
+        <>
+            <header className="flex flex-wrap items-start gap-x-3 gap-y-3">
+                <div className="flex min-w-0 flex-[1_1_320px] items-center gap-3">
+                    {result.person.countryIso2 && (
+                        <FlagIcon
+                            country={result.person.countryIso2}
+                            size={28}
+                        />
+                    )}
+                    <div className="min-w-0">
+                        <h2 className="truncate text-xl font-bold">
+                            <Link
+                                to={`/persons/${result.person.id}`}
+                                className="hover:underline"
                             >
-                                {result.person.wcaId}
-                            </a>
-                        ) : (
-                            "Newcomer"
-                        )}
-                    </p>
+                                {result.person.name}
+                            </Link>
+                            {result.person.registrantId && (
+                                <span className="font-normal text-muted-foreground">
+                                    {" "}
+                                    ({result.person.registrantId})
+                                </span>
+                            )}
+                        </h2>
+                        <p className="text-sm text-muted-foreground">
+                            {activityCodeToName(result.roundId).replace(
+                                ", ",
+                                " · "
+                            )}
+                            {groupNumber && ` · Group ${groupNumber}`}
+                            {" · "}
+                            {result.person.wcaId ? (
+                                <a
+                                    href={`${WCA_ORIGIN}/persons/${result.person.wcaId}`}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="text-primary hover:underline"
+                                >
+                                    {result.person.wcaId}
+                                </a>
+                            ) : (
+                                "Newcomer"
+                            )}
+                        </p>
+                    </div>
                 </div>
-            </div>
-            {/* On a phone the actions take a line of their own, Resubmit
+                {/* On a phone the actions take a line of their own, Resubmit
                 stretching across it */}
-            <div className="flex w-full items-center gap-1.5 sm:w-auto">
-                {platform && canManageResult && (
-                    // A phone has no room for the platform's name: the
-                    // full label would push the page wider than the screen
-                    <Button
-                        variant="outline"
-                        className="flex-1 sm:flex-none"
-                        aria-label={`Resubmit to ${platform}`}
-                        title={`Resubmit to ${platform}`}
-                        onClick={handleResubmit}
-                    >
-                        <Send />
-                        Resubmit
-                        <span className="hidden sm:inline">to {platform}</span>
-                    </Button>
-                )}
-                {!isRemoved && onEnterAttempt && (
-                    <Button
-                        size="icon"
-                        aria-label="Enter attempt"
-                        title="Enter attempt"
-                        onClick={onEnterAttempt}
-                    >
-                        <Plus />
-                    </Button>
-                )}
-                <RowActions
-                    subject={result.person.name}
-                    items={[
-                        {
-                            label: "DNF all attempts",
-                            icon: Ban,
-                            hidden: !onDnfAll,
-                            onSelect: () => onDnfAll?.(),
-                        },
-                        {
-                            label: "Give extras for several attempts",
-                            icon: MessageSquarePlus,
-                            hidden: !onGiveExtras,
-                            onSelect: () => onGiveExtras?.(),
-                        },
-                        {
-                            label: "Clear in WCA live results",
-                            icon: Eraser,
-                            hidden: !canClear,
-                            onSelect: handleClear,
-                        },
-                        {
-                            label: "Count the original attempts",
-                            icon: Repeat,
-                            hidden: !grant || grant.usingOriginals,
-                            onSelect: handleSwitchGrant,
-                        },
-                        {
-                            label: "Count the extras again",
-                            icon: Repeat,
-                            hidden: !grant?.usingOriginals,
-                            onSelect: handleSwitchGrant,
-                        },
-                        {
-                            label: "Assign DNS on remaining attempts",
-                            icon: OctagonX,
-                            hidden:
-                                isRemoved ||
-                                !canManageResult ||
-                                standardAttempts.length >= maxAttempts,
-                            onSelect: handleAssignDns,
-                        },
-                        {
-                            label: "Remove from this round (Regulation 9t)",
-                            icon: UserX,
-                            destructive: true,
-                            hidden: !onRemove,
-                            onSelect: () => onRemove?.(),
-                        },
-                        {
-                            label: "Delete result",
-                            icon: Trash2,
-                            destructive: true,
-                            hidden: !canManageResult,
-                            onSelect: handleDelete,
-                        },
-                    ]}
+                <div className="flex w-full items-center gap-1.5 @xl:w-auto">
+                    {platform && canManageResult && (
+                        // A phone has no room for the platform's name: the
+                        // full label would push the page wider than the screen
+                        <Button
+                            variant="outline"
+                            className="flex-1 @xl:flex-none"
+                            aria-label={`Resubmit to ${platform}`}
+                            title={`Resubmit to ${platform}`}
+                            onClick={handleResubmit}
+                        >
+                            <Send />
+                            Resubmit
+                            <span className="hidden @xl:inline">
+                                to {platform}
+                            </span>
+                        </Button>
+                    )}
+                    {!isRemoved && onEnterAttempt && (
+                        <Button
+                            size="icon"
+                            aria-label="Enter attempt"
+                            title="Enter attempt"
+                            onClick={onEnterAttempt}
+                        >
+                            <Plus />
+                        </Button>
+                    )}
+                    <RowActions
+                        subject={result.person.name}
+                        items={[
+                            {
+                                label: "DNF all attempts",
+                                icon: Ban,
+                                hidden: !onDnfAll,
+                                onSelect: () => onDnfAll?.(),
+                            },
+                            {
+                                label: "Give extras for several attempts",
+                                icon: MessageSquarePlus,
+                                hidden: !onGiveExtras,
+                                onSelect: () => onGiveExtras?.(),
+                            },
+                            {
+                                label: "Clear in WCA live results",
+                                icon: Eraser,
+                                hidden: !canClear,
+                                onSelect: handleClear,
+                            },
+                            {
+                                label: "Count the original attempts",
+                                icon: Repeat,
+                                hidden: !grant || grant.usingOriginals,
+                                onSelect: handleSwitchGrant,
+                            },
+                            {
+                                label: "Count the extras again",
+                                icon: Repeat,
+                                hidden: !grant?.usingOriginals,
+                                onSelect: handleSwitchGrant,
+                            },
+                            {
+                                label: "Assign DNS on remaining attempts",
+                                icon: OctagonX,
+                                hidden:
+                                    isRemoved ||
+                                    !canManageResult ||
+                                    standardAttempts.length >= maxAttempts,
+                                onSelect: handleAssignDns,
+                            },
+                            {
+                                label: "Quit from round",
+                                icon: UserMinus,
+                                destructive: true,
+                                hidden: !canQuit,
+                                onSelect: () => setIsQuitOpen(true),
+                            },
+                            {
+                                label: "Remove from this round (Regulation 9t)",
+                                icon: UserX,
+                                destructive: true,
+                                hidden: !onRemove,
+                                onSelect: () => onRemove?.(),
+                            },
+                            {
+                                label: "Delete result",
+                                icon: Trash2,
+                                destructive: true,
+                                hidden: !canManageResult,
+                                onSelect: handleDelete,
+                            },
+                        ]}
+                    />
+                </div>
+            </header>
+            {isQuitOpen && registrantId !== null && (
+                <QuitCompetitorsModal
+                    isOpen
+                    onClose={() => {
+                        setIsQuitOpen(false);
+                        void fetchData();
+                    }}
+                    roundId={result.roundId}
+                    initialIds={[registrantId]}
                 />
-            </div>
-        </header>
+            )}
+        </>
     );
 };
 

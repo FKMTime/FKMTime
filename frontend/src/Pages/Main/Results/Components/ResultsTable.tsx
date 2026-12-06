@@ -61,6 +61,14 @@ interface ResultsTableProps {
      * and no attempts or average.
      */
     stageReached?: (result: Result) => H2hStage | null;
+    /**
+     * Opens a result beside the table instead of on its own page: a click
+     * anywhere on its row does. The panel has Delete result and View
+     * attempts itself, so the row drops them.
+     */
+    onOpenResult?: (resultId: string) => void;
+    /** The result open beside the table, highlighted */
+    selectedResultId?: string | null;
 }
 
 const averageText = (row: RankedResult) =>
@@ -74,6 +82,8 @@ const ResultsTable = ({
     showLastEntered = false,
     live,
     stageReached,
+    onOpenResult,
+    selectedResultId,
 }: ResultsTableProps) => {
     const isH2h = stageReached !== undefined;
     const maxAttempts = isH2h ? 0 : roundAttempts;
@@ -115,9 +125,15 @@ const ResultsTable = ({
             label: "Delete result",
             icon: Trash2,
             destructive: true,
+            hidden: !!onOpenResult,
             onSelect: () => handleDelete(result),
         },
     ];
+
+    const openResult = (resultId: string) =>
+        onOpenResult
+            ? onOpenResult(resultId)
+            : navigate(`/results/${resultId}`);
 
     const actions = (result: Result) => (
         <RowActions
@@ -125,7 +141,8 @@ const ResultsTable = ({
             primary={{
                 label: "View attempts",
                 icon: List,
-                onSelect: () => navigate(`/results/${result.id}`),
+                hidden: !!onOpenResult,
+                onSelect: () => openResult(result.id),
             }}
             items={menuItems(result)}
         />
@@ -198,17 +215,47 @@ const ResultsTable = ({
                     </TableHeader>
                     <TableBody>
                         {rows.map((row) => (
-                            <TableRow key={row.result.id}>
+                            <TableRow
+                                key={row.result.id}
+                                data-state={
+                                    row.result.id === selectedResultId
+                                        ? "selected"
+                                        : undefined
+                                }
+                                aria-current={
+                                    row.result.id === selectedResultId ||
+                                    undefined
+                                }
+                                className={
+                                    onOpenResult ? "cursor-pointer" : undefined
+                                }
+                                onClick={
+                                    onOpenResult
+                                        ? () => onOpenResult(row.result.id)
+                                        : undefined
+                                }
+                            >
                                 <TableCell className="pl-5 text-muted-foreground">
                                     {row.position}
                                 </TableCell>
                                 <TableCell>
-                                    <Link
-                                        to={`/results/${row.result.id}`}
-                                        className="hover:underline"
-                                    >
-                                        {name(row.result)}
-                                    </Link>
+                                    {onOpenResult ? (
+                                        // The row's click opens it; the
+                                        // button gives keyboards a way in
+                                        <button
+                                            type="button"
+                                            className="text-left hover:underline"
+                                        >
+                                            {name(row.result)}
+                                        </button>
+                                    ) : (
+                                        <Link
+                                            to={`/results/${row.result.id}`}
+                                            className="hover:underline"
+                                        >
+                                            {name(row.result)}
+                                        </Link>
+                                    )}
                                     {badges(row.result)}
                                 </TableCell>
                                 {Array.from({ length: maxAttempts }, (_, i) => (
@@ -242,7 +289,12 @@ const ResultsTable = ({
                                         {stageText(row.result)}
                                     </TableCell>
                                 )}
-                                <TableCell className="pr-3">
+                                <TableCell
+                                    className="pr-3"
+                                    // The menu's clicks, its portal's too,
+                                    // aren't the row's
+                                    onClick={(event) => event.stopPropagation()}
+                                >
                                     {actions(row.result)}
                                 </TableCell>
                             </TableRow>

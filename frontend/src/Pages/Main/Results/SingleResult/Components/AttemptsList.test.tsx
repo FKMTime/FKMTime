@@ -73,12 +73,16 @@ const competition = {
     wcif: { events: [] },
 } as unknown as Competition;
 
-const renderList = (canArrange = true, fetchData = vi.fn()) =>
+const renderList = (
+    canArrange = true,
+    fetchData = vi.fn(),
+    shown: Result = result
+) =>
     render(
         <MemoryRouter>
             <ConfirmProvider>
                 <AttemptsList
-                    result={result}
+                    result={shown}
                     competition={competition}
                     maxAttempts={3}
                     platform="WCA Live"
@@ -107,11 +111,10 @@ describe("AttemptsList", () => {
         vi.mocked(arrangeAttempts).mockResolvedValue({ status: 200 });
         const fetchData = vi.fn();
         renderList(true, fetchData);
-        // The notes show under the time on phones and in a column otherwise
-        const [use] = screen.getAllByRole("button", {
-            name: "Use 12.00 for attempt 2",
-        });
-        await userEvent.click(use);
+        // On the right of its row, where +2 and DNF would be
+        await userEvent.click(
+            screen.getByRole("button", { name: "Use 12.00 for attempt 2" })
+        );
         expect(arrangeAttempts).toHaveBeenCalledWith({
             resultId: "res1",
             attempts: [{ chain: ["s1"] }, { chain: ["s2"] }],
@@ -135,5 +138,36 @@ describe("AttemptsList", () => {
         await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
         expect(screen.getByRole("region", { name: "Attempts" })).toBeTruthy();
         expect(arrangeAttempts).not.toHaveBeenCalled();
+    });
+
+    it("counts an extra that counts nowhere for an attempt picked from a menu", async () => {
+        vi.mocked(arrangeAttempts).mockResolvedValue({ status: 200 });
+        const fetchData = vi.fn();
+        // Extra 2 was done, but redoes nothing
+        const withSpare = {
+            ...result,
+            attempts: [
+                ...attempts,
+                attempt("e2", AttemptType.EXTRA_ATTEMPT, 2, 2200),
+            ],
+        } as Result;
+        renderList(true, fetchData, withSpare);
+
+        await userEvent.click(
+            screen.getByRole("button", { name: "Use extra 2 for an attempt" })
+        );
+        // Each attempt says what the extra would replace
+        await userEvent.click(
+            screen.getByRole("menuitem", {
+                name: "Attempt 1 instead of 11.00",
+            })
+        );
+
+        expect(arrangeAttempts).toHaveBeenCalledWith({
+            resultId: "res1",
+            attempts: [{ chain: ["s1", "e2"] }, { chain: ["s2", "e1"] }],
+            notCounted: [],
+        });
+        await waitFor(() => expect(fetchData).toHaveBeenCalled());
     });
 });

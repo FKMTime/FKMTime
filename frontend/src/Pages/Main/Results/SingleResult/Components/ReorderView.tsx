@@ -66,7 +66,7 @@ const ReorderRow = ({
             ref={setNodeRef}
             style={{ transform: CSS.Transform.toString(transform), transition }}
             className={cn(
-                "relative flex items-center gap-2 bg-card py-1.5 pl-1 pr-2 md:pl-2 md:pr-3",
+                "relative flex items-center gap-2 bg-card py-1.5 pl-1 pr-2 @xl:pl-2 @xl:pr-3",
                 isDragging && "z-10 opacity-60 shadow-popover"
             )}
         >
@@ -196,10 +196,13 @@ const ReorderView = ({
     const message = changesFor(preview ?? rows);
     const isMoved = rows.join() !== initial.join();
 
+    // While dragging, the rows take the order a drop would leave, so an
+    // extra over an attempt already shows nested under it
+    const displayed = preview ?? rows;
     // How each row reads in the order shown: its level and whether it counts
     const shown = applyArrangement(
         attempts,
-        arrangementFromRows(attempts, rows)
+        arrangementFromRows(attempts, displayed)
     );
     const infoById = new Map(
         attemptRowsOf(shown, maxAttempts).flatMap((row) =>
@@ -233,9 +236,9 @@ const ReorderView = ({
     return (
         <section
             aria-label="Reorder attempts"
-            className="overflow-hidden rounded-mobile-card border bg-card md:rounded-2xl"
+            className="overflow-hidden rounded-mobile-card border bg-card @xl:rounded-2xl"
         >
-            <div className="flex items-center justify-between gap-2 px-4 py-3 md:px-5">
+            <div className="flex items-center justify-between gap-2 px-4 py-3 @xl:px-5">
                 <h2 className="text-sm font-semibold">Reorder</h2>
                 <div className="flex gap-1.5">
                     <Button
@@ -255,7 +258,7 @@ const ReorderView = ({
                 role="status"
                 aria-label="Time changes"
                 className={cn(
-                    "border-y px-4 py-2 text-[13px] md:px-5",
+                    "border-y px-4 py-2 text-[13px] @xl:px-5",
                     message.length
                         ? "bg-primary/5 font-medium text-foreground"
                         : "text-muted-foreground"
@@ -265,13 +268,16 @@ const ReorderView = ({
                     ? message.join(". ")
                     : preview || isMoved
                       ? "No time changes."
-                      : "Drag a row or use the arrows. The last time in each group counts."}
+                      : "Drag a row or use the arrows. Drop an extra on an attempt to redo that attempt with it. The last time in each group counts."}
             </p>
             <DndContext
                 sensors={sensors}
                 collisionDetection={closestCenter}
-                onDragOver={(event) =>
-                    event.over &&
+                onDragOver={(event) => {
+                    // Once the rows follow the drag, the dragged row can be
+                    // under the pointer itself; that changes nothing
+                    if (!event.over || event.over.id === event.active.id)
+                        return;
                     setPreview(
                         moveReorderRow(
                             attempts,
@@ -279,29 +285,31 @@ const ReorderView = ({
                             String(event.active.id),
                             String(event.over.id)
                         )
-                    )
-                }
+                    );
+                }}
                 onDragCancel={() => setPreview(null)}
                 onDragEnd={(event) => {
-                    setPreview(null);
                     if (event.over) {
                         setRows(
-                            moveReorderRow(
-                                attempts,
-                                rows,
-                                String(event.active.id),
-                                String(event.over.id)
-                            )
+                            event.over.id === event.active.id
+                                ? preview ?? rows
+                                : moveReorderRow(
+                                      attempts,
+                                      rows,
+                                      String(event.active.id),
+                                      String(event.over.id)
+                                  )
                         );
                     }
+                    setPreview(null);
                 }}
             >
                 <SortableContext
-                    items={rows}
+                    items={displayed}
                     strategy={verticalListSortingStrategy}
                 >
                     <ol className="divide-y">
-                        {rows.map((id) => {
+                        {displayed.map((id) => {
                             if (id === NOT_COUNTED_LINE) {
                                 return <NotCountedLine key={id} />;
                             }
