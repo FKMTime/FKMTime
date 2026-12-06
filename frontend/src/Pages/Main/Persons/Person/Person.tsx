@@ -1,11 +1,13 @@
 import { useAtomValue } from "jotai";
-import { useMemo } from "react";
+import { IdCard, ShieldAlert } from "lucide-react";
+import { useMemo, useState } from "react";
 import { Navigate, useParams } from "react-router-dom";
 import { getPersonFromWcif } from "wcif-helpers";
 
 import Avatar from "@/Components/Avatar/Avatar";
 import PageTabs, { PageTab } from "@/Components/shared/PageTabs";
 import SectionLoading from "@/Components/shared/SectionLoading";
+import { Button } from "@/Components/ui/button";
 import { useAttendanceScope } from "@/hooks/useAttendanceScope";
 import { useLiveQuery } from "@/hooks/useLiveQuery";
 import { usePageHeader } from "@/hooks/usePageHeader";
@@ -29,6 +31,8 @@ import { personResultsQuery } from "@/lib/results";
 import { regionNameByIso2 } from "@/lib/utils";
 import { personWarningsQuery } from "@/lib/warnings";
 import { useNoShow } from "@/Pages/Main/Attendance/useNoShow";
+import AssignCardModal from "@/Pages/Main/Persons/Components/AssignCardModal";
+import IssueWarningModal from "@/Pages/Main/Persons/Components/IssueWarningModal";
 
 import PersonIncidents from "./PersonIncidents";
 import PersonResults from "./PersonResults";
@@ -62,9 +66,13 @@ const Person = () => {
     const attendanceScope = useAttendanceScope();
     const showIncidents = isDelegate();
 
+    const [dialog, setDialog] = useState<"card" | "issueWarning" | null>(null);
+
     const personId = id ?? "";
-    const person: PersonData | null =
-        useLiveQuery(personQuery(personId), { enabled: !!id }).data ?? null;
+    const personResult = useLiveQuery(personQuery(personId), {
+        enabled: !!id,
+    });
+    const person: PersonData | null = personResult.data ?? null;
     const resultsResult = useLiveQuery(personResultsQuery(personId), {
         enabled: !!id && showResults,
     });
@@ -141,6 +149,10 @@ const Person = () => {
         ? getPersonFromWcif(person.registrantId, competition.wcif)
         : undefined;
 
+    // The same actions as the person's row in the persons list
+    const canAssignCard = competition.useFkmTimeDevices;
+    const canIssueWarning = showIncidents && !!person.registrantId;
+
     const content = () => {
         switch (activeTab.value) {
             case "results":
@@ -198,14 +210,14 @@ const Person = () => {
 
     return (
         <div className="flex flex-col gap-5">
-            <header className="flex items-center gap-4">
+            <header className="flex flex-wrap items-center gap-4">
                 <Avatar
                     username={person.name}
                     avatarUrl={wcifPerson?.avatar?.thumbUrl}
                     fullAvatarUrl={wcifPerson?.avatar?.url}
                     className="size-14"
                 />
-                <div className="min-w-0">
+                <div className="min-w-0 flex-1">
                     <h2 className="truncate text-xl font-bold">
                         {person.name}
                     </h2>
@@ -220,6 +232,28 @@ const Person = () => {
                             .join(" · ")}
                     </p>
                 </div>
+                {(canAssignCard || canIssueWarning) && (
+                    <div className="flex gap-2 max-md:w-full max-md:[&>*]:flex-1">
+                        {canAssignCard && (
+                            <Button
+                                variant="outline"
+                                onClick={() => setDialog("card")}
+                            >
+                                <IdCard />
+                                Assign card
+                            </Button>
+                        )}
+                        {canIssueWarning && (
+                            <Button
+                                variant="outline"
+                                onClick={() => setDialog("issueWarning")}
+                            >
+                                <ShieldAlert />
+                                Issue warning
+                            </Button>
+                        )}
+                    </div>
+                )}
             </header>
 
             {tabs.length > 1 && (
@@ -227,6 +261,27 @@ const Person = () => {
             )}
 
             {content()}
+
+            {dialog === "card" && (
+                <AssignCardModal
+                    isOpen
+                    onClose={() => {
+                        setDialog(null);
+                        void personResult.refetch();
+                    }}
+                    person={person}
+                />
+            )}
+            {dialog === "issueWarning" && (
+                <IssueWarningModal
+                    isOpen
+                    onClose={() => {
+                        setDialog(null);
+                        fetchWarnings();
+                    }}
+                    person={person}
+                />
+            )}
         </div>
     );
 };
