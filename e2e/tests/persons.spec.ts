@@ -238,7 +238,7 @@ test.describe("persons list as a delegate", () => {
         ).toBeVisible();
     });
 
-    test("opens a person's profile on the schedule", async ({ page, api }) => {
+    test("opens a person's profile on the overview", async ({ page, api }) => {
         const person = await getPersonByRegistrantId(api, 9);
         await createAttempt(api, {
             roundId: "222-r1",
@@ -258,8 +258,16 @@ test.describe("persons list as a delegate", () => {
             page.getByRole("main").getByRole("heading", { name: person.name })
         ).toBeVisible();
         await expect(
-            page.getByRole("tab", { name: /Schedule/, selected: true })
+            page.getByRole("tab", { name: /Overview/, selected: true })
         ).toBeVisible();
+        await expect(
+            page.getByRole("region", { name: "Now and next" })
+        ).toBeVisible();
+
+        await page.getByRole("tab", { name: /Schedule/ }).click();
+        await expect(page).toHaveURL(
+            new RegExp(`/persons/${person.id}/schedule$`)
+        );
         await expect(
             page.getByRole("main").getByText("Competitor").first()
         ).toBeVisible();
