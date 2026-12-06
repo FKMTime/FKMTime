@@ -112,6 +112,19 @@ const AttemptsList = ({
                     </div>
                 );
             })}
+            {result.unfinished?.missingAttemptNumbers.map((number) => (
+                <div
+                    key={`missing-${number}`}
+                    className="my-1 flex items-center gap-3 rounded-lg border border-dashed px-2 py-2 text-sm text-muted-foreground"
+                >
+                    <span className="w-[22px] font-bold text-faint">
+                        {number}
+                    </span>
+                    Not done
+                    <ArrowRight aria-hidden className="size-4 text-faint" />
+                    <span className="font-semibold text-destructive">DNS?</span>
+                </div>
+            ))}
         </div>
     );
 };

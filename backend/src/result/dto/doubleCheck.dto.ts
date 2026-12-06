@@ -8,11 +8,11 @@ export class DoubleCheckDto {
   resultId: string;
 
   @ValidateNested({ each: true })
-  @Type(() => AttemptDto)
-  attempts: AttemptDto[];
+  @Type(() => DoubleCheckAttemptDto)
+  attempts: DoubleCheckAttemptDto[];
 }
 
-class AttemptDto extends UpdateAttemptDto {
+export class DoubleCheckAttemptDto extends UpdateAttemptDto {
   @IsString()
   @IsNotEmpty()
   id: string;

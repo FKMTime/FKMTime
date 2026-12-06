@@ -20,6 +20,7 @@ import { DelegateGrantService } from 'src/delegate-grant/delegateGrant.service';
 import { ParseRoundIdPipe } from 'src/roundId.pipe';
 
 import { Role } from '../generated/prisma/client';
+import { AssignDnsDto, AssignDnsInRoundDto } from './dto/assignDns.dto';
 import { DoubleCheckDto } from './dto/doubleCheck.dto';
 import { RemoveResultDto } from './dto/removeResult.dto';
 import { ResultService } from './result.service';
@@ -56,6 +57,29 @@ export class ResultController {
     @Param('roundId', ParseRoundIdPipe) roundId: string,
   ) {
     return this.resultService.getResultsToDoubleCheckByRoundId(roundId);
+  }
+
+  /** Fills the remaining attempts of several results with DNS, all or none */
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(OrganizerGuard)
+  @Post('round/:roundId/assign-dns')
+  async assignDnsInRound(
+    @Param('roundId', ParseRoundIdPipe) roundId: string,
+    @Body() data: AssignDnsInRoundDto,
+    @GetUser() user: JwtAuthDto,
+  ) {
+    return this.resultService.assignDnsOnRemainingAttemptsInRound(
+      roundId,
+      data.resultIds,
+      user.userId,
+    );
+  }
+
+  /** Rounds that are over with scorecards still missing attempts, for Home */
+  @UseGuards(DelegateGuard)
+  @Get('unfinished-rounds')
+  async getRoundsWithUnfinishedScorecards() {
+    return this.resultService.getRoundsWithUnfinishedScorecards();
   }
 
   @UseGuards(DelegateGuard)
@@ -131,8 +155,16 @@ export class ResultController {
   @HttpCode(HttpStatus.OK)
   @UseGuards(OrganizerGuard)
   @Post(':id/assign-dns')
-  async assignDnsOnRemainingAttempts(@Param('id') id: string) {
-    return await this.resultService.assignDnsOnRemainingAttempts(id);
+  async assignDnsOnRemainingAttempts(
+    @Param('id') id: string,
+    @Body() data: AssignDnsDto,
+    @GetUser() user: JwtAuthDto,
+  ) {
+    return await this.resultService.assignDnsOnRemainingAttempts(
+      id,
+      user.userId,
+      data,
+    );
   }
 
   @HttpCode(HttpStatus.NO_CONTENT)

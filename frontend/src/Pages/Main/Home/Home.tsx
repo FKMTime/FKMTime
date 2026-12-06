@@ -54,6 +54,7 @@ import RoomCard from "./Components/RoomCard";
 import RoundsToOpenDialog from "./Components/RoundsToOpenDialog";
 import TutorialStationsAlert from "./Components/TutorialStationsAlert";
 import TutorialSuggestion from "./Components/TutorialSuggestion";
+import UnfinishedScorecardsAlert from "./Components/UnfinishedScorecardsAlert";
 import { useAskToChangeGroups } from "./Components/useAskToChangeGroups";
 
 /** Re-render this often so the schedule offset stays current */
@@ -371,6 +372,13 @@ const Home = () => {
                         <NoShowsToRemove />
                     </>
                 )}
+            {canResolveIncidents && (
+                <UnfinishedScorecardsAlert
+                    groupsKey={rooms
+                        .map((room) => room.currentGroupIds.join())
+                        .join(";")}
+                />
+            )}
             {canResolveIncidents && uncoveredGroups && (
                 <NoFreeDelegateAlert
                     groups={uncoveredGroups}

@@ -19,7 +19,12 @@ import {
   publicUserSelect,
 } from 'src/constants';
 import { ContestsService } from 'src/contests/contests.service';
-import { DbService, INCLUDING_REMOVED, Tx } from 'src/db/db.service';
+import {
+  DbService,
+  INCLUDING_REMOVED,
+  runInTransaction,
+  Tx,
+} from 'src/db/db.service';
 import { StoredWcifService } from 'src/db/storedWcif.service';
 import { isUnofficialEvent } from 'src/events';
 import { H2hMatchService } from 'src/h2h/h2hMatch.service';
@@ -29,7 +34,7 @@ import { PersonService } from 'src/person/person.service';
 import { getOfficialResultsDestination } from 'src/results-destination';
 import { LIVE_LOOKUP_TTL_MS, TtlCache } from 'src/ttl-cache';
 import { getMaxAttempts, isCumulativeLimit } from 'src/wcif-helpers';
-import { Competition as Wcif, Event, Round, TimeLimit } from 'wcif-helpers';
+import { Competition as Wcif, TimeLimit } from 'wcif-helpers';
 import {
   getNumberOfAttemptsForRound,
   getRoundInfoFromWcif,
@@ -45,6 +50,7 @@ import {
   StaffRole,
 } from '../generated/prisma/client';
 import { WcaService } from '../wca/wca.service';
+import { AssignDnsDto } from './dto/assignDns.dto';
 import { CheckIfAttemptEnteredDto } from './dto/checkIfAttemptEntered.dto';
 import { DoubleCheckDto } from './dto/doubleCheck.dto';
 import {
@@ -65,6 +71,22 @@ import {
   WcifPersonalBest,
 } from './personalBest';
 import { getStaffingWarnings, StaffingWarning } from './staffingWarnings';
+import {
+  classifyResult,
+  getCompetitorGroups,
+  getMissingAttemptNumbers,
+  isCompetitorGroupRunning,
+  isRoundOver,
+  UnfinishedReason,
+} from './unfinishedScorecards';
+
+/** A scorecard double check can't confirm yet, and why (SPEC-020) */
+export interface UnfinishedScorecard {
+  reason: UnfinishedReason;
+  groupId: string | null;
+  missingAttemptNumbers: number[];
+  cumulativeLimit: { used: number | null; remaining: number | null } | null;
+}
 
 const liveRoundKey = (personId: string, roundId: string) =>
   `${personId}:${roundId}`;
@@ -708,70 +730,245 @@ export class ResultService {
     await this.sendRound(roundId);
   }
 
-  async assignDnsOnRemainingAttempts(resultId: string) {
-    const result = await this.getResultById(resultId);
-    const attempts = await this.prisma.attempt.findMany({
-      where: {
-        resultId: result.id,
-      },
-    });
-    const wcif = await this.prisma.competition.findFirstOrThrow().then((c) => {
-      return JSON.parse(JSON.stringify(c.wcif));
-    });
-    const eventInfo = wcif.events.find(
-      (event: Event) => event.id === result.eventId,
-    );
-    const roundInfo = eventInfo.rounds.find(
-      (round: Round) => round.id === result.roundId,
-    );
+  /**
+   * Why a result's remaining attempts can't become DNS, or null. From double
+   * check (`strict`) a result waiting for an extra or with an open incident
+   * is refused too: someone has to look at it first (SPEC-020).
+   */
+  private dnsRefusal(
+    attempts: Attempt[],
+    roundId: string,
+    wcif: Wcif,
+    strict: boolean,
+  ): string | null {
     // A head-to-head round has no fixed number of attempts to fill
-    if (isH2hRound(result.roundId, wcif)) {
-      throw new HttpException(
-        'Head-to-head rounds have no remaining attempts: each point is played in its match',
-        HttpStatus.BAD_REQUEST,
-      );
+    if (isH2hRound(roundId, wcif)) {
+      return 'Head-to-head rounds have no remaining attempts: each point is played in its match';
     }
-    const maxAttempts = getMaxAttempts(roundInfo.format);
-    const sortedAttempts = getSortedStandardAttempts(attempts);
+    if (strict) {
+      const reason = classifyResult(attempts, {
+        maxAttempts: 0,
+        isGroupRunning: false,
+      });
+      if (reason === 'unresolved') return 'An attempt is still unresolved';
+      if (reason === 'extraWaiting') return 'An extra is still waiting';
+    }
     // A result made only of DNS is not a valid result: delete it instead
-    if (!sortedAttempts.some((attempt) => attempt.penalty !== DNS_VALUE)) {
-      throw new HttpException(
-        'Cannot assign DNS to every attempt, delete the result instead',
-        HttpStatus.BAD_REQUEST,
-      );
+    if (
+      !getSortedStandardAttempts(attempts).some(
+        (attempt) => attempt.penalty !== DNS_VALUE,
+      )
+    ) {
+      return 'Cannot assign DNS to every attempt, delete the result instead';
     }
-    const lastAttempt = sortedAttempts[sortedAttempts.length - 1];
-    if (lastAttempt.attemptNumber >= maxAttempts) {
-      throw new HttpException('No attempts left', HttpStatus.BAD_REQUEST);
-    }
-    const now = new Date();
-    for (let i = lastAttempt.attemptNumber + 1; i <= maxAttempts; i++) {
-      const created = await this.prisma.attempt.create({
+    const roundInfo = getRoundInfoFromWcif(roundId, wcif);
+    const missing = getMissingAttemptNumbers(
+      attempts,
+      getMaxAttempts(roundInfo?.format ?? ''),
+      roundInfo?.cutoff,
+    );
+    return missing.length === 0 ? 'No attempts left' : null;
+  }
+
+  /**
+   * Creates DNS attempts up to the round's format, or up to the cutoff while
+   * the competitor hasn't made it: a DNS never does, so the result is then
+   * finished. Returns the attempt numbers filled.
+   */
+  private async fillRemainingWithDns(
+    tx: Tx,
+    resultId: string,
+    attempts: Attempt[],
+    roundId: string,
+    wcif: Wcif,
+    userId: string | null,
+    now: Date,
+  ) {
+    const roundInfo = getRoundInfoFromWcif(roundId, wcif);
+    const missing = getMissingAttemptNumbers(
+      attempts,
+      getMaxAttempts(roundInfo?.format ?? ''),
+      roundInfo?.cutoff,
+    );
+    for (const attemptNumber of missing) {
+      const created = await tx.db.attempt.create({
         data: {
-          attemptNumber: i,
+          attemptNumber,
           status: AttemptStatus.STANDARD,
           type: AttemptType.STANDARD_ATTEMPT,
           penalty: DNS_VALUE,
           solvedAt: now,
           value: 0,
-          result: { connect: { id: result.id } },
+          result: { connect: { id: resultId } },
         },
       });
       await this.attemptEditLogService.log(
         created as AttemptSnapshot,
         now,
-        null,
+        userId,
         'DNS auto-assigned',
+        tx,
       );
     }
+    return missing;
+  }
+
+  /**
+   * Fills a result's remaining attempts with DNS. From double check
+   * (`doubleCheck`), the same transaction saves the checked attempts and
+   * marks the result double-checked, so it is sent once (SPEC-020).
+   */
+  async assignDnsOnRemainingAttempts(
+    resultId: string,
+    userId: string | null,
+    options: AssignDnsDto = {},
+  ) {
+    const wcif = await this.storedWcif.getOrThrow();
+    const roundId = await runInTransaction(this.prisma, async (tx) => {
+      const result = await tx.db.result.findUnique({
+        where: { id: resultId },
+        include: { attempts: true },
+      });
+      if (!result) {
+        throw new HttpException('Result not found', HttpStatus.NOT_FOUND);
+      }
+      const now = new Date();
+      if (options.doubleCheck) {
+        for (const attempt of options.attempts ?? []) {
+          const updated = await tx.db.attempt.update({
+            where: { id: attempt.id, resultId },
+            data: { penalty: attempt.penalty, value: attempt.value },
+          });
+          await this.attemptEditLogService.log(
+            updated as AttemptSnapshot,
+            now,
+            userId,
+            'Double checked',
+            tx,
+          );
+        }
+      }
+      // Read again: the checked attempts may have changed what is missing
+      const attempts = options.doubleCheck
+        ? await tx.db.attempt.findMany({ where: { resultId } })
+        : result.attempts;
+      const refusal = this.dnsRefusal(
+        attempts,
+        result.roundId,
+        wcif,
+        !!options.doubleCheck,
+      );
+      if (refusal) {
+        throw new HttpException(refusal, HttpStatus.BAD_REQUEST);
+      }
+      await this.fillRemainingWithDns(
+        tx,
+        resultId,
+        attempts,
+        result.roundId,
+        wcif,
+        userId,
+        now,
+      );
+      if (options.doubleCheck) {
+        await tx.db.result.update({
+          where: { id: resultId },
+          data: {
+            isDoubleChecked: true,
+            doubleCheckedAt: now,
+            doubleCheckedBy: userId ? { connect: { id: userId } } : undefined,
+          },
+        });
+      }
+      return result.roundId;
+    });
     // The DNS attempts change the result: live results need them too
-    await this.sendScorecardUnlessNever(result.id);
-    this.appGateway.handleResultEntered(result.roundId);
-    this.competitionService.requestGroupChangeCheck(result.roundId);
+    await this.sendScorecardUnlessNever(resultId);
+    this.appGateway.handleResultEntered(roundId);
+    this.competitionService.requestGroupChangeCheck(roundId);
     return {
       message: 'DNS added',
       status: 200,
       error: false,
+    };
+  }
+
+  /**
+   * Fills the remaining attempts of several results of a round with DNS, all
+   * or none: if any is refused, nothing is filled and the reply names who and
+   * why. They are left to be double-checked (SPEC-020).
+   */
+  async assignDnsOnRemainingAttemptsInRound(
+    roundId: string,
+    resultIds: string[],
+    userId: string,
+  ) {
+    const wcif = await this.storedWcif.getOrThrow();
+    const ids = [...new Set(resultIds)];
+    await runInTransaction(this.prisma, async (tx) => {
+      const results = await tx.db.result.findMany({
+        where: { id: { in: ids } },
+        include: { attempts: true, person: publicPersonSelect },
+      });
+      const refusals = ids.flatMap((id) => {
+        const result = results.find((r) => r.id === id);
+        const refusal = !result
+          ? 'Result not found'
+          : result.roundId !== roundId
+            ? 'Not in this round'
+            : this.dnsRefusal(result.attempts, roundId, wcif, true);
+        if (!refusal) return [];
+        const who = result
+          ? `${result.person.name} (${result.person.registrantId})`
+          : id;
+        return [`${who}: ${refusal}`];
+      });
+      if (refusals.length > 0) {
+        throw new HttpException(
+          `Nothing was filled. ${refusals.join('; ')}`,
+          HttpStatus.BAD_REQUEST,
+        );
+      }
+      const now = new Date();
+      for (const result of results) {
+        await this.fillRemainingWithDns(
+          tx,
+          result.id,
+          result.attempts,
+          roundId,
+          wcif,
+          userId,
+          now,
+        );
+      }
+    });
+    // One by one after the transaction, like the quit list
+    for (const id of ids) {
+      await this.sendScorecardUnlessNever(id);
+    }
+    this.appGateway.handleResultEntered(roundId);
+    this.competitionService.requestGroupChangeCheck(roundId);
+    return {
+      message: `DNS added for ${ids.length} ${ids.length === 1 ? 'competitor' : 'competitors'}`,
+      filled: ids.length,
+    };
+  }
+
+  /** Groups running in a room, or on a station pointed at one (SPEC-007) */
+  private async getRunningGroupIds() {
+    const [rooms, stations] = await Promise.all([
+      this.prisma.room.findMany(),
+      this.prisma.device.findMany({
+        where: { customGroupId: { not: null }, retiredAt: null },
+        select: { customGroupId: true },
+      }),
+    ]);
+    return {
+      running: new Set([
+        ...rooms.flatMap((room) => room.currentGroupIds),
+        ...stations.flatMap((s) => (s.customGroupId ? [s.customGroupId] : [])),
+      ]),
+      started: new Set(rooms.flatMap((room) => room.startedGroupIds)),
     };
   }
 
@@ -795,37 +992,66 @@ export class ResultService {
       },
       include: this.delegateResultsInclude,
     });
-
-    const results = allResults.filter((result) => {
-      if (stillPlaying.has(result.personId)) return false;
-      const submitted = getCountingAttempts(result.attempts);
-      if (submitted.length === 0) return false;
-      if (result.attempts.some((a) => a.status === AttemptStatus.UNRESOLVED))
-        return false;
-      if (
-        result.attempts.some(
-          (a) => a.status === AttemptStatus.EXTRA_GIVEN && !a.replacedBy,
-        )
-      )
-        return false;
-      const cutoff = roundInfo?.cutoff;
-      const expectedAttempts =
-        cutoff &&
-        !submitted.some(
-          (a) =>
-            a.penalty !== DNF_VALUE &&
-            a.penalty !== DNS_VALUE &&
-            attemptTimeWithPenalty(a) < cutoff.resultValue,
-        )
-          ? cutoff.numberOfAttempts
-          : maxAttempts;
-      return submitted.length >= expectedAttempts;
-    });
-
     const checkedResults = await this.prisma.result.findMany({
       where: { roundId, isDoubleChecked: true },
       select: { id: true, person: publicPersonSelect },
     });
+
+    if (isH2h) {
+      const results = allResults.filter(
+        (result) =>
+          !stillPlaying.has(result.personId) &&
+          classifyResult(result.attempts, {
+            maxAttempts: 0,
+            isGroupRunning: false,
+          }) === null &&
+          getCountingAttempts(result.attempts).length > 0,
+      );
+      // Head-to-head rounds keep refusing DNS: nothing to list (SPEC-020)
+      return {
+        results,
+        totalCount: results.length + checkedResults.length,
+        doubleCheckedCount: checkedResults.length,
+        notFinishedCount: allResults.length - results.length,
+        checkedResults,
+        unfinished: [],
+      };
+    }
+
+    const { running } = await this.getRunningGroupIds();
+    const groups = getCompetitorGroups(roundId, wcif);
+    const cumulative = !!roundInfo?.timeLimit?.cumulativeRoundIds.length;
+    const results: typeof allResults = [];
+    const unfinished: (UnfinishedScorecard & (typeof allResults)[number])[] =
+      [];
+    for (const result of allResults) {
+      const groupId = groups.get(result.person.registrantId ?? -1) ?? null;
+      const reason = classifyResult(result.attempts, {
+        maxAttempts,
+        cutoff: roundInfo?.cutoff,
+        isGroupRunning: isCompetitorGroupRunning(roundId, groupId, running),
+      });
+      if (reason === null) {
+        // No counting attempt yet is no scorecard yet: a no-show
+        if (getCountingAttempts(result.attempts).length > 0) {
+          results.push(result);
+        }
+        continue;
+      }
+      unfinished.push({
+        ...result,
+        reason,
+        groupId,
+        missingAttemptNumbers: getMissingAttemptNumbers(
+          result.attempts,
+          maxAttempts,
+          roundInfo?.cutoff,
+        ),
+        cumulativeLimit: cumulative
+          ? await this.getRemainingAndUsedCumulativeLimit(result.id)
+          : null,
+      });
+    }
 
     // Only finished results can be double-checked, so the rest stay out of
     // the total until they are done
@@ -833,9 +1059,48 @@ export class ResultService {
       results,
       totalCount: results.length + checkedResults.length,
       doubleCheckedCount: checkedResults.length,
-      notFinishedCount: allResults.length - results.length,
+      notFinishedCount: unfinished.length,
       checkedResults,
+      unfinished,
     };
+  }
+
+  /**
+   * Rounds whose groups are all over that still have scorecards with
+   * attempts missing, for Home's warning (SPEC-020)
+   */
+  async getRoundsWithUnfinishedScorecards() {
+    const wcif = await this.storedWcif.get();
+    if (!wcif) return [];
+    const { running, started } = await this.getRunningGroupIds();
+    const rounds = wcif.events
+      .flatMap((event) => event.rounds)
+      .filter(
+        (round) =>
+          !isH2hRound(round.id, wcif) &&
+          isRoundOver(round.id, wcif, started, running),
+      );
+    if (rounds.length === 0) return [];
+    const results = await this.prisma.result.findMany({
+      where: {
+        roundId: { in: rounds.map((round) => round.id) },
+        isDoubleChecked: false,
+      },
+      select: { roundId: true, attempts: true },
+    });
+    return rounds.flatMap((round) => {
+      const maxAttempts = getMaxAttempts(round.format);
+      const count = results.filter(
+        (result) =>
+          result.roundId === round.id &&
+          classifyResult(result.attempts, {
+            maxAttempts,
+            cutoff: round.cutoff,
+            isGroupRunning: false,
+          }) === 'missing',
+      ).length;
+      return count > 0 ? [{ roundId: round.id, count }] : [];
+    });
   }
 
   async doubleCheckResult(data: DoubleCheckDto, userId: string) {

@@ -1,6 +1,6 @@
 # SPEC-020: Unfinished scorecards in double check
 
-- **Status:** Accepted
+- **Status:** Implemented
 - **Created:** 2026-12-05
 - **Related:** [mockup](mockups/unfinished-scorecards-dns/index.html), SPEC-002 (extras for all attempts), SPEC-006 (WCA integrated live results), SPEC-007 (stations running a different group), #874 (send the result after assigning DNS), #882 (quit list and "Who's left" in double check)
 
@@ -73,7 +73,13 @@ latter. It returns them too, each with the reason it isn't checkable:
 Each entry carries the person, the attempts so far, the attempt numbers that
 would become DNS and, for a cumulative limit, the used and remaining time
 (`getRemainingAndUsedCumulativeLimit`, computed per person). A result whose
-cutoff was missed is finished, as today, and never listed.
+cutoff was missed is finished, as today, and never listed. A result with no
+counting attempt isn't listed either, and no longer counts as "not finished":
+the count beside the progress is the length of this list.
+
+The competitor's group is their competitor assignment in the round. With no
+assignment, any running group of the round counts. A scrambled attempt not yet
+solved counts as the group still solving.
 
 ### Filling DNS
 
@@ -91,6 +97,11 @@ Live (#874), and notifies the round. Two additions:
   transaction, like the quit list.
 
 Both need the same permission as the result page's button today.
+
+The attempts filled are the ones that finish the result: up to the cutoff's
+attempts while the competitor hasn't made it (a DNS never does), otherwise up
+to the format. The result page's button follows the same rule; before, it
+filled up to the format even when that left DNS after a missed cutoff.
 
 ### Double check
 
@@ -161,7 +172,9 @@ Home warns about a round whose groups are all over (every group in a room's
 `startedGroupIds` and none in `currentGroupIds` or run by a station) and that
 still has `missing` scorecards, the same way it warns about no-shows: a
 warning alert per round, "3 scorecards in 3x3x3 Blindfolded, round 1 aren't
-finished", with "Open double check". It shows with or without WCA integrated
+finished", with "Open double check" (`GET /result/unfinished-rounds`, for
+delegates). Home refetches it when a room's groups change, and every minute,
+since it doesn't join a finished round's results room. It shows with or without WCA integrated
 live results, uses the same list as double check, and disappears once the
 last one is filled or finished. Head-to-head rounds never show it.
 
@@ -175,27 +188,27 @@ refused with "No attempts left".
 
 ## Acceptance criteria
 
-- [ ] Double check lists every unfinished scorecard with its reason, attempts
+- [x] Double check lists every unfinished scorecard with its reason, attempts
       so far and, for a cumulative limit, the time left.
-- [ ] A scorecard with attempts missing can be filled with DNS from double
+- [x] A scorecard with attempts missing can be filled with DNS from double
       check after a confirmation that names the attempts.
-- [ ] Filling from the ID flow also double-checks the result, and the
+- [x] Filling from the ID flow also double-checks the result, and the
       result is sent to WCA Live once.
-- [ ] Enter on an unfinished scorecard opens the confirmation and Enter
+- [x] Enter on an unfinished scorecard opens the confirmation and Enter
       there confirms; with the group still solving, Cancel has the focus.
-- [ ] "DNS the rest…" in Who's left / Missing competitors fills several at
+- [x] "DNS the rest…" in Who's left / Missing competitors fills several at
       once, all or none, starting with only the groups that are over ticked,
       and leaves them to be double-checked.
-- [ ] A scorecard whose group is still on is marked, on the card and in the
+- [x] A scorecard whose group is still on is marked, on the card and in the
       confirmation.
-- [ ] A scorecard with an extra waiting or an unresolved attempt can't be
+- [x] A scorecard with an extra waiting or an unresolved attempt can't be
       filled from double check.
-- [ ] Head-to-head rounds and results with no attempts never appear in the
+- [x] Head-to-head rounds and results with no attempts never appear in the
       list.
-- [ ] Home warns about a round whose groups are all over and that still has
+- [x] Home warns about a round whose groups are all over and that still has
       scorecards with attempts missing, links to its double check, and stops
       once none is left.
-- [ ] `DNS auto-assigned` is logged on each new attempt, by the user who
+- [x] `DNS auto-assigned` is logged on each new attempt, by the user who
       confirmed it.
 
 ## Rollout

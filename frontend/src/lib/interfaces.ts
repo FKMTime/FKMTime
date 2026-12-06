@@ -527,6 +527,36 @@ export type ScorecardResult = Pick<
 
 export interface ResultToDoubleCheck extends Result {
     combinedName: string;
+    /** Set for a scorecard that isn't finished yet (SPEC-020) */
+    unfinished?: UnfinishedScorecard;
+}
+
+/**
+ * Why a scorecard can't be double-checked yet (SPEC-020). Only `missing` and
+ * `groupRunning` can have their remaining attempts filled with DNS.
+ */
+export type UnfinishedReason =
+    | "missing"
+    | "groupRunning"
+    | "extraWaiting"
+    | "unresolved";
+
+/** A scorecard with fewer attempts than the round expects, and why */
+export interface UnfinishedScorecard extends Result {
+    reason: UnfinishedReason;
+    /** The attempts that would become DNS */
+    missingAttemptNumbers: number[];
+    /** Only for a round with a cumulative time limit */
+    cumulativeLimit: {
+        used: number | null;
+        remaining: number | null;
+    } | null;
+}
+
+/** A round that is over with scorecards still missing attempts */
+export interface RoundWithUnfinishedScorecards {
+    roundId: string;
+    count: number;
 }
 
 export interface StaffingWarning {

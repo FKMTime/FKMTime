@@ -1,3 +1,5 @@
+import { ReactNode } from "react";
+
 import { Modal } from "@/Components/Modal";
 import { Person } from "@/lib/interfaces";
 
@@ -5,12 +7,15 @@ interface MissingPersonsModalProps {
     isOpen: boolean;
     onClose: () => void;
     persons: Pick<Person, "id" | "name" | "registrantId" | "wcaId">[];
+    /** Shown below the list */
+    children?: ReactNode;
 }
 
 const MissingPersonsModal = ({
     isOpen,
     onClose,
     persons,
+    children,
 }: MissingPersonsModalProps) => {
     return (
         <Modal
@@ -38,6 +43,7 @@ const MissingPersonsModal = ({
                     ))}
                 </ul>
             )}
+            {children}
         </Modal>
     );
 };
