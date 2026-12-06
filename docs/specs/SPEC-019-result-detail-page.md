@@ -1,6 +1,6 @@
 # SPEC-019: Result detail page
 
-- **Status:** Draft
+- **Status:** Accepted
 - **Created:** 2026-12-04
 - **Related:** [mockup](mockups/result-detail-page/index.html), SPEC-002 (extras for all attempts), SPEC-005 (later rounds after a DNF ruling), SPEC-006 (WCA integrated live results), SPEC-013 (delegate access for one group)
 
@@ -111,9 +111,12 @@ E4   ~~14.20~~  Given by mistake  [Use for an attempt]
   (`DNF (9.77)`).
 - **+2 / DNF** sit on every counted row and toggle as `QuickPenaltyButtons`
   does.
-- **Use this** on a time that doesn't count makes it count for that solve. The
-  later redos are then struck through. This replaces the Originals / Extras
-  switch for a single solve; see the open questions.
+- **Use this** on a time that doesn't count makes it count for that attempt,
+  and only that one, even when a grant gave extras for several. On an extra it
+  moves the extra to the end of its attempt's redos, so the others stay under
+  the attempt, struck through. On the attempt itself its extras move under
+  Not counted, where Use for an attempt can bring each one back. This replaces
+  the Originals / Extras switch.
 - **Use for an attempt** on an extra that counts nowhere opens Reorder with
   that extra picked.
 - **Badges**, short and without icons: Open incident, Inspection 17.20, Fast,
@@ -169,18 +172,48 @@ and can't be used on a phone.
 ### Backend
 
 Most of the page uses existing endpoints: `PUT attempt/:id`,
-`PUT attempt/reorder`, `PUT attempt/:id/replacement`, `attempt/swap`,
-`give-extras-for-all`, `dnf`, the grant restore and reapply, and the result
-endpoints. Two parts need new support:
+`give-extras-for-all`, `dnf`, `DELETE attempt/:id` and the result endpoints. The
+page no longer uses `attempt/swap`, `PUT attempt/reorder`,
+`PUT attempt/:id/replacement` or the grant restore and reapply; they stay for
+now.
 
-- **Use this for one solve.** Today the choice between originals and extras
-  belongs to a whole grant (`restore-extra-grant` / `reapply-extra-grant`),
-  and a single redo is switched with `PUT attempt/:id/replacement`, which drops
-  the later redos from the chain. The page needs to make one attempt in a chain
-  count without losing the chain.
-- **Saving a reorder.** Done sends the whole new arrangement at once: the order
-  of the standard attempts and each attempt's chain of extras. Saving it as one
-  request keeps a half-applied order from reaching WCA Live.
+Reorder's Done and Use this both send the whole arrangement to one new
+endpoint, `PUT attempt/arrangement`:
+
+```json
+{
+  "resultId": "…",
+  "attempts": [
+    { "chain": ["<attempt 1>"] },
+    { "chain": ["<attempt 2>", "<extra 1>", "<extra 2>"] },
+    { "chain": ["<attempt 3>"], "waitsForExtra": true }
+  ],
+  "notCounted": ["<extra 3>"]
+}
+```
+
+- Each entry is an attempt of the round, in order: its standard attempt, then
+  the extras that redid it. The last one counts, unless `waitsForExtra` keeps
+  an attempt that is already waiting for an extra waiting.
+- Every attempt and extra of the result is listed exactly once. Otherwise the
+  attempts changed since the page loaded: 409, "Reload and try again".
+- Standard attempts are renumbered by position. Extras keep their numbers.
+- An attempt with an open incident, no time yet or voided can move, but can't
+  be redone or stop being redone: 409.
+- An attempt that becomes redone keeps the status it had, e.g. Resolved, and
+  gets it back once nothing redoes it.
+- It is one transaction: the attempts, an edit log entry per changed attempt
+  ("Moved to attempt 2. Replaced by extra 1", "Counts for no attempt"), the
+  double check cleared when a different time counts, and waiting extras
+  settled. WCA Live gets one submission afterwards.
+- Who may call it is the same as for reorder (delegate access
+  `REORDER_ATTEMPTS`).
+
+One endpoint, rather than the reorder and replacement endpoints in a
+transaction, because the arrangement is one decision. Checking it whole is
+what catches a page that went stale while a station added an extra. Applying
+it whole never voids a waiting extra halfway, and never sends WCA Live an
+order nobody chose.
 
 ## Acceptance criteria
 
@@ -198,16 +231,13 @@ endpoints. Two parts need new support:
 
 ## Rollout
 
-Frontend only, apart from the two backend parts above. There are no station or
+Frontend only, apart from the arrangement endpoint above. There are no station or
 firmware changes. The old page can stay behind a route until the new one is
 tried at a competition.
 
-## Open questions
+## Decisions
 
-- **Use this, per solve or per grant.** A grant (SPEC-002) gives extras for
-  several attempts at once, and the delegate may decide later that the
-  originals count. Should Use this on one of the grant's attempts switch the
-  whole grant, as the Originals / Extras switch does today, or only that solve?
-  The mockup does only that solve.
-- **Saving a reorder.** One endpoint taking the whole arrangement, or the
-  existing reorder and replacement endpoints in a transaction?
+- **Use this is per solve**, not per grant: it uses the selected solve for
+  the attempt it's listed under.
+- **Saving a reorder is one endpoint** taking the whole arrangement; see
+  Backend.

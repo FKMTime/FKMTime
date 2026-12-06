@@ -40,12 +40,14 @@ import {
 } from '../generated/prisma/client';
 import { ResultService } from '../result/result.service';
 import { SocketController } from '../socket/socket.controller';
+import { planArrangement } from './arrangement';
 import {
   DNF_RULING_UNDONE,
   getStateBeforeRuling,
   REMAINING_RULED_DNF,
   RULED_DNF,
 } from './dnfRuling';
+import { ArrangeAttemptsDto } from './dto/arrangeAttempts.dto';
 import { CreateAttemptDto } from './dto/createAttempt.dto';
 import { DnfAttemptsDto } from './dto/dnfAttempts.dto';
 import { EnterScorecardDto } from './dto/enterScorecard.dto';
@@ -415,6 +417,56 @@ export class AttemptService {
     await this.resultService.sendResult(resultId);
     this.appGateway.handleAttemptUpdated();
     return { message: 'Attempts reordered successfully' };
+  }
+
+  /**
+   * Saves a whole arrangement at once (SPEC-019): the order of the attempts
+   * and the extras that redo each one. One transaction and one send to WCA
+   * Live, so a half-applied order never reaches it.
+   */
+  async arrangeAttempts(data: ArrangeAttemptsDto, userId: string) {
+    const result = await this.prisma.result.findUnique({
+      where: { id: data.resultId },
+      include: { attempts: true },
+    });
+    if (!result) throw new HttpException('Result not found', 404);
+    if (result.removedAt) {
+      throw new HttpException('Removed from this round (Regulation 9t)', 409);
+    }
+    const { changes, countingChanged } = planArrangement(result.attempts, data);
+    if (changes.length === 0) return { changed: 0 };
+    await this.h2hMatchService.assertNotRenumbered(
+      this.prisma,
+      changes.map((change) => change.attempt.id),
+    );
+
+    await runInTransaction(this.prisma, async (tx) => {
+      const now = new Date();
+      for (const { attempt, data: change, log } of changes) {
+        const updated = await tx.db.attempt.update({
+          where: { id: attempt.id },
+          data: { ...change, updatedBy: { connect: { id: userId } } },
+        });
+        await this.attemptEditLogService.log(
+          updated as AttemptSnapshot,
+          now,
+          userId,
+          log,
+          tx,
+        );
+      }
+      if (countingChanged) {
+        await tx.db.result.update({
+          where: { id: result.id },
+          data: this.doubleCheckCleared,
+        });
+      }
+      await this.resultService.settleWaitingExtras(result.id, tx);
+    });
+
+    await this.resultService.sendResult(result.id);
+    this.appGateway.handleAttemptUpdated();
+    return { changed: changes.length };
   }
 
   async setAttemptReplacement(

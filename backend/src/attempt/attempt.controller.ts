@@ -31,6 +31,7 @@ import {
   DelegateGrantPermission,
 } from '../generated/prisma/client';
 import { AttemptService } from './attempt.service';
+import { ArrangeAttemptsDto } from './dto/arrangeAttempts.dto';
 import { CreateAttemptDto } from './dto/createAttempt.dto';
 import { DnfAttemptsDto } from './dto/dnfAttempts.dto';
 import { EnterScorecardDto } from './dto/enterScorecard.dto';
@@ -135,6 +136,30 @@ export class AttemptController {
       { kind: REORDER_ATTEMPTS, summary: 'Reordered attempts' },
     );
     return reordered;
+  }
+
+  @Put('arrangement')
+  async arrangeAttempts(
+    @Body() data: ArrangeAttemptsDto,
+    @GetUser() user: JwtAuthDto,
+  ) {
+    const target = { resultId: data.resultId };
+    const grant = await this.delegateGrants.authorize(
+      user,
+      REORDER_ATTEMPTS,
+      target,
+    );
+    const arranged = await this.attemptService.arrangeAttempts(
+      data,
+      user.userId,
+    );
+    if (arranged.changed > 0) {
+      await this.delegateGrants.record(grant, target, {
+        kind: REORDER_ATTEMPTS,
+        summary: 'Rearranged attempts and extras',
+      });
+    }
+    return arranged;
   }
 
   @Put(':id/replacement')
