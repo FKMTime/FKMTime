@@ -204,6 +204,35 @@ describe("getStationTimer with running flags", () => {
         expect(timer.isRunning).toBe(true);
     });
 
+    it("stops counting inspection at 17 seconds between packets", () => {
+        const current = packet({
+            inspection: 16_800,
+            timerRunning: false,
+            inspectionRunning: true,
+            serverReceivedAt: 10_000,
+        });
+
+        const timer = getStationTimer(current, null, 10_900);
+
+        expect(timer.displayInspection).toEqual(1700);
+    });
+
+    it("caps inspection at 17 seconds when the station reports more", () => {
+        const previous = packet({
+            inspection: 18_000,
+            serverReceivedAt: 10_000,
+        });
+        const current = packet({
+            inspection: 19_000,
+            serverReceivedAt: 11_000,
+        });
+
+        const timer = getStationTimer(current, previous, 11_500);
+
+        expect(timer.phase).toEqual("inspection");
+        expect(timer.displayInspection).toEqual(1700);
+    });
+
     it("holds inspection still once the station reports it stopped", () => {
         const previous = packet({
             inspection: 3000,
