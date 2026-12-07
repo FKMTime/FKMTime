@@ -139,6 +139,10 @@ const isGrowing = (
 // WCA regulations truncate (not round) to centiseconds.
 const toCentiseconds = (ms: number) => Math.floor(ms / 10);
 
+// Inspection over 17 s is a DNF (WCA A3d1): the station ends it there, so the
+// board never counts past it, not even between packets or for older firmware.
+export const INSPECTION_LIMIT_MS = 17_000;
+
 export const getStationTimer = (
     station: StationInfo,
     previous: StationInfo | null,
@@ -163,7 +167,11 @@ export const getStationTimer = (
     const displayInspection =
         station.inspection != null
             ? toCentiseconds(
-                  station.inspection + (isInspectionRunning ? sincePacket : 0)
+                  Math.min(
+                      station.inspection +
+                          (isInspectionRunning ? sincePacket : 0),
+                      INSPECTION_LIMIT_MS
+                  )
               )
             : null;
 
