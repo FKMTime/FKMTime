@@ -26,7 +26,7 @@
     },
     {
       "key": "delegateWasNotified",
-      "translation": "Delegate wurde benachrichtigt"
+      "translation": "Delegierter wurde benachrichtigt"
     },
     {
       "key": "attemptEntered",
@@ -50,7 +50,7 @@
     },
     {
       "key": "stationRoundChanged",
-      "translation": "Runde geaendert, Delegate rufen"
+      "translation": "Runde geaendert, Delegierten rufen"
     },
     {
       "key": "h2hNoMatchInProgress",
@@ -62,7 +62,7 @@
     },
     {
       "key": "h2hWaitingForDelegate",
-      "translation": "Warte auf Delegate"
+      "translation": "Warte auf Delegierten"
     },
     {
       "key": "h2hNoScrambleLeft",
@@ -170,7 +170,7 @@
     },
     {
       "key": "callingForDelegateHeader",
-      "translation": "Rufe Delegate"
+      "translation": "Rufe Delegierten"
     },
     {
       "key": "callingForDelegateFooter",
@@ -182,7 +182,7 @@
     },
     {
       "key": "waitingForDelegateFooter",
-      "translation": "Delegate"
+      "translation": "Delegierten"
     },
     {
       "key": "errorHeader",
