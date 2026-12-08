@@ -1,0 +1,304 @@
+{
+  "translations": [
+    {
+      "key": "stationNotFound",
+      "translation": "Station nicht gefunden"
+    },
+    {
+      "key": "competitorNotFound",
+      "translation": "Teilnehmer nicht gefunden"
+    },
+    {
+      "key": "competitionNotFound",
+      "translation": "Wettbewerb nicht gefunden"
+    },
+    {
+      "key": "judgeNotFound",
+      "translation": "Judge nicht gefunden"
+    },
+    {
+      "key": "competitorIsNotInThisGroup",
+      "translation": "Teilnehmer ist nicht in dieser Gruppe"
+    },
+    {
+      "key": "cutoffNotPassed",
+      "translation": "Cutoff nicht geschafft"
+    },
+    {
+      "key": "delegateWasNotified",
+      "translation": "Delegate wurde benachrichtigt"
+    },
+    {
+      "key": "attemptEntered",
+      "translation": "Versuch eingetragen"
+    },
+    {
+      "key": "attemptEnteredButReplacedToDnf",
+      "translation": "Versuch eingetragen, aber als DNF gewertet"
+    },
+    {
+      "key": "noAttemptsLeft",
+      "translation": "Keine Versuche mehr uebrig"
+    },
+    {
+      "key": "competitorIsNotSignedInForEvent",
+      "translation": "Du bist fuer diese Disziplin nicht angemeldet"
+    },
+    {
+      "key": "competitorRemovedFromRound",
+      "translation": "Aus dieser Runde entfernt"
+    },
+    {
+      "key": "stationRoundChanged",
+      "translation": "Runde geaendert, Delegate rufen"
+    },
+    {
+      "key": "h2hNoMatchInProgress",
+      "translation": "Kein laufendes Match"
+    },
+    {
+      "key": "h2hWaitingForOpponent",
+      "translation": "Warte auf Gegner"
+    },
+    {
+      "key": "h2hWaitingForDelegate",
+      "translation": "Warte auf Delegate"
+    },
+    {
+      "key": "h2hNoScrambleLeft",
+      "translation": "Keine Scrambles mehr"
+    },
+    {
+      "key": "h2hPointWon",
+      "translation": "Punkt gewonnen"
+    },
+    {
+      "key": "h2hPointLost",
+      "translation": "Punkt verloren"
+    },
+    {
+      "key": "h2hNoPoint",
+      "translation": "Kein Punkt"
+    },
+    {
+      "key": "h2hMatchWon",
+      "translation": "Match gewonnen"
+    },
+    {
+      "key": "h2hMatchLost",
+      "translation": "Match verloren"
+    },
+    {
+      "key": "h2hScore",
+      "translation": "Satz {0} Saetze {1}"
+    },
+    {
+      "key": "h2hNextPoint",
+      "translation": "Satz {0} Punkt {1}"
+    },
+    {
+      "key": "attemptAlreadyEntered",
+      "translation": "Dieser Versuch wurde bereits eingetragen"
+    },
+    {
+      "key": "alreadyCheckedIn",
+      "translation": "Du bist bereits eingecheckt"
+    },
+    {
+      "key": "attendanceConfirmed",
+      "translation": "Anwesenheit bestaetigt"
+    },
+    {
+      "key": "judgeCardNotScanned",
+      "translation": "Judge-Karte wurde nicht gescannt"
+    },
+    {
+      "key": "groupNotFound",
+      "translation": "Gruppe nicht gefunden"
+    },
+    {
+      "key": "noGroups",
+      "translation": "Gerade laeuft keine Runde"
+    },
+    {
+      "key": "scanCompetitorCardHeader",
+      "translation": "Teilnehmerkarte"
+    },
+    {
+      "key": "scanCompetitorCardFooter",
+      "translation": "scannen"
+    },
+    {
+      "key": "scanCompetitorCardWithTimeFooter",
+      "translation": "scannen ({0})"
+    },
+    {
+      "key": "selectGroup",
+      "translation": "Runde waehlen"
+    },
+    {
+      "key": "confirmTime",
+      "translation": "Zeit bestaetigen"
+    },
+    {
+      "key": "scanJudgeCard",
+      "translation": "Judge-Karte"
+    },
+    {
+      "key": "scanCompetitorCard",
+      "translation": "Teilnehmerkarte"
+    },
+    {
+      "key": "waitingForWifiHeader",
+      "translation": "Warte auf"
+    },
+    {
+      "key": "waitingForWifiFooter",
+      "translation": "WLAN-Verbindung"
+    },
+    {
+      "key": "waitingForMdnsHeader",
+      "translation": "Suche nach"
+    },
+    {
+      "key": "waitingForMdnsFooter",
+      "translation": "dem Server"
+    },
+    {
+      "key": "wifiSetupHeader",
+      "translation": "Verbinde mit:"
+    },
+    {
+      "key": "callingForDelegateHeader",
+      "translation": "Rufe Delegate"
+    },
+    {
+      "key": "callingForDelegateFooter",
+      "translation": "In: {0}"
+    },
+    {
+      "key": "waitingForDelegateHeader",
+      "translation": "Warte auf"
+    },
+    {
+      "key": "waitingForDelegateFooter",
+      "translation": "Delegate"
+    },
+    {
+      "key": "errorHeader",
+      "translation": "Fehler"
+    },
+    {
+      "key": "deviceNotAddedHeader",
+      "translation": "Geraet unbekannt"
+    },
+    {
+      "key": "deviceNotAddedFooter",
+      "translation": "Submit = verbinden"
+    },
+    {
+      "key": "emptyGroupsError",
+      "translation": "Keine Runden zur Auswahl"
+    },
+    {
+      "key": "serverDisconnectedHeader",
+      "translation": "Server"
+    },
+    {
+      "key": "stackmatDisconnectedHeader",
+      "translation": "Stackmat"
+    },
+    {
+      "key": "stackmatDisconnectedFooter",
+      "translation": "Getrennt"
+    },
+    {
+      "key": "serverDisconnectedFooter",
+      "translation": "Getrennt"
+    },
+    {
+      "key": "inspection",
+      "translation": "Inspektion"
+    },
+    {
+      "key": "cardsCannotBeTheSameHeader",
+      "translation": "Teilnehmer- und Judge-Karte"
+    },
+    {
+      "key": "cardsCannotBeTheSameFooter",
+      "translation": "muessen verschieden sein"
+    },
+    {
+      "key": "attemptEnteredAfterIncident",
+      "translation": "Versuch eingetragen"
+    },
+    {
+      "key": "attempt",
+      "translation": "Versuch"
+    },
+    {
+      "key": "judgeIsCompetitor",
+      "translation": "Judge und Teilnehmer duerfen nicht dieselbe Person sein"
+    },
+    {
+      "key": "sleep",
+      "translation": "Ruhemodus"
+    },
+    {
+      "key": "deepSleep",
+      "translation": "Tiefschlaf"
+    },
+    {
+      "key": "pressAnyKey",
+      "translation": "Taste druecken"
+    },
+    {
+      "key": "configMenu",
+      "translation": "Einstellungen"
+    },
+    {
+      "key": "scanTheCard",
+      "translation": "Karte scannen"
+    },
+    {
+      "key": "unpair",
+      "translation": "Entkoppeln"
+    },
+    {
+      "key": "exit",
+      "translation": "Beenden"
+    },
+    {
+      "key": "resetAttemptHeader",
+      "translation": "Zeit loeschen?"
+    },
+    {
+      "key": "resetAttemptFooter",
+      "translation": "Submit = ja"
+    },
+    {
+      "key": "sendingHeader",
+      "translation": "Sende..."
+    },
+    {
+      "key": "sendingFooter",
+      "translation": "Bitte warten"
+    },
+    {
+      "key": "resetTimerHeader",
+      "translation": "Erst Timer"
+    },
+    {
+      "key": "resetTimerFooter",
+      "translation": "zuruecksetzen"
+    },
+    {
+      "key": "tutorial",
+      "translation": "Uebung"
+    },
+    {
+      "key": "tutorialAttemptEntered",
+      "translation": "Uebungsversuch, nicht gespeichert"
+    }
+  ]
+}
