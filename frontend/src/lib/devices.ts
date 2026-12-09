@@ -1,5 +1,12 @@
 import { activityCodeToName } from "./activities";
-import { Device, DeviceAttempts, DeviceData, DeviceType } from "./interfaces";
+import {
+    CardAssignAvailability,
+    CardAssignStation,
+    Device,
+    DeviceAttempts,
+    DeviceData,
+    DeviceType,
+} from "./interfaces";
 import { queryFamily } from "./queryCache";
 import { backendQuery, backendRequest } from "./request";
 
@@ -20,6 +27,64 @@ export const devicesQuery = backendQuery<Device[]>("device");
 export const stationDevicesQuery = backendQuery<Device[]>(
     "device?type=STATION"
 );
+
+/** Stations for the card scanner picker on Assign cards */
+export const cardAssignStationsQuery =
+    backendQuery<CardAssignStation[]>("device/card-assign");
+
+/**
+ * Puts a station in card mode, asking for the person; null asks for nobody
+ * yet. The message says why it can't, e.g. another user has the station.
+ */
+export const startCardAssign = async (
+    deviceId: string,
+    personId: string | null
+): Promise<{ status: number; message?: string }> => {
+    let response: Response;
+    try {
+        response = await backendRequest(
+            `device/${deviceId}/card-assign`,
+            "PUT",
+            true,
+            { personId }
+        );
+    } catch {
+        return {
+            status: 0,
+            message: "Couldn't reach the server. Check the connection.",
+        };
+    }
+    if (response.ok) return { status: response.status };
+    const body = await response.json().catch(() => null);
+    return { status: response.status, message: body?.message };
+};
+
+/** Puts a station in card mode back to timing solves */
+export const endCardAssign = async (deviceId: string) => {
+    const response = await backendRequest(
+        `device/${deviceId}/card-assign`,
+        "DELETE",
+        true
+    );
+    return response.status;
+};
+
+/** Why a station can't be picked, as the picker shows it in brackets */
+export const cardAssignUnavailableLabel = ({
+    reason,
+    usedBy,
+}: CardAssignAvailability) => {
+    switch (reason) {
+        case "firmware":
+            return "needs a firmware update";
+        case "solving":
+            return "a solve is in progress";
+        case "inUse":
+            return `used by ${usedBy ?? "another user"} for cards`;
+        default:
+            return "offline";
+    }
+};
 
 export const retiredDevicesQuery = backendQuery<Device[]>("device/retired");
 

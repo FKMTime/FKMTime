@@ -71,6 +71,11 @@ describe('SocketService', () => {
     let stationErrors: StationErrorService;
     let personService: PersonService;
     let competitionService: CompetitionService;
+    let cardAssign: {
+      recordStationPacket: jest.Mock;
+      availability: jest.Mock;
+      forgetStation: jest.Mock;
+    };
     let service: SocketService;
 
     beforeEach(() => {
@@ -110,6 +115,11 @@ describe('SocketService', () => {
         handleDeviceError: jest.fn(),
       };
       const socketController = { sendServerStatus: jest.fn() };
+      cardAssign = {
+        recordStationPacket: jest.fn(),
+        availability: jest.fn(),
+        forgetStation: jest.fn(),
+      };
       stationSignal = new StationSignalService(appGateway as never);
       stationErrors = new StationErrorService(appGateway as never);
       deviceService = new DeviceService(
@@ -119,6 +129,7 @@ describe('SocketService', () => {
         stationSignal,
         stationErrors,
         { forgetStation: jest.fn() } as never,
+        cardAssign as never,
       );
       personService = new PersonService(prisma as never, {} as never);
       competitionService = new CompetitionService(
@@ -141,6 +152,7 @@ describe('SocketService', () => {
         appGateway as never,
         stationSignal,
         stationErrors,
+        cardAssign as never,
       );
     });
 
@@ -265,6 +277,18 @@ describe('SocketService', () => {
           inspectionRunning: false,
         }),
       );
+    });
+
+    it('tells card mode whether the station is mid-attempt', async () => {
+      await service.handleCurrentTimeInfo({ espId: 7 });
+      await service.handleCurrentTimeInfo({ espId: 7, competitor: 1234 });
+      await service.handleCurrentTimeInfo({ espId: 7, timerRunning: true });
+
+      expect(cardAssign.recordStationPacket.mock.calls).toEqual([
+        [7, false],
+        [7, true],
+        [7, true],
+      ]);
     });
 
     it('sends null flags for firmware that does not report them', async () => {

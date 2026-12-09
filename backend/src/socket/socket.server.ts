@@ -353,6 +353,14 @@ export class SocketServer {
         tag: request.tag,
         data: responseData,
       });
+    } else if (request.type === 'AssignCard') {
+      // A tap on a station in card mode
+      const responseData = await this.socketService.assignCard(request.data);
+      this.sendResponseWithTag(socket, {
+        type: 'AssignCard',
+        tag: request.tag,
+        data: responseData,
+      });
     } else if (request.type === 'CheckTimeEntry') {
       const responseData = await this.socketService.checkIfAttemptEntered(
         request.data,

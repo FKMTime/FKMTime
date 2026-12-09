@@ -9,6 +9,7 @@ import {
   Prisma,
 } from '../generated/prisma/client';
 import { SocketController } from '../socket/socket.controller';
+import { CardAssignService } from './cardAssign.service';
 import { DeviceService } from './device.service';
 import { StationErrorService } from './stationError.service';
 import { StationSignalService } from './stationSignal.service';
@@ -20,6 +21,7 @@ describe('DeviceService', () => {
   let appGateway: AppGateway;
   let socketController: SocketController;
   let stationErrors: StationErrorService;
+  let cardAssign: CardAssignService;
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
@@ -90,6 +92,13 @@ describe('DeviceService', () => {
           provide: TutorialIncidentService,
           useValue: { forgetStation: jest.fn() },
         },
+        {
+          provide: CardAssignService,
+          useValue: {
+            availability: jest.fn().mockReturnValue({ available: true }),
+            forgetStation: jest.fn(),
+          },
+        },
       ],
     }).compile();
 
@@ -98,6 +107,7 @@ describe('DeviceService', () => {
     dbService = module.get<DbService>(DbService);
     appGateway = module.get<AppGateway>(AppGateway);
     socketController = module.get<SocketController>(SocketController);
+    cardAssign = module.get<CardAssignService>(CardAssignService);
   });
 
   it('should be defined', () => {
@@ -132,6 +142,7 @@ describe('DeviceService', () => {
           count: 5,
           signal: { level: 'weak', rssi: -66, link: null, reportedRssi: true },
           lastError: null,
+          cardAssign: { available: true },
         },
       ]);
       expect(dbService.device.findMany).toHaveBeenCalled();
@@ -150,6 +161,21 @@ describe('DeviceService', () => {
 
       expect(station).toHaveProperty('signal.level', 'weak');
       expect(attendance).not.toHaveProperty('signal');
+    });
+
+    it('says whether stations can be the card scanner', async () => {
+      jest.spyOn(dbService.device, 'findMany').mockResolvedValue([
+        { id: 'station', espId: 1, type: DeviceType.STATION },
+        { id: 'attendance', espId: 2, type: DeviceType.ATTENDANCE_RUNNER },
+      ] as any);
+      (dbService.attempt.groupBy as jest.Mock) = jest
+        .fn()
+        .mockResolvedValue([]);
+
+      const [station, attendance] = await service.getAllDevices();
+
+      expect(station).toHaveProperty('cardAssign', { available: true });
+      expect(attendance).not.toHaveProperty('cardAssign');
     });
 
     it("adds each station's last error to stations only (SPEC-010)", async () => {
@@ -601,6 +627,15 @@ describe('DeviceService', () => {
       await service.deleteDevice('device1');
 
       expect(appGateway.forgetStation).toHaveBeenCalledWith(7);
+    });
+
+    it('ends card mode on a deleted station', async () => {
+      jest
+        .spyOn(dbService.device, 'findUnique')
+        .mockResolvedValue({ espId: 7 } as any);
+      await service.deleteDevice('device1');
+
+      expect(cardAssign.forgetStation).toHaveBeenCalledWith(7);
     });
   });
 

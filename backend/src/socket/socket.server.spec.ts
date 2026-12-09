@@ -155,12 +155,15 @@ describe('SocketServer', () => {
     }
 
     let server: SocketServer;
+    let assignCard: jest.Mock;
 
     beforeEach(() => {
       jest.spyOn(Logger.prototype, 'log').mockImplementation();
       jest.spyOn(Logger.prototype, 'warn').mockImplementation();
+      assignCard = jest.fn();
       server = new SocketServer('/tmp/unused.sock', {
         getServerStatus: jest.fn().mockResolvedValue({ devices: [] }),
+        assignCard,
       } as unknown as SocketService);
     });
 
@@ -210,6 +213,58 @@ describe('SocketServer', () => {
 
       expect(() => server.sendToAll(broadcast)).not.toThrow();
       expect(open.write).toHaveBeenCalledTimes(1);
+    });
+
+    describe('a tap on a station in card mode', () => {
+      const tap = {
+        type: 'AssignCard',
+        tag: 7,
+        data: { espId: 1, cardId: '3735928559', signed: true },
+      };
+      const answer = async (socket: FakeSocket) => {
+        socket.emit('data', Buffer.from(JSON.stringify(tap) + '\0'));
+        await new Promise((resolve) => setImmediate(resolve));
+        return JSON.parse(socket.write.mock.calls[0][0].replace(/\0$/, ''));
+      };
+
+      it('answers AssignCardResp with the lines to show', async () => {
+        assignCard.mockResolvedValue({
+          error: false,
+          line1: 'Card assigned',
+          line2: 'Tobin Ashgrove',
+        });
+        const socket = await connect();
+
+        const response = await answer(socket);
+
+        expect(assignCard).toHaveBeenCalledWith(tap.data);
+        expect(response).toMatchObject({
+          type: 'AssignCardResp',
+          tag: 7,
+          data: { line1: 'Card assigned', line2: 'Tobin Ashgrove' },
+        });
+      });
+
+      it('answers Error when the card is refused', async () => {
+        assignCard.mockResolvedValue({
+          error: true,
+          status: 409,
+          message: 'Card taken by Tobin Ashgrove',
+          line1: 'Card taken by',
+          line2: 'Tobin Ashgrove',
+          shouldResetTime: false,
+        });
+        const socket = await connect();
+
+        const response = await answer(socket);
+
+        expect(response).toMatchObject({
+          type: 'Error',
+          tag: 7,
+          error: true,
+          data: { message: 'Card taken by Tobin Ashgrove' },
+        });
+      });
     });
   });
 });

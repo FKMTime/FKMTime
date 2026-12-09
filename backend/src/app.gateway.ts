@@ -2,6 +2,7 @@ import { Logger, UseGuards } from '@nestjs/common';
 import {
   ConnectedSocket,
   MessageBody,
+  OnGatewayDisconnect,
   SubscribeMessage,
   WebSocketGateway,
   WebSocketServer,
@@ -66,6 +67,17 @@ export interface StationIncident {
  */
 export type PendingPenalty = number;
 
+/**
+ * Panels picking a station as the card scanner. The card assign
+ * service listens, so a session can follow its panel's connection without
+ * the gateway depending on the service
+ */
+export interface CardAssignSocketListener {
+  joined(socketId: string, userId: string, deviceId: string): void;
+  left(socketId: string, deviceId: string): void;
+  disconnected(socketId: string): void;
+}
+
 export interface StationInfo {
   espId: number;
   deviceName: string;
@@ -98,7 +110,7 @@ export interface StationInfo {
     origin: '*',
   },
 })
-export class AppGateway {
+export class AppGateway implements OnGatewayDisconnect {
   @WebSocketServer() server: Server;
   deviceRequests: DeviceRequest[] = [];
   /** When auto setup switches itself off, in ms since epoch; null while off */
@@ -107,6 +119,7 @@ export class AppGateway {
   private lastSolves: Map<number, LastSolve> = new Map();
   private stationIncidents: StationIncident[] = [];
   private attemptsChangedListeners: (() => void)[] = [];
+  private cardAssignListeners: CardAssignSocketListener[] = [];
   private logger = new Logger(`AppGateway`);
 
   /* ====================== */
@@ -311,6 +324,53 @@ export class AppGateway {
       (device) => device.espId !== deviceId,
     );
     this.broadcastDeviceRequests();
+  }
+
+  /* ====================== */
+  /* ===== Card assign ==== */
+  /* ====================== */
+  // The panel's Assign cards page with a station as the card scanner
+  // (card mode): signed-in users, like assigning a card
+  @SubscribeMessage('joinCardAssign')
+  @UseGuards(SignedInGuard)
+  async handleJoinCardAssign(
+    @ConnectedSocket() socket: Socket,
+    @MessageBody('deviceId') deviceId: string,
+  ) {
+    if (typeof deviceId !== 'string') return;
+    socket.join(`card-assign-${deviceId}`);
+    const userId: string = socket.data.userId;
+    this.cardAssignListeners.forEach((listener) =>
+      listener.joined(socket.id, userId, deviceId),
+    );
+  }
+
+  @SubscribeMessage('leaveCardAssign')
+  @UseGuards(SignedInGuard)
+  async handleLeaveCardAssign(
+    @ConnectedSocket() socket: Socket,
+    @MessageBody('deviceId') deviceId: string,
+  ) {
+    if (typeof deviceId !== 'string') return;
+    socket.leave(`card-assign-${deviceId}`);
+    this.cardAssignListeners.forEach((listener) =>
+      listener.left(socket.id, deviceId),
+    );
+  }
+
+  onCardAssignSocket(listener: CardAssignSocketListener) {
+    this.cardAssignListeners.push(listener);
+  }
+
+  // Server-side only: a card was assigned or refused on a station in card mode
+  handleCardAssignEvent(deviceId: string, event: string, payload: object) {
+    this.server.to(`card-assign-${deviceId}`).emit(event, payload);
+  }
+
+  handleDisconnect(socket: Socket) {
+    this.cardAssignListeners.forEach((listener) =>
+      listener.disconnected(socket.id),
+    );
   }
 
   /* ====================== */
