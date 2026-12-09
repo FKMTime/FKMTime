@@ -40,12 +40,20 @@ export const startCardAssign = async (
     deviceId: string,
     personId: string | null
 ): Promise<{ status: number; message?: string }> => {
-    const response = await backendRequest(
-        `device/${deviceId}/card-assign`,
-        "PUT",
-        true,
-        { personId }
-    );
+    let response: Response;
+    try {
+        response = await backendRequest(
+            `device/${deviceId}/card-assign`,
+            "PUT",
+            true,
+            { personId }
+        );
+    } catch {
+        return {
+            status: 0,
+            message: "Couldn't reach the server. Check the connection.",
+        };
+    }
     if (response.ok) return { status: response.status };
     const body = await response.json().catch(() => null);
     return { status: response.status, message: body?.message };

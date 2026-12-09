@@ -11,6 +11,8 @@ export const CARD_ASSIGN_LEASE_SECONDS = 90;
 export const CARD_ASSIGN_REFRESH_MS = 30_000;
 /** How long a session outlives the panel's socket.io connection */
 export const CARD_ASSIGN_DISCONNECT_GRACE_MS = 10_000;
+/** A tap repeated this soon with the same card gets the same answer again */
+export const CARD_ASSIGN_REPEAT_WINDOW_MS = 60_000;
 /** A station not heard from for this long is offline, as on live solving */
 export const STATION_OFFLINE_AFTER_MS = 30_000;
 

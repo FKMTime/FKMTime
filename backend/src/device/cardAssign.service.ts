@@ -19,6 +19,7 @@ import {
   CARD_ASSIGN_DISCONNECT_GRACE_MS,
   CARD_ASSIGN_LEASE_SECONDS,
   CARD_ASSIGN_REFRESH_MS,
+  CARD_ASSIGN_REPEAT_WINDOW_MS,
   CardAssignAvailability,
   CardAssignModePacket,
   firmwareSupportsCardAssign,
@@ -38,6 +39,15 @@ export interface CardAssignSession {
   personId: string | null;
   personName: string | null;
   since: number;
+  /** The last card assigned on the station, to answer a repeated tap */
+  lastAssignment: LastAssignment | null;
+}
+
+interface LastAssignment {
+  personId: string;
+  personName: string;
+  cardId: string;
+  at: number;
 }
 
 /** What a station last said about itself, from its live packets */
@@ -81,6 +91,8 @@ export class CardAssignService implements OnModuleInit, OnModuleDestroy {
   /** Panels in a card-assign room: socket id → who and which device */
   private watchers = new Map<string, { userId: string; deviceId: string }>();
   private stations = new Map<number, StationPresence>();
+  /** Panel requests per device, handled in the order they arrived */
+  private queues = new Map<string, Promise<unknown>>();
 
   constructor(
     private readonly prisma: DbService,
@@ -95,7 +107,7 @@ export class CardAssignService implements OnModuleInit, OnModuleDestroy {
     this.appGateway.onCardAssignSocket({
       joined: (socketId, userId, deviceId) =>
         this.socketJoined(socketId, userId, deviceId),
-      left: (socketId) => this.socketGone(socketId),
+      left: (socketId, deviceId) => this.socketGone(socketId, deviceId),
       disconnected: (socketId) => this.socketGone(socketId),
     });
   }
@@ -190,6 +202,16 @@ export class CardAssignService implements OnModuleInit, OnModuleDestroy {
    * session picks up where it was once it's back.
    */
   async start(deviceId: string, personId: string | null, userId: string) {
+    return this.inOrder(deviceId, () =>
+      this.startNow(deviceId, personId, userId),
+    );
+  }
+
+  private async startNow(
+    deviceId: string,
+    personId: string | null,
+    userId: string,
+  ) {
     const device = await this.prisma.device.findUnique({
       where: { id: deviceId },
     });
@@ -202,6 +224,21 @@ export class CardAssignService implements OnModuleInit, OnModuleDestroy {
         409,
       );
     }
+    let personName: string | null = null;
+    if (personId !== null) {
+      const person = await this.prisma.person.findUnique({
+        where: { id: personId },
+        select: { name: true },
+      });
+      if (!person) {
+        throw new HttpException({ message: 'Person not found' }, 404);
+      }
+      personName = person.name;
+    }
+    const userName = await this.userName(userId);
+
+    // No await from here to the session being stored: two users picking the
+    // same station at once can't both get it
     const existing =
       device.espId === null ? undefined : this.sessions.get(device.espId);
     if (!existing) {
@@ -227,31 +264,19 @@ export class CardAssignService implements OnModuleInit, OnModuleDestroy {
     // Checked above: a station without an ESP id is offline
     const espId = device.espId as number;
 
-    let personName: string | null = null;
-    if (personId !== null) {
-      const person = await this.prisma.person.findUnique({
-        where: { id: personId },
-        select: { name: true },
-      });
-      if (!person) {
-        throw new HttpException({ message: 'Person not found' }, 404);
-      }
-      personName = person.name;
-    }
-
-    const session: CardAssignSession = existing
-      ? { ...existing, deviceName: device.name }
-      : {
-          deviceId: device.id,
-          espId,
-          deviceName: device.name,
-          userId,
-          userName: await this.userName(userId),
-          socketId: null,
-          personId: null,
-          personName: null,
-          since: Date.now(),
-        };
+    const session: CardAssignSession = existing ?? {
+      deviceId: device.id,
+      espId,
+      deviceName: device.name,
+      userId,
+      userName,
+      socketId: null,
+      personId: null,
+      personName: null,
+      since: Date.now(),
+      lastAssignment: null,
+    };
+    session.deviceName = device.name;
     session.personId = personId;
     session.personName = personName;
     if (session.socketId === null) {
@@ -261,15 +286,15 @@ export class CardAssignService implements OnModuleInit, OnModuleDestroy {
     if (session.socketId === null) this.scheduleEnd(espId);
     else this.cancelEnd(espId);
 
-    await this.sendMode(session);
     if (!this.refreshTimers.has(espId)) {
-      const timer = setInterval(() => {
-        const current = this.sessions.get(espId);
-        if (current) void this.sendMode(current);
-      }, CARD_ASSIGN_REFRESH_MS);
+      const timer = setInterval(
+        () => void this.sendMode(espId),
+        CARD_ASSIGN_REFRESH_MS,
+      );
       timer.unref?.();
       this.refreshTimers.set(espId, timer);
     }
+    await this.sendMode(espId);
     if (!existing) {
       this.logger.log(
         `${device.name} is in card mode for user ${userId}${personName ? `, for ${personName}` : ''}`,
@@ -284,6 +309,10 @@ export class CardAssignService implements OnModuleInit, OnModuleDestroy {
 
   /** Ends card mode on a station, from the panel */
   async end(deviceId: string, userId: string) {
+    return this.inOrder(deviceId, async () => this.endNow(deviceId, userId));
+  }
+
+  private endNow(deviceId: string, userId: string) {
     const session = [...this.sessions.values()].find(
       (s) => s.deviceId === deviceId,
     );
@@ -310,6 +339,27 @@ export class CardAssignService implements OnModuleInit, OnModuleDestroy {
     return this.sessions.get(espId);
   }
 
+  /**
+   * A station connected to the connector, e.g. after a reboot: it's online,
+   * and it gets card mode back straight away instead of at the next refresh
+   */
+  stationConnected(espId: number) {
+    this.recordStationPacket(espId);
+    if (this.sessions.has(espId)) void this.sendMode(espId);
+  }
+
+  /** Runs one panel request for a device after the ones before it */
+  private inOrder<T>(deviceId: string, run: () => Promise<T>): Promise<T> {
+    const previous = this.queues.get(deviceId) ?? Promise.resolve();
+    const next = previous.then(run, run);
+    const settled = next.catch(() => undefined);
+    this.queues.set(deviceId, settled);
+    void settled.then(() => {
+      if (this.queues.get(deviceId) === settled) this.queues.delete(deviceId);
+    });
+    return next;
+  }
+
   private endSession(espId: number, why: string) {
     const session = this.sessions.get(espId);
     clearInterval(this.refreshTimers.get(espId));
@@ -323,6 +373,11 @@ export class CardAssignService implements OnModuleInit, OnModuleDestroy {
       line1: '',
       line2: '',
       leaseSeconds: 0,
+    });
+    // Tells the panel, which may not have asked for it (a timeout, the
+    // station deleted, another tab of the same user)
+    this.appGateway.handleCardAssignEvent(session.deviceId, 'cardAssignEnded', {
+      deviceId: session.deviceId,
     });
     this.logger.log(`${session.deviceName} left card mode: ${why}`);
   }
@@ -356,13 +411,16 @@ export class CardAssignService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  private socketGone(socketId: string) {
+  /** A panel left a device's room (deviceId), or disconnected altogether */
+  private socketGone(socketId: string, deviceId?: string) {
+    const watcher = this.watchers.get(socketId);
+    if (deviceId !== undefined && watcher?.deviceId !== deviceId) return;
     this.watchers.delete(socketId);
     for (const session of this.sessions.values()) {
-      if (session.socketId === socketId) {
-        session.socketId = null;
-        this.scheduleEnd(session.espId);
-      }
+      if (session.socketId !== socketId) continue;
+      // Another tab of the same user on this station keeps it
+      session.socketId = this.watcherSocket(session.deviceId, session.userId);
+      if (session.socketId === null) this.scheduleEnd(session.espId);
     }
   }
 
@@ -389,6 +447,17 @@ export class CardAssignService implements OnModuleInit, OnModuleDestroy {
     const session =
       typeof espId === 'number' ? this.sessions.get(espId) : undefined;
     if (!session) {
+      // Card mode the backend doesn't know about (a restart, a session that
+      // just ended): put the station back to timing now, not at lease end
+      if (typeof espId === 'number') {
+        this.send({
+          espId,
+          enabled: false,
+          line1: '',
+          line2: '',
+          leaseSeconds: 0,
+        });
+      }
       return this.error(404, t('cardModeOff'), '');
     }
     if (data.signed === false) {
@@ -399,18 +468,45 @@ export class CardAssignService implements OnModuleInit, OnModuleDestroy {
       );
       return this.error(400, t('cardNotSigned'), '');
     }
-    if (!session.personId || !session.personName) {
-      return this.error(409, t('cardModeHeader'), t('cardModePickInPanel'));
-    }
     const cardId = data.cardId == null ? '' : String(data.cardId).trim();
     if (!cardId) {
       return this.error(400, t('invalidCard'), '');
     }
+    // The station sends a tap again after a reconnect when only the answer
+    // was lost: the same answer again, and no second event for the panel
+    const last = session.lastAssignment;
+    if (
+      last?.cardId === cardId &&
+      Date.now() - last.at < CARD_ASSIGN_REPEAT_WINDOW_MS
+    ) {
+      const holder = await this.personService.getPersonByCardId(cardId);
+      if (holder?.id === last.personId) {
+        return {
+          error: false,
+          line1: t('cardAssigned'),
+          line2: last.personName,
+        };
+      }
+    }
+    if (!session.personId || !session.personName) {
+      return this.error(409, t('cardModeHeader'), t('cardModePickInPanel'));
+    }
 
     const { personId, personName, deviceId } = session;
+    // Claimed before the await: a second tap meanwhile (a retry on bad
+    // Wi-Fi, the next card) can't go to the same person
+    session.personId = null;
+    session.personName = null;
+    const giveBack = () => {
+      if (this.sessions.get(session.espId) === session && !session.personId) {
+        session.personId = personId;
+        session.personName = personName;
+      }
+    };
     try {
       await this.personService.updatePerson(personId, { cardId });
     } catch (e) {
+      giveBack();
       if (!(e instanceof HttpException) || e.getStatus() !== 409) throw e;
       const holder = await this.personService.getPersonByCardId(cardId);
       const otherPersonName = holder?.name ?? '';
@@ -422,16 +518,12 @@ export class CardAssignService implements OnModuleInit, OnModuleDestroy {
       return this.error(409, t('cardTakenBy'), otherPersonName);
     }
 
+    session.lastAssignment = { personId, personName, cardId, at: Date.now() };
     this.logger.log(
       `Card ${cardId} assigned to ${personName} on ${session.deviceName} by user ${session.userId}`,
     );
     // Back to waiting for the next person, unless the panel left meanwhile
-    const current = this.sessions.get(session.espId);
-    if (current) {
-      current.personId = null;
-      current.personName = null;
-      await this.sendMode(current);
-    }
+    await this.sendMode(session.espId);
     this.appGateway.handleCardAssignEvent(deviceId, 'cardAssignedOnDevice', {
       deviceId,
       personId,
@@ -442,9 +534,23 @@ export class CardAssignService implements OnModuleInit, OnModuleDestroy {
 
   /* ===== Helpers ===== */
 
-  private async sendMode(session: CardAssignSession) {
+  /**
+   * Sends the session's lines to the station. Never rejects: the refresh
+   * timer calls it, and a rejection there would take the backend down.
+   */
+  private async sendMode(espId: number) {
     const t = (key: string, locale: string) => getTranslation(key, locale);
-    const locale = await this.locale();
+    let locale = 'en';
+    try {
+      locale = await this.locale();
+    } catch (e) {
+      this.logger.warn(
+        `Card mode lines in English, the language is unknown: ${e instanceof Error ? e.message : e}`,
+      );
+    }
+    // Read after the await: the session may have ended or changed meanwhile
+    const session = this.sessions.get(espId);
+    if (!session) return;
     this.send(
       session.personName
         ? {

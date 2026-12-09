@@ -138,16 +138,37 @@ const AssignCards = () => {
             ?.scrollIntoView({ block: "nearest" });
     }, [highlighted]);
 
+    // The scanner as of the latest render, for answers that arrive later
+    const scannerIdRef = useRef(scannerId);
+    useEffect(() => {
+        scannerIdRef.current = scannerId;
+    }, [scannerId]);
+    // Requests to the station go one after another, so it always ends up
+    // asking for the person picked last
+    const stationQueue = useRef<Promise<unknown>>(Promise.resolve());
+
     /** Asks the station for the person; false once it's no longer ours */
-    const askStation = async (deviceId: string, personId: string | null) => {
-        const { status, message } = await startCardAssign(deviceId, personId);
-        if (status === 200) return true;
-        setScannerError(
-            message ?? "The station can't assign cards now. Pick another one."
-        );
-        setScannerId(null);
-        setTyping(false);
-        return false;
+    const askStation = (deviceId: string, personId: string | null) => {
+        const asked = stationQueue.current.then(async () => {
+            const { status, message } = await startCardAssign(
+                deviceId,
+                personId
+            );
+            if (status === 200) return true;
+            // An answer for a station the organizer already left changes
+            // nothing
+            if (scannerIdRef.current === deviceId || !scannerIdRef.current) {
+                setScannerError(
+                    message ??
+                        "The station can't assign cards now. Pick another one."
+                );
+                setScannerId(null);
+                setTyping(false);
+            }
+            return false;
+        });
+        stationQueue.current = asked;
+        return asked;
     };
 
     const select = (person: Person | null, { askStation: ask = true } = {}) => {
@@ -175,15 +196,19 @@ const AssignCards = () => {
         setScannerId(deviceId);
     };
 
-    /** A card went to the person, typed or tapped on the station */
-    const handleAssigned = (name: string) => {
+    /**
+     * A card went to the person, typed or tapped on the station. After a
+     * typed card the station still asks for that person: it's told to wait
+     * for the next one, or the next tap would replace the card.
+     */
+    const handleAssigned = (name: string, { tapped = false } = {}) => {
         playScanSound("success");
         if (scannerId) setLastAssigned(name);
         else toast({ title: `Card assigned to ${name}`, variant: "success" });
         setAssignedCount((count) => count + 1);
-        // Back to the search, ready for the next person. The station is
-        // already waiting for them.
-        select(null, { askStation: false });
+        // Back to the search, ready for the next person. After a tap the
+        // station is already waiting for them.
+        select(null, { askStation: !tapped });
         if (search) setSearch("");
         else void refetchPersons();
         // After the re-render: on phones the list is hidden until then
@@ -194,7 +219,19 @@ const AssignCards = () => {
         cardAssignedOnDevice: (payload) => {
             const event = payload as CardAssignedEvent;
             if (event.deviceId !== scannerId) return;
-            handleAssigned(event.personName);
+            handleAssigned(event.personName, { tapped: true });
+        },
+        // Card mode ended without this page asking: the panel was away too
+        // long, the station was deleted, or another tab ended it
+        cardAssignEnded: (payload) => {
+            const event = payload as { deviceId: string };
+            if (event.deviceId !== scannerId) return;
+            setScannerError(
+                `${scannerName} went back to timing solves. Pick it again to carry on.`
+            );
+            setScannerId(null);
+            setTyping(false);
+            setTapFailure(null);
         },
         cardAssignFailed: (payload) => {
             const event = payload as CardAssignFailedEvent;
@@ -320,7 +357,7 @@ const AssignCards = () => {
                             : "text-primary motion-safe:animate-pulse"
                     )}
                 />
-                <div className="text-sm" aria-live="polite">
+                <div className="text-sm">
                     <p className="font-semibold">
                         Tap {selected.name.split(" ")[0]}'s card on{" "}
                         {scanner.name}
@@ -423,9 +460,17 @@ const AssignCards = () => {
                     onRetry={() => void refetchPersons()}
                 />
             )}
+            {/* Always there, so screen readers announce what changes in it */}
+            <p role="status" className="sr-only">
+                {lastAssigned
+                    ? `Card assigned to ${lastAssigned}. Pick the next person.`
+                    : selected && scanner && !isScannerOffline
+                      ? `Tap ${selected.name.split(" ")[0]}'s card on ${scanner.name}.`
+                      : ""}
+            </p>
             {lastAssigned && (
                 <div
-                    role="status"
+                    aria-hidden
                     className="flex items-center gap-2.5 rounded-xl bg-success-soft px-3.5 py-3 text-sm font-medium text-success"
                 >
                     <CircleCheck aria-hidden className="size-[18px] shrink-0" />
@@ -527,7 +572,7 @@ const AssignCards = () => {
                     {/* The scanner in the search's row; on phones above it */}
                     <div
                         className={cn(
-                            "flex flex-col gap-3",
+                            "flex flex-col gap-3 lg:sticky lg:top-[88px]",
                             !selected && "max-lg:order-first"
                         )}
                     >
@@ -535,7 +580,7 @@ const AssignCards = () => {
                         {selected ? (
                             <form
                                 onSubmit={handleAssign}
-                                className="flex flex-col gap-4 rounded-mobile-card border bg-card p-4 md:rounded-2xl md:p-[22px] lg:sticky lg:top-[88px]"
+                                className="flex flex-col gap-4 rounded-mobile-card border bg-card p-4 md:rounded-2xl md:p-[22px]"
                             >
                                 {scannerStatus}
                                 <div>
@@ -568,7 +613,7 @@ const AssignCards = () => {
                                 </Button>
                             </form>
                         ) : scanner ? (
-                            <div className="flex flex-col gap-3 rounded-mobile-card border bg-card p-4 max-lg:hidden md:rounded-2xl md:p-[22px] lg:sticky lg:top-[88px]">
+                            <div className="flex flex-col gap-3 rounded-mobile-card border bg-card p-4 max-lg:hidden md:rounded-2xl md:p-[22px]">
                                 {scannerStatus}
                                 <EmptyState
                                     className="min-h-[180px] border-0"

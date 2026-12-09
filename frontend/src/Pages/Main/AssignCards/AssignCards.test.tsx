@@ -298,11 +298,16 @@ describe("AssignCards", () => {
                 personName: "Alex Example",
             });
 
-            expect(
-                await screen.findByText(
+            await waitFor(() =>
+                expect(screen.getByRole("status").textContent).toBe(
                     "Card assigned to Alex Example. Pick the next person."
                 )
-            ).toBeTruthy();
+            );
+            // The station already waits for the next person
+            expect(devices.startCardAssign).toHaveBeenLastCalledWith(
+                "s1",
+                "p1"
+            );
             const search = screen.getByLabelText(
                 "Search persons without a card"
             );
@@ -310,6 +315,41 @@ describe("AssignCards", () => {
             expect(
                 screen.queryByText("Tap Alex's card on Station 1")
             ).toBeNull();
+        });
+
+        it("tells the station to wait for the next person after a typed card", async () => {
+            renderPage();
+            await pickStation1();
+            await pickAlex();
+            await userEvent.click(
+                screen.getByRole("button", { name: "Type the card ID instead" })
+            );
+
+            await userEvent.type(
+                screen.getByLabelText("Card ID"),
+                "12345{Enter}"
+            );
+
+            await waitFor(() =>
+                expect(devices.startCardAssign).toHaveBeenLastCalledWith(
+                    "s1",
+                    null
+                )
+            );
+        });
+
+        it("goes back to the computer reader when card mode ends", async () => {
+            renderPage();
+            await pickStation1();
+
+            serverSends("cardAssignEnded", { deviceId: "s1" });
+
+            expect(
+                await screen.findByText(
+                    "Station 1 went back to timing solves. Pick it again to carry on."
+                )
+            ).toBeTruthy();
+            expect(screen.queryByText("Station 1 is in card mode")).toBeNull();
         });
 
         it("says whose card it is when the tapped card is taken", async () => {

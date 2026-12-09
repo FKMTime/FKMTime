@@ -78,6 +78,9 @@ export class SocketService {
   }
 
   async deviceConnected(data: DeviceConnectedDto) {
+    if (typeof data?.espId === 'number') {
+      this.cardAssign.stationConnected(data.espId);
+    }
     const response = await this.deviceService.updateFirmwareVersion(data);
     if (!response.error) {
       await this.competitionService.sendBuzzerVolume(data.espId);

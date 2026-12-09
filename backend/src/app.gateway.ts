@@ -483,7 +483,7 @@ export class AppGateway implements OnGatewayDisconnect {
   }
 
   // Server-side only: groups every delegate competes in, which nobody has
-  // delegate access for
+  // delegate access for (SPEC-015)
   handleNoFreeDelegate(groups: UncoveredGroup[]) {
     this.server.to(`delegate-grants`).emit('noFreeDelegate', { groups });
   }

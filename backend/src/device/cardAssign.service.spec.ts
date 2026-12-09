@@ -5,6 +5,7 @@ import { DeviceType } from '../generated/prisma/client';
 import {
   CARD_ASSIGN_DISCONNECT_GRACE_MS,
   CARD_ASSIGN_REFRESH_MS,
+  CARD_ASSIGN_REPEAT_WINDOW_MS,
   STATION_OFFLINE_AFTER_MS,
 } from './cardAssign';
 import { CardAssignService } from './cardAssign.service';
@@ -399,11 +400,190 @@ describe('CardAssignService', () => {
       expect(personService.updatePerson).not.toHaveBeenCalled();
     });
 
+    it('answers a repeated tap the same way, without a second event', async () => {
+      await startFor(tobin.id);
+      await tap();
+      personService.getPersonByCardId.mockResolvedValue(tobin);
+      appGateway.handleCardAssignEvent.mockClear();
+
+      // The station lost the answer and sends the tap again after reconnecting
+      const reply = await tap();
+
+      expect(reply).toEqual({
+        error: false,
+        line1: 'Card assigned',
+        line2: 'Tobin Ashgrove',
+      });
+      expect(personService.updatePerson).toHaveBeenCalledTimes(1);
+      expect(appGateway.handleCardAssignEvent).not.toHaveBeenCalled();
+    });
+
+    it('treats the same card as new once the repeat window has passed', async () => {
+      await startFor(tobin.id);
+      await tap();
+      personService.getPersonByCardId.mockResolvedValue(tobin);
+
+      jest.advanceTimersByTime(CARD_ASSIGN_REPEAT_WINDOW_MS);
+      const reply = await tap();
+
+      expect(reply).toMatchObject({ error: true, line2: 'Pick in panel' });
+    });
+
+    it('gives a second tap during an assignment nobody to assign to', async () => {
+      await startFor(tobin.id);
+      let finish: () => void = () => {};
+      personService.updatePerson.mockImplementation(
+        () =>
+          new Promise((resolve) => {
+            finish = () => resolve({ message: 'Person updated' });
+          }),
+      );
+
+      const first = tap();
+      await jest.advanceTimersByTimeAsync(0);
+      const second = await tap({ cardId: '1234' });
+      finish();
+
+      expect(second).toMatchObject({ error: true, line2: 'Pick in panel' });
+      expect(await first).toMatchObject({ error: false });
+      expect(personService.updatePerson).toHaveBeenCalledTimes(1);
+    });
+
+    it('puts a station in card mode the backend forgot back to timing', async () => {
+      const reply = await tap({ espId: 42 });
+
+      expect(reply).toMatchObject({ error: true });
+      expect(lastMode()).toEqual({
+        espId: 42,
+        enabled: false,
+        line1: '',
+        line2: '',
+        leaseSeconds: 0,
+      });
+    });
+
     it('refuses a station that is not in card mode', async () => {
       const reply = await tap({ espId: 42 });
 
       expect(reply).toMatchObject({ error: true, message: 'Card mode is off' });
       expect(personService.updatePerson).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('requests that overlap', () => {
+    it('lets only one of two users picking a free station at once have it', async () => {
+      sockets.joined('socket-1', 'user-1', station.id);
+      sockets.joined('socket-2', 'user-2', station.id);
+
+      const results = await Promise.allSettled([
+        service.start(station.id, null, 'user-1'),
+        service.start(station.id, null, 'user-2'),
+      ]);
+
+      expect(results.map((r) => r.status).sort()).toEqual([
+        'fulfilled',
+        'rejected',
+      ]);
+      expect(service.getSession(1)?.userId).toBe('user-1');
+    });
+
+    it('asks for the person picked last, whichever lookup ends first', async () => {
+      let releaseTobin: () => void = () => {};
+      prisma.person.findUnique.mockImplementation(({ where }) =>
+        where.id === tobin.id
+          ? new Promise((resolve) => {
+              releaseTobin = () => resolve(tobin);
+            })
+          : Promise.resolve(mira),
+      );
+      sockets.joined('socket-1', 'user-1', station.id);
+
+      const first = service.start(station.id, tobin.id, 'user-1');
+      const second = service.start(station.id, mira.id, 'user-1');
+      await jest.advanceTimersByTimeAsync(0);
+      releaseTobin();
+      await Promise.all([first, second]);
+
+      expect(service.getSession(1)?.personId).toBe(mira.id);
+      expect(lastMode()).toMatchObject({ line2: 'Mira Calloway' });
+    });
+
+    it("doesn't switch card mode back on when it ended while sending", async () => {
+      await startFor(tobin.id);
+      let releaseLocale: () => void = () => {};
+      prisma.competition.findFirst.mockImplementation(
+        () =>
+          new Promise((resolve) => {
+            releaseLocale = () => resolve({ defaultLocale: 'en' });
+          }),
+      );
+
+      jest.advanceTimersByTime(CARD_ASSIGN_REFRESH_MS);
+      await service.end(station.id, 'user-1');
+      releaseLocale();
+      await jest.advanceTimersByTimeAsync(0);
+
+      expect(lastMode()).toMatchObject({ enabled: false });
+    });
+
+    it('keeps the backend up when the refresh cannot read the language', async () => {
+      await startFor(tobin.id);
+      prisma.competition.findFirst.mockRejectedValue(
+        new Error("Can't reach database server"),
+      );
+      jest.spyOn(Logger.prototype, 'warn').mockImplementation();
+
+      await jest.advanceTimersByTimeAsync(CARD_ASSIGN_REFRESH_MS);
+
+      expect(lastMode()).toMatchObject({
+        enabled: true,
+        line1: 'Assign card to',
+      });
+    });
+  });
+
+  describe('more than one room or tab', () => {
+    it("keeps a station when the panel leaves another station's room", async () => {
+      await startFor(tobin.id);
+
+      sockets.left('socket-1', 'device-other');
+      jest.advanceTimersByTime(CARD_ASSIGN_DISCONNECT_GRACE_MS);
+
+      expect(service.getSession(1)?.socketId).toBe('socket-1');
+    });
+
+    it('keeps card mode while another tab of the same user is open', async () => {
+      await startFor(tobin.id);
+      sockets.joined('socket-2', 'user-1', station.id);
+
+      sockets.disconnected('socket-2');
+      jest.advanceTimersByTime(CARD_ASSIGN_DISCONNECT_GRACE_MS);
+
+      expect(service.getSession(1)?.socketId).toBe('socket-1');
+    });
+
+    it('tells the panel when card mode ends without it asking', async () => {
+      await startFor(tobin.id);
+
+      sockets.disconnected('socket-1');
+      jest.advanceTimersByTime(CARD_ASSIGN_DISCONNECT_GRACE_MS);
+
+      expect(appGateway.handleCardAssignEvent).toHaveBeenCalledWith(
+        'device-1',
+        'cardAssignEnded',
+        { deviceId: 'device-1' },
+      );
+    });
+
+    it('gives a reconnected station card mode back straight away', async () => {
+      await startFor(tobin.id);
+      const sent = modes().length;
+
+      service.stationConnected(1);
+      await jest.advanceTimersByTimeAsync(0);
+
+      expect(modes()).toHaveLength(sent + 1);
+      expect(lastMode()).toMatchObject({ enabled: true, line2: tobin.name });
     });
   });
 
