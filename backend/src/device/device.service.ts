@@ -82,6 +82,14 @@ export class DeviceService implements OnModuleInit {
     Awaited<ReturnType<DeviceService['getDeviceByEspId']>>
   >(LIVE_LOOKUP_TTL_MS);
 
+  /**
+   * Firmware versions of devices that connected before they were added.
+   * A device reports its version only when it connects, so without this a
+   * station added afterwards has none until it reconnects, and can't be the
+   * card scanner
+   */
+  private readonly unaddedFirmwareVersions = new Map<number, string>();
+
   async getAllDevices(type?: DeviceType, roomId?: string) {
     if (type && !Object.values(DeviceType).includes(type)) {
       throw new HttpException('Invalid device type', 400);
@@ -194,6 +202,7 @@ export class DeviceService implements OnModuleInit {
           signKey: data.signKey,
           type: data.type,
           hwVersion: data.hwVersion,
+          firmwareVersion: this.unaddedFirmwareVersions.get(data.espId),
           room: {
             connect: {
               id: data.roomId,
@@ -215,6 +224,7 @@ export class DeviceService implements OnModuleInit {
       }
       throw e;
     }
+    this.unaddedFirmwareVersions.delete(data.espId);
     this.stationsByEspId.clear();
     this.appGateway.handleAddDeviceToDb(data.espId);
     await this.socketController.sendServerStatus();
@@ -516,6 +526,13 @@ export class DeviceService implements OnModuleInit {
       },
     });
     if (!device) {
+      // Station socket messages arrive unvalidated
+      if (
+        Number.isInteger(data.espId) &&
+        typeof data.firmwareVersion === 'string'
+      ) {
+        this.unaddedFirmwareVersions.set(data.espId, data.firmwareVersion);
+      }
       return {
         message: 'Device not found',
         status: 404,
