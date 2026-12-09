@@ -26,7 +26,7 @@
     },
     {
       "key": "delegateWasNotified",
-      "translation": "Delegierter wurde benachrichtigt"
+      "translation": "Delegate wurde benachrichtigt"
     },
     {
       "key": "attemptEntered",
@@ -34,7 +34,7 @@
     },
     {
       "key": "attemptEnteredButReplacedToDnf",
-      "translation": "Versuch eingetragen, aber als DNF gewertet"
+      "translation": "Versuch als DNF eingetragen"
     },
     {
       "key": "noAttemptsLeft",
@@ -42,7 +42,7 @@
     },
     {
       "key": "competitorIsNotSignedInForEvent",
-      "translation": "Du bist fuer diese Disziplin nicht angemeldet"
+      "translation": "Nicht fuer diese Disziplin angemeldet"
     },
     {
       "key": "competitorRemovedFromRound",
@@ -50,7 +50,7 @@
     },
     {
       "key": "stationRoundChanged",
-      "translation": "Runde geaendert, Delegierten rufen"
+      "translation": "Runde geaendert, Delegate rufen"
     },
     {
       "key": "h2hNoMatchInProgress",
@@ -62,7 +62,7 @@
     },
     {
       "key": "h2hWaitingForDelegate",
-      "translation": "Warte auf Delegierten"
+      "translation": "Warte auf Delegate"
     },
     {
       "key": "h2hNoScrambleLeft",
@@ -78,7 +78,7 @@
     },
     {
       "key": "h2hNoPoint",
-      "translation": "Kein Punkt"
+      "translation": "Kein Sieger"
     },
     {
       "key": "h2hMatchWon",
@@ -118,7 +118,7 @@
     },
     {
       "key": "noGroups",
-      "translation": "Gerade laeuft keine Runde"
+      "translation": "Keine laufende Runde"
     },
     {
       "key": "scanCompetitorCardHeader",
@@ -158,11 +158,11 @@
     },
     {
       "key": "waitingForMdnsHeader",
-      "translation": "Suche nach"
+      "translation": "Suche den"
     },
     {
       "key": "waitingForMdnsFooter",
-      "translation": "dem Server"
+      "translation": "Server"
     },
     {
       "key": "wifiSetupHeader",
@@ -170,7 +170,7 @@
     },
     {
       "key": "callingForDelegateHeader",
-      "translation": "Rufe Delegierten"
+      "translation": "Rufe Delegate"
     },
     {
       "key": "callingForDelegateFooter",
@@ -182,7 +182,7 @@
     },
     {
       "key": "waitingForDelegateFooter",
-      "translation": "Delegierten"
+      "translation": "Delegate"
     },
     {
       "key": "errorHeader",
@@ -202,7 +202,7 @@
     },
     {
       "key": "serverDisconnectedHeader",
-      "translation": "Server"
+      "translation": "Verbindung zum"
     },
     {
       "key": "stackmatDisconnectedHeader",
@@ -214,7 +214,7 @@
     },
     {
       "key": "serverDisconnectedFooter",
-      "translation": "Getrennt"
+      "translation": "Server verloren"
     },
     {
       "key": "inspection",
@@ -266,7 +266,7 @@
     },
     {
       "key": "exit",
-      "translation": "Beenden"
+      "translation": "Zurueck"
     },
     {
       "key": "resetAttemptHeader",
