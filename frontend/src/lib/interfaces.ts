@@ -728,9 +728,34 @@ export interface Device extends DeviceData {
     signal?: StationSignal;
     /** Stations only, from the backend's memory (SPEC-010) */
     lastError?: StationLastError | null;
+    /** Stations only: whether it can be the card scanner */
+    cardAssign?: CardAssignAvailability;
     createdAt: Date;
     updatedAt: Date;
     hwVersion: HardwareVersion;
+}
+
+/** Why a station can't be the card scanner on Assign cards */
+export type CardAssignUnavailableReason =
+    | "offline"
+    | "firmware"
+    | "solving"
+    | "inUse";
+
+export interface CardAssignAvailability {
+    available: boolean;
+    reason?: CardAssignUnavailableReason;
+    /** Who has the station in card mode, with reason "inUse" */
+    usedBy?: string;
+}
+
+/** A station as the card scanner picker lists it */
+export interface CardAssignStation {
+    id: string;
+    name: string;
+    espId: number | null;
+    room: { id: string; name: string };
+    cardAssign: CardAssignAvailability;
 }
 
 export type SignalLevel = "ok" | "weak" | "unknown";

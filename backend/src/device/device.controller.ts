@@ -19,9 +19,11 @@ import { OrganizerGuard } from 'src/auth/guards/organizer.guard';
 
 import { AdminGuard } from '../auth/guards/admin.guard';
 import { DeviceType } from '../generated/prisma/client';
+import { CardAssignService } from './cardAssign.service';
 import { DeviceService } from './device.service';
 import { DeviceLogService } from './deviceLog.service';
 import { DeviceDto } from './dto/device.dto';
+import { SetCardAssignDto } from './dto/setCardAssign.dto';
 import { SetCustomGroupDto } from './dto/setCustomGroup.dto';
 import { SetTutorialDto } from './dto/setTutorial.dto';
 import { UploadFirmwareDto } from './dto/uploadFirmware.dto';
@@ -31,6 +33,7 @@ export class DeviceController {
   constructor(
     private readonly deviceService: DeviceService,
     private readonly deviceLogService: DeviceLogService,
+    private readonly cardAssignService: CardAssignService,
   ) {}
 
   @UseGuards(OrganizerGuard)
@@ -46,6 +49,16 @@ export class DeviceController {
   @Get('retired')
   async getRetiredDevices() {
     return this.deviceService.getRetiredDevices();
+  }
+
+  /**
+   * Stations the user can pick as the card scanner on Assign cards.
+   * Open to whoever can assign a card, like PUT /person/:id
+   */
+  @UseGuards(AuthGuard('jwt'))
+  @Get('card-assign')
+  async getCardAssignStations(@GetUser() user: JwtAuthDto) {
+    return this.cardAssignService.getStations(user.userId);
   }
 
   @UseGuards(OrganizerGuard)
@@ -73,6 +86,24 @@ export class DeviceController {
     @GetUser() user: JwtAuthDto,
   ) {
     return this.deviceService.setTutorial(id, data.enabled, user.userId);
+  }
+
+  /** Starts card mode on a station, or changes its person */
+  @UseGuards(AuthGuard('jwt'))
+  @Put(':id/card-assign')
+  async startCardAssign(
+    @Param('id') id: string,
+    @Body() data: SetCardAssignDto,
+    @GetUser() user: JwtAuthDto,
+  ) {
+    return this.cardAssignService.start(id, data.personId ?? null, user.userId);
+  }
+
+  /** Puts a station in card mode back to timing solves */
+  @UseGuards(AuthGuard('jwt'))
+  @Delete(':id/card-assign')
+  async endCardAssign(@Param('id') id: string, @GetUser() user: JwtAuthDto) {
+    return this.cardAssignService.end(id, user.userId);
   }
 
   @UseGuards(OrganizerGuard)

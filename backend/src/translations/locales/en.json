@@ -299,6 +299,38 @@
     {
       "key": "tutorialAttemptEntered",
       "translation": "Tutorial solve, not saved"
+    },
+    {
+      "key": "cardAssignHeader",
+      "translation": "Assign card to"
+    },
+    {
+      "key": "cardModeHeader",
+      "translation": "Card mode"
+    },
+    {
+      "key": "cardModePickInPanel",
+      "translation": "Pick in panel"
+    },
+    {
+      "key": "cardAssigned",
+      "translation": "Card assigned"
+    },
+    {
+      "key": "cardTakenBy",
+      "translation": "Card taken by"
+    },
+    {
+      "key": "cardNotSigned",
+      "translation": "Card not signed"
+    },
+    {
+      "key": "cardModeOff",
+      "translation": "Card mode is off"
+    },
+    {
+      "key": "invalidCard",
+      "translation": "Invalid card"
     }
   ]
 }

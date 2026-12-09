@@ -14,6 +14,7 @@ import { DbService, Tx } from '../db/db.service';
 import { DeviceType, Prisma } from '../generated/prisma/client';
 import { SocketController } from '../socket/socket.controller';
 import { LIVE_LOOKUP_TTL_MS, TtlCache } from '../ttl-cache';
+import { CardAssignService } from './cardAssign.service';
 import { DeviceDto } from './dto/device.dto';
 import { DeviceConnectedDto } from './dto/deviceConnected.dto';
 import {
@@ -42,6 +43,7 @@ export class DeviceService implements OnModuleInit {
     private readonly stationSignal: StationSignalService,
     private readonly stationErrors: StationErrorService,
     private readonly tutorialIncidents: TutorialIncidentService,
+    private readonly cardAssign: CardAssignService,
   ) {}
 
   /**
@@ -103,13 +105,15 @@ export class DeviceService implements OnModuleInit {
     });
     const withCounts = await this.withAttemptCounts(devices);
     // From memory, never stored: the signal changes every few seconds
-    // (SPEC-008), and the last error matters only for a while (SPEC-010)
+    // (SPEC-008), the last error matters only for a while (SPEC-010), and
+    // card mode lasts as long as a panel uses it
     return withCounts.map((device) =>
       device.type === DeviceType.STATION && device.espId !== null
         ? {
             ...device,
             signal: this.stationSignal.getSignal(device.espId),
             lastError: this.stationErrors.getLastError(device.espId),
+            cardAssign: this.cardAssign.availability(device),
           }
         : device,
     );
@@ -597,6 +601,7 @@ export class DeviceService implements OnModuleInit {
       this.stationErrors.forget(device.espId);
       this.appGateway.forgetStation(device.espId);
       this.tutorialIncidents.forgetStation(device.espId);
+      this.cardAssign.forgetStation(device.espId);
     }
     if (hasHistory) {
       // A retired station leaves tutorial mode (SPEC-012)

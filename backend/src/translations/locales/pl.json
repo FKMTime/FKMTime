@@ -299,6 +299,38 @@
     {
       "key": "tutorialAttemptEntered",
       "translation": "Proba ze szkolenia, nie zapisano"
+    },
+    {
+      "key": "cardAssignHeader",
+      "translation": "Przypisz karte do"
+    },
+    {
+      "key": "cardModeHeader",
+      "translation": "Tryb kart"
+    },
+    {
+      "key": "cardModePickInPanel",
+      "translation": "Wybierz w panelu"
+    },
+    {
+      "key": "cardAssigned",
+      "translation": "Karta przypisana"
+    },
+    {
+      "key": "cardTakenBy",
+      "translation": "Karta nalezy do"
+    },
+    {
+      "key": "cardNotSigned",
+      "translation": "Karta niepodpisana"
+    },
+    {
+      "key": "cardModeOff",
+      "translation": "Tryb kart wylaczony"
+    },
+    {
+      "key": "invalidCard",
+      "translation": "Nieprawidlowa karta"
     }
   ]
 }

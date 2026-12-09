@@ -8,6 +8,8 @@ import { AppGateway, LiveRound, PendingPenalty } from '../app.gateway';
 import { AttendanceService } from '../attendance/attendance.service';
 import { CreateAttendaceDto } from '../attendance/dto/createAttendance.dto';
 import { CompetitionService } from '../competition/competition.service';
+import { AssignCardDto } from '../device/cardAssign';
+import { CardAssignService } from '../device/cardAssign.service';
 import { DeviceService } from '../device/device.service';
 import { DeviceConnectedDto } from '../device/dto/deviceConnected.dto';
 import { RequestToConnectDto } from '../device/dto/requestToConnect.dto';
@@ -58,6 +60,8 @@ export class SocketService {
     private readonly stationSignal: StationSignalService,
     @Inject(forwardRef(() => StationErrorService))
     private readonly stationErrors: StationErrorService,
+    @Inject(forwardRef(() => CardAssignService))
+    private readonly cardAssign: CardAssignService,
   ) {}
 
   async enterAttempt(data: EnterAttemptDto) {
@@ -115,9 +119,26 @@ export class SocketService {
 
   handleStationLink(data: StationLinkDto) {
     this.stationSignal.recordLink(data);
+    // The access point still sees it: online, whatever it's doing
+    if (typeof data?.espId === 'number') {
+      this.cardAssign.recordStationPacket(data.espId);
+    }
+  }
+
+  /** A card tapped on a station in card mode */
+  async assignCard(data: AssignCardDto) {
+    return this.cardAssign.assignFromStation(data);
   }
 
   async handleCurrentTimeInfo(data: CurrentTimeInfoDto) {
+    // A competitor's card scanned or a timer running: card mode would cut
+    // into their attempt
+    this.cardAssign.recordStationPacket(
+      data.espId,
+      data.competitor != null ||
+        data.timerRunning === true ||
+        data.inspectionRunning === true,
+    );
     // Absent from older firmware and connectors, null while unknown
     if (data.rssi != null) {
       this.stationSignal.recordRssi(data.espId, data.rssi);
