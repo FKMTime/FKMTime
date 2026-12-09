@@ -16,7 +16,7 @@ describe('CardAssignService', () => {
     name: 'Station 1',
     espId: 1,
     type: DeviceType.STATION,
-    firmwareVersion: '3.6.0',
+    firmwareVersion: '3.5.8',
     retiredAt: null,
   };
   const tobin = { id: 'person-1', name: 'Tobin Ashgrove' };

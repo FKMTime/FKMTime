@@ -1,9 +1,10 @@
 /**
  * The first station firmware with card mode. It must match the
- * firmware release that ships card mode: stations on an older release show
+ * firmware release that ships card mode (the firmware bumps the patch
+ * version for features too): stations on an older release show
  * "needs a firmware update" in the panel's card scanner picker.
  */
-export const CARD_ASSIGN_MIN_FIRMWARE = '3.6.0';
+export const CARD_ASSIGN_MIN_FIRMWARE = '3.5.8';
 
 /** How long a station stays in card mode without hearing from the backend */
 export const CARD_ASSIGN_LEASE_SECONDS = 90;

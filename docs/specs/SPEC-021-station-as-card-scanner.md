@@ -72,7 +72,7 @@ timing.
 - A station is online when a `CurrentTimeInfo`, `DeviceConnected`, `StationLink` or
   `AssignCard` came from it in the last 30 s. An idle station sends a status packet every 5 s,
   which the connector turns into `CurrentTimeInfo`, and card mode keeps sending it.
-- Card mode needs firmware `CARD_ASSIGN_MIN_FIRMWARE` (3.6.0) or later. A dev build counts as
+- Card mode needs firmware `CARD_ASSIGN_MIN_FIRMWARE` (3.5.8) or later. A dev build counts as
   supported, and a station that never reported its version doesn't.
 - `AssignCard` assigns through the same code as `PUT /person/:id`, so the rules are the same: a
   card held by someone else is refused, and a card already held by this person is a success.
@@ -115,8 +115,8 @@ lines again. The config menu still opens, so a station can always be recovered b
 
 ## Rollout
 
-The firmware ships card mode in 3.6.0, and the connector forwards the new packets. Until a
-station runs 3.6.0, the picker shows it as "(needs a firmware update)". An older connector
+The firmware ships card mode in 3.5.8, and the connector forwards the new packets. Until a
+station runs 3.5.8, the picker shows it as "(needs a firmware update)". An older connector
 only logs the unknown packets. No database migration: sessions live in memory.
 
 ## Open questions
