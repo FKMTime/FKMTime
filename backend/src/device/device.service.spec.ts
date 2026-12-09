@@ -257,6 +257,33 @@ describe('DeviceService', () => {
       expect(socketController.sendServerStatus).toHaveBeenCalled();
     });
 
+    it('keeps the firmware version a device reported before it was added', async () => {
+      jest.spyOn(dbService.device, 'findFirst').mockResolvedValue(null);
+      await service.updateFirmwareVersion({
+        espId: 123,
+        firmwareVersion: 'v3.5.8',
+      });
+      jest
+        .spyOn(dbService.device, 'create')
+        .mockResolvedValue({ id: 'device1' } as any);
+      const deviceData = {
+        name: 'New Device',
+        espId: 123,
+        signKey: 456,
+        type: DeviceType.STATION,
+        roomId: 'room1',
+        hwVersion: HardwareVersion.V5,
+      };
+
+      await service.createDevice(deviceData);
+      await service.createDevice({ ...deviceData, name: 'Again' });
+
+      const created = jest.mocked(dbService.device.create).mock.calls;
+      expect(created[0][0].data.firmwareVersion).toBe('v3.5.8');
+      // Used once: the version belongs to that connection
+      expect(created[1][0].data.firmwareVersion).toBeUndefined();
+    });
+
     it('should throw error if device with same name or ESP ID exists', async () => {
       const deviceData = {
         name: 'Duplicate Device',
