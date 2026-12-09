@@ -1,6 +1,9 @@
+import { useAtomValue } from "jotai";
+import { ImageDown } from "lucide-react";
 import { useMemo, useState } from "react";
 import { CartesianGrid, Line, LineChart, XAxis, YAxis } from "recharts";
 
+import { Button } from "@/Components/ui/button";
 import {
     Card,
     CardContent,
@@ -14,9 +17,21 @@ import {
     ChartTooltip,
     ChartTooltipContent,
 } from "@/Components/ui/chart";
+import { useToast } from "@/hooks/useToast";
+import { competitionAtom } from "@/lib/atoms";
+import { saveBlob } from "@/lib/download";
 import { RoundStatisticsByDay } from "@/lib/interfaces";
 
 import { delayAxisTicks } from "./delayAxisTicks";
+import {
+    DELAY_IMAGE_HEIGHT,
+    DELAY_IMAGE_WIDTH,
+    delayChartSvg,
+    svgToPng,
+} from "./delayChartImage";
+
+const DESCRIPTION =
+    "Scheduled start time and time of the first solve are compared";
 
 const chartConfig = {
     delayInMinutes: {
@@ -30,7 +45,11 @@ interface DelayChartData {
 }
 
 const DelayChart = ({ data }: DelayChartData) => {
+    const competition = useAtomValue(competitionAtom);
+    const { toast } = useToast();
     const [longestTick, setLongestTick] = useState("");
+    const [isSaving, setIsSaving] = useState(false);
+    const title = `Delay for ${new Date(data.date).toLocaleDateString()}`;
 
     const tickFormatter = (val: number) => {
         const formattedTick = `${val} min`;
@@ -51,16 +70,50 @@ const DelayChart = ({ data }: DelayChartData) => {
         [data]
     );
 
+    const saveImage = async () => {
+        setIsSaving(true);
+        try {
+            const svg = delayChartSvg({
+                title,
+                subtitle: competition?.name
+                    ? `${competition.name} · ${DESCRIPTION}`
+                    : DESCRIPTION,
+                rounds: data.roundsStatistics,
+            });
+            const png = await svgToPng(
+                svg,
+                DELAY_IMAGE_WIDTH,
+                DELAY_IMAGE_HEIGHT
+            );
+            const day = new Date(data.date).toISOString().slice(0, 10);
+            saveBlob(png, `delay-${day}.png`);
+        } catch (error) {
+            toast({
+                title: "Could not save the image",
+                description: error instanceof Error ? error.message : undefined,
+                variant: "destructive",
+            });
+        } finally {
+            setIsSaving(false);
+        }
+    };
+
     return (
         <Card>
-            <CardHeader>
-                <CardTitle>
-                    Delay for {new Date(data.date).toLocaleDateString()}
-                </CardTitle>
-                <CardDescription>
-                    Scheduled start time and time of the first solve are
-                    compared
-                </CardDescription>
+            <CardHeader className="flex-row items-start justify-between gap-3">
+                <div className="flex flex-col gap-1">
+                    <CardTitle>{title}</CardTitle>
+                    <CardDescription>{DESCRIPTION}</CardDescription>
+                </div>
+                <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={saveImage}
+                    disabled={isSaving}
+                >
+                    <ImageDown />
+                    Save image
+                </Button>
             </CardHeader>
             <CardContent>
                 <ChartContainer config={chartConfig}>
