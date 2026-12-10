@@ -63,7 +63,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
-    "@tailwindcss/postcss": "^4.3.3",
+    "@tailwindcss/postcss": "^4.3.5",
     "@types/crypto-js": "^4.2.2",
     "@types/node": "^24.19.5",
     "@types/react": "^19.3.3",
