@@ -15,6 +15,12 @@ updates:
           - react-dom
           - "@types/react"
           - "@types/react-dom"
+    ignore:
+      # @types/node follows the Node major the frontend tooling runs on (24.x
+      # in CI). Bump it together with the workflows.
+      - dependency-name: "@types/node"
+        update-types:
+          - version-update:semver-major
   - package-ecosystem: npm
     directory: "/backend"
     schedule:
