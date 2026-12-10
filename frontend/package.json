@@ -47,7 +47,7 @@
     "crypto-js": "^4.2.0",
     "flag-icons": "^7.6.0",
     "input-otp": "^1.5.0",
-    "jotai": "^3.0.1",
+    "jotai": "^3.1.0",
     "lucide-react": "^1.70.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
