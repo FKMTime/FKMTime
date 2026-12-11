@@ -173,7 +173,7 @@ export const eventsData: {
     id: 'fto',
     name: 'Face Turning Octahedron',
     shortName: 'FTO',
-    icon: 'unofficial-fto',
+    icon: 'event-fto',
     useInspection: true,
     usualScramblesCount: 5,
     usualExtraScramblesCount: 2,

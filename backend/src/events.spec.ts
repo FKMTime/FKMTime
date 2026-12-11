@@ -10,6 +10,7 @@ describe('eventsData', () => {
     expect(eventsData.find((event) => event.id === 'fto')).toMatchObject({
       name: 'Face Turning Octahedron',
       shortName: 'FTO',
+      icon: 'event-fto',
       useInspection: true,
     });
     expect(isUnofficialEvent('fto')).toBeFalsy();
