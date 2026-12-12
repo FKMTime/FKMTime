@@ -78,7 +78,6 @@ updates:
       timezone: Europe/Warsaw
     cooldown:
       default-days: 7
-      semver-major-days: 14
     groups:
       github-actions:
         patterns:
@@ -96,7 +95,6 @@ updates:
       timezone: Europe/Warsaw
     cooldown:
       default-days: 7
-      semver-major-days: 14
     groups:
       docker:
         patterns:
