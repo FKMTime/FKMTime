@@ -32,7 +32,7 @@ jobs:
       previous: ${{ steps.diff.outputs.previous }}
     steps:
       - name: Set up Docker
-        uses: docker/setup-buildx-action@v4
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
       - name: Get current digest (via docker manifest inspect)
         id: get
@@ -98,7 +98,7 @@ jobs:
       contents: write
     steps:
       - name: repository_dispatch in this repo
-        uses: actions/github-script@v9
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
           DIGEST: ${{ needs.check.outputs.digest }}
           PREVIOUS: ${{ needs.check.outputs.previous }}
@@ -132,7 +132,7 @@ jobs:
           echo "${DIGEST}" > ./state/digest.txt
 
       - name: Upload digest state
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: digest-state
           path: ./state/digest.txt
