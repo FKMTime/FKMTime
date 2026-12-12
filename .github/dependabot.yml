@@ -1,55 +1,109 @@
+# Dependency updates.
+#
+# Monthly and grouped, so a month of updates is one dev-tooling PR and one
+# production PR per ecosystem, plus a PR per major, instead of a dozen PRs
+# each running the full CI. The cooldown keeps a release out of a PR until it
+# is a week old (two for a major): hijacked releases are usually spotted and
+# pulled within days. Security updates ignore both the schedule and the
+# cooldown and arrive at once, grouped.
 version: 2
 updates:
+  # One entry for the three npm projects (no workspace), so they share the
+  # groups and a month's updates arrive as one PR, not one per directory.
   - package-ecosystem: npm
-    directory: "/frontend"
+    directories:
+      - "/frontend"
+      - "/backend"
+      - "/e2e"
     schedule:
-      interval: weekly
-      day: monday
+      interval: monthly
+      day: monday # ignored for monthly; kept for readability
       time: "06:00"
       timezone: Europe/Warsaw
+    open-pull-requests-limit: 10
+    cooldown:
+      default-days: 7
+      semver-major-days: 14
     groups:
-      # react-dom requires the react version it ships with, so they move together
+      # react-dom requires the react version it ships with, so a major moves
+      # them together. Minors and patches go with the groups below.
       react:
         patterns:
           - react
           - react-dom
           - "@types/react"
           - "@types/react-dom"
-    ignore:
-      # @types/node follows the Node major the frontend tooling runs on (24.x
-      # in CI). Bump it together with the workflows.
-      - dependency-name: "@types/node"
         update-types:
-          - version-update:semver-major
-  - package-ecosystem: npm
-    directory: "/backend"
-    schedule:
-      interval: weekly
-      day: monday
-      time: "06:00"
-      timezone: Europe/Warsaw
-    groups:
-      nestjs:
+          - major
+      dev-tooling:
+        dependency-type: development
         patterns:
-          - "@nestjs/*"
+          - "*"
         update-types:
           - minor
           - patch
+      production-minor-patch:
+        dependency-type: production
+        patterns:
+          - "*"
+        update-types:
+          - minor
+          - patch
+      # Security fixes arrive at once, regardless of schedule and cooldown;
+      # grouped, so a burst of advisories is one PR, not five CI runs.
+      security:
+        applies-to: security-updates
+        patterns:
+          - "*"
     ignore:
       # TypeScript 7 drops the JS compiler API that ts-jest, ts-node,
       # typescript-eslint and the Nest CLI use. Lift this once they support it.
+      # A version range rather than "no majors": the ignore now covers the
+      # frontend and e2e too, and they may still take TypeScript 6.
       - dependency-name: typescript
-        update-types:
-          - version-update:semver-major
-      # @types/node follows the Node major the backend runs on (node:24 in the
-      # Dockerfile). Bump it together with the image.
+        versions:
+          - ">=7.0.0"
+      # @types/node follows the Node major each project runs on (24.x in CI,
+      # node:24 in the backend Dockerfile). Bump it together with those.
       - dependency-name: "@types/node"
         update-types:
           - version-update:semver-major
+
   - package-ecosystem: github-actions
     directory: "/"
     schedule:
-      interval: weekly
+      interval: monthly
       day: monday
       time: "06:00"
       timezone: Europe/Warsaw
+    cooldown:
+      default-days: 7
+      semver-major-days: 14
+    groups:
+      github-actions:
+        patterns:
+          - "*"
+
+  # The production backend image. The dev Dockerfiles and nginx.Dockerfile
+  # build on rolling tags (node:lts, the proxied-nginx image), with nothing to
+  # bump.
+  - package-ecosystem: docker
+    directory: "/backend"
+    schedule:
+      interval: monthly
+      day: monday
+      time: "06:00"
+      timezone: Europe/Warsaw
+    cooldown:
+      default-days: 7
+      semver-major-days: 14
+    groups:
+      docker:
+        patterns:
+          - "*"
+    ignore:
+      # The image runs the same Node as CI (24.x), and Dependabot offers odd,
+      # non-LTS majors too. Node upgrades move everything together, by hand.
+      - dependency-name: node
+        update-types:
+          - version-update:semver-major

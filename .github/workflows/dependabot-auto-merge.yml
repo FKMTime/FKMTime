@@ -1,7 +1,8 @@
 name: Dependabot auto-merge
 
 # Merges a Dependabot PR once every check on it has passed, if the update is a
-# minor or patch bump. Majors, and anything we can't classify, wait for a human.
+# minor or patch bump and every version it brings in is at least a week old.
+# Majors, younger releases, and anything we can't classify, wait for a human.
 #
 # The ruleset only requires "Unique spec ids", because the test workflows are
 # path-filtered and a required check that never starts would block every PR.
@@ -28,7 +29,10 @@ jobs:
     # github.actor, not only the PR author: if a person pushes to a Dependabot
     # branch, their commit must not ride through on Dependabot's approval
     if: github.event.pull_request.user.login == 'dependabot[bot]' && github.actor == 'dependabot[bot]'
-    runs-on: ubuntu-latest
+    # A one-job runner on a trusted box when the repository variable
+    # CI_TRUSTED_RUNS_ON is set, GitHub's runner otherwise. Never the CI
+    # runner itself: this job holds a token that can write to main.
+    runs-on: ${{ vars.CI_TRUSTED_RUNS_ON && fromJSON(vars.CI_TRUSTED_RUNS_ON) || 'ubuntu-latest' }}
     timeout-minutes: 60
     permissions:
       contents: write
@@ -47,8 +51,70 @@ jobs:
           UPDATE_TYPE: ${{ steps.meta.outputs.update-type }}
         run: echo "::notice::Update type '${UPDATE_TYPE:-unknown}' needs a human review, not auto-merging"
 
-      - name: Wait for checks, approve and merge
+      # The cooldown in dependabot.yml is per dependency, and a grouped PR has
+      # been seen carrying a package still inside it. So before merging, read
+      # the publish date of every version the PR brings in, and leave the PR
+      # for a person if any is younger than a week.
+      - name: Check release age
+        id: age
         if: steps.meta.outputs.update-type == 'version-update:semver-minor' || steps.meta.outputs.update-type == 'version-update:semver-patch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          MIN_AGE_DAYS: '7'
+        run: |
+          set -euo pipefail
+
+          # Dependabot writes what it updated into the commit message:
+          #   - dependency-name: vite
+          #     dependency-version: 6.4.4
+          msg=$(gh api "repos/$GH_REPO/commits/$HEAD_SHA" --jq .commit.message)
+          deps=$(printf '%s\n' "$msg" | awk '
+            /^- dependency-name:/ { name = $3 }
+            /^  dependency-version:/ { print name, $2 }')
+
+          case "$HEAD_REF" in
+            dependabot/npm_and_yarn/*) ecosystem=npm ;;
+            dependabot/cargo/*) ecosystem=cargo ;;
+            *)
+              # Actions and images: the cooldown is the only wait
+              echo "ok=true" >> "$GITHUB_OUTPUT"; exit 0 ;;
+          esac
+
+          if [ -z "$deps" ]; then
+            echo "::notice::No dependency versions in the commit message, leaving it for a human"
+            echo "ok=false" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+
+          now=$(date -u +%s)
+          ok=true
+          while read -r name version; do
+            case "$ecosystem" in
+              npm)
+                published=$(curl -fsS "https://registry.npmjs.org/${name/\//%2F}" \
+                  | jq -r --arg v "$version" '.time[$v] // empty') ;;
+              cargo)
+                published=$(curl -fsS -A "$GH_REPO dependabot-auto-merge" \
+                  "https://crates.io/api/v1/crates/$name/$version" \
+                  | jq -r '.version.created_at // empty') ;;
+            esac
+            if [ -z "$published" ]; then
+              echo "::notice::No publish date for $name@$version, leaving it for a human"
+              ok=false; continue
+            fi
+            age_days=$(( (now - $(date -u -d "$published" +%s)) / 86400 ))
+            if [ "$age_days" -lt "$MIN_AGE_DAYS" ]; then
+              echo "::notice::$name@$version is $age_days days old (< $MIN_AGE_DAYS), leaving it for a human"
+              ok=false
+            fi
+          done <<< "$deps"
+
+          echo "ok=$ok" >> "$GITHUB_OUTPUT"
+
+      - name: Wait for checks, approve and merge
+        if: (steps.meta.outputs.update-type == 'version-update:semver-minor' || steps.meta.outputs.update-type == 'version-update:semver-patch') && steps.age.outputs.ok == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
