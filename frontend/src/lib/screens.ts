@@ -108,9 +108,9 @@ const failure = async (response: Response, fallback: string) => {
           : fallback;
 };
 
-type Outcome = { ok: true } | { ok: false; message: string };
+export type Outcome = { ok: true } | { ok: false; message: string };
 
-const send = async (
+export const send = async (
     path: string,
     method: string,
     body: unknown,
@@ -261,7 +261,9 @@ export const describeShowing = (showing: ScreenShowing) => {
         case "identify":
             return "Showing its name";
         case "announcement":
-            return "Group announcement";
+            return showing.text
+                ? `Announcement: ${showing.text}`
+                : "Group announcement";
     }
 };
 

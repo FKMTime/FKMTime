@@ -4,6 +4,8 @@ import {
   buildGroupAnnouncements,
   byLastName,
   competitorsInGroup,
+  settingsOf,
+  WAITING_AREA_INSTRUCTION,
 } from './groupAnnouncement';
 
 const group = (id: number, activityCode: string, startTime: string) => ({
@@ -121,6 +123,60 @@ describe('group announcements (SPEC-022)', () => {
     expect(announcements[0]).toMatchObject({
       kind: 'groupStarted',
       next: null,
+    });
+  });
+});
+
+describe('group announcement settings (SPEC-022)', () => {
+  const now = new Date('2026-12-13T10:05:00Z');
+
+  it('keeps each card up for the competition card length', () => {
+    const cards = buildGroupAnnouncements(room, '333-r1-g1', wcif, now, {
+      announcementSeconds: 45,
+      announceNextGroup: true,
+      waitingAreaText: null,
+    });
+
+    expect(cards.map((card) => card.durationMs)).toEqual([45_000, 45_000]);
+  });
+
+  it('sends the next group to the waiting area in the default words', () => {
+    const [started, next] = buildGroupAnnouncements(
+      room,
+      '333-r1-g1',
+      wcif,
+      now,
+    );
+
+    expect(started.instruction).toBeNull();
+    expect(next.instruction).toBe(WAITING_AREA_INSTRUCTION);
+  });
+
+  it("uses the organisers' own words for the waiting area", () => {
+    const [, next] = buildGroupAnnouncements(room, '333-r1-g1', wcif, now, {
+      announcementSeconds: 20,
+      announceNextGroup: true,
+      waitingAreaText: 'Wait by the blue door, please.',
+    });
+
+    expect(next.instruction).toBe('Wait by the blue door, please.');
+  });
+
+  it('has no starting soon card when the competition switched it off', () => {
+    const cards = buildGroupAnnouncements(room, '333-r1-g1', wcif, now, {
+      announcementSeconds: 20,
+      announceNextGroup: false,
+      waitingAreaText: null,
+    });
+
+    expect(cards.map((card) => card.kind)).toEqual(['groupStarted']);
+  });
+
+  it('falls back to the defaults for a competition row without settings', () => {
+    expect(settingsOf(null)).toEqual({
+      announcementSeconds: 20,
+      announceNextGroup: true,
+      waitingAreaText: null,
     });
   });
 });

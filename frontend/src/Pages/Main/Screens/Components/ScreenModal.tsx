@@ -150,8 +150,8 @@ const ScreenModal = ({
                         />
                         <div className="flex flex-col">
                             <SwitchRow
-                                label="Group announcements"
-                                description="A card over the slides when a group starts in the screen's room"
+                                label="Announcements"
+                                description="Cards over the slides when a group starts in the screen's room, and the messages you announce"
                                 checked={announcements}
                                 onCheckedChange={setAnnouncements}
                             />

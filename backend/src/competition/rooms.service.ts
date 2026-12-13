@@ -15,7 +15,7 @@ import { SocketController } from 'src/socket/socket.controller';
 import { Competition as Wcif } from 'wcif-helpers';
 
 import { UpdateRoomsDto } from './dto/updateCurrentRound.dto';
-import { buildGroupAnnouncements } from './groupAnnouncement';
+import { buildGroupAnnouncements, settingsOf } from './groupAnnouncement';
 
 export class RoomsService implements OnModuleInit {
   constructor(
@@ -227,7 +227,14 @@ export class RoomsService implements OnModuleInit {
     });
     if (started.length === 0) return;
     const [competition, roomRows] = await Promise.all([
-      this.prisma.competition.findFirst({ select: { wcif: true } }),
+      this.prisma.competition.findFirst({
+        select: {
+          wcif: true,
+          announcementSeconds: true,
+          announceNextGroup: true,
+          waitingAreaText: true,
+        },
+      }),
       this.prisma.room.findMany({
         where: { id: { in: started.map(({ roomId }) => roomId) } },
         select: { id: true, name: true, color: true },
@@ -238,7 +245,13 @@ export class RoomsService implements OnModuleInit {
     for (const { roomId, groupId } of started) {
       const room = roomRows.find((r) => r.id === roomId);
       if (!room) continue;
-      for (const announcement of buildGroupAnnouncements(room, groupId, wcif)) {
+      for (const announcement of buildGroupAnnouncements(
+        room,
+        groupId,
+        wcif,
+        new Date(),
+        settingsOf(competition),
+      )) {
         this.appGateway.announce(announcement);
       }
     }
