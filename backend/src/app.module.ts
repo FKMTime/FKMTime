@@ -32,6 +32,7 @@ import { ResultModule } from './result/result.module';
 import { ScrambleSetModule } from './scramble-set/scramble-set.module';
 import { ScramblingModule } from './scrambling/scrambling.module';
 import { ScramblingDeviceModule } from './scrambling-device/scrambling-device.module';
+import { ScreenModule } from './screen/screen.module';
 import { SettingsModule } from './settings/settings.module';
 import { SocketModule } from './socket/socket.module';
 import { StationTesterModule } from './station-tester/station-tester.module';
@@ -82,6 +83,7 @@ import { WcaModule } from './wca/wca.module';
     IncidentModule,
     DelegateGrantModule,
     H2hModule,
+    ScreenModule,
   ],
   exports: [AppGateway],
 })

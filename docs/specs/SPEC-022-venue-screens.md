@@ -211,12 +211,12 @@ close to what WCA Live shows on a laptop, but sized for a TV:
 There is a new page, *Screens*, next to *Devices*, for the roles that can change groups.
 
 - **The list.** Each screen has its name, room, online status ("Offline for 3 min"), its
-  program, and a **live thumbnail**. The thumbnail is the same React slide the screen
-  renders, drawn small from the state the screen reports, so it matches the TV and costs no
-  video.
+  program, and a **live thumbnail** of what the screen reports it shows. A message and the
+  clock are drawn as on the TV; a slide is a tile with its title ("Results: 3x3x3 Cube,
+  Round 1"), as a slide drawn small is unreadable at that size. It costs no video.
 - **Per-screen actions.** Change the program, pin a slide, send a message, **Identify**,
   **Reload**, **Test sound**, Edit (name, room, theme, sound on or off, volume) and Remove.
-  Identify shows the screen's name and a big number on the TV for 10 seconds.
+  Identify shows the screen's name, full screen, on the TV for 10 seconds.
 - **Announce.** One button at the top of the page, also on the Home page's room card. It
   opens a dialog: text, subtitle, which screens (this room, all, or chosen ones), chime on
   or off, and how long it stays up ("20 s", "10 min", "until cleared"). A few presets fill
@@ -379,8 +379,8 @@ Socket protocol, in `app.gateway.ts`:
 | `screenCommand` | server → screen | `{ kind: "identify" \| "reload" \| "testSound" }` |
 | `announcement` | server → screens | an `Announcement`. Also sent to the public `LiveSolving` room for unmanaged TVs |
 | `announcementCleared` | server → screens | `{ id }` |
-| `screenStatus` | screen → server, every 10 s and on change | `{ showing: slide, soundAllowed, size }` |
-| `screensUpdated` | server → panel `competition` room | the screens with their last status, for the list and the thumbnails |
+| `screenStatus` | screen → server, on change and after every reconnect | `{ showing: slide, soundAllowed, size }` |
+| `screensUpdated` | server → panel `screens` room (`joinScreens`, organisers and delegates) | no payload: the panel refetches `GET /screens`, which has every screen's last status |
 | `attendanceUpdated` | server → screens | a volunteer's attendance changed, so the missing volunteers slide refetches |
 
 A screen that joins while an announcement is still running gets that announcement too, so a
@@ -398,11 +398,10 @@ transaction and sends one `screenProgram` per changed screen.
 ### 6. Frontend
 
 - `/screen` is a new route. It uses the same 1280×720 stage and zoom as `PublicTv`, and the
-  slide components move into a shared `Components/screen/` folder that both `PublicTv` and
-  the panel's thumbnails import.
-- A `useScreenProgram` hook builds the slide list from the program, the way `getTvSlides`
-  does now from the rooms. `PublicTv` becomes a screen with a fixed "Rotation, all rooms"
-  program.
+  slide components move into a shared `Components/screen/` folder, with a `ScreenStage`
+  that both `/screen` and `PublicTv` render.
+- `programSlides` builds the slide list from the program, from what `getTvSlides` gives
+  for the rooms. `PublicTv` becomes a screen with a fixed "Rotation, all rooms" program.
 - `AnnouncementOverlay` sits above the slide and plays the chime.
 
 ## Alternatives considered
