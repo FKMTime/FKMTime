@@ -37,16 +37,18 @@ import {
     pinnedH2hRoundId,
     Program,
     programSlides,
+    resultsTopOnly,
     ScreenShowing,
     slideDuration,
     slideShowing,
 } from "@/lib/screens";
 import { formatClockTime, formatElapsed } from "@/lib/time";
+import { TV_ENTERED_MS, tvResultPages } from "@/lib/tvResults";
 import { cn } from "@/lib/utils";
 
 import { getH2hRoundIds } from "../../Pages/Public/publicNavigation";
 import TvLiveSlide from "./TvLiveSlide";
-import TvResultsSlide from "./TvResultsSlide";
+import TvResultsSlide, { EnteredAttempt } from "./TvResultsSlide";
 
 const ROOMS_REFRESH_MS = 60_000;
 // Records move with results entered here; the server caches them 30 s
@@ -128,6 +130,13 @@ const ScreenStage = ({
         Date.now()
     );
     const [now, setNow] = useState(new Date());
+    // The attempt just entered in the round on screen, lit for a moment
+    const [entered, setEntered] = useState<EnteredAttempt | null>(null);
+    useEffect(() => {
+        if (!entered) return;
+        const off = setTimeout(() => setEntered(null), TV_ENTERED_MS);
+        return () => clearTimeout(off);
+    }, [entered]);
     const [zoom, setZoom] = useState(() =>
         getTvZoom(window.innerWidth, window.innerHeight)
     );
@@ -252,6 +261,11 @@ const ScreenStage = ({
         invalidateOn: { h2hUpdated: [h2hQuery.key] },
     });
     useSocketEvents({
+        // Older servers send nothing: the slide then just refetches
+        resultEntered: (data) => {
+            const attempt = data as EnteredAttempt | null;
+            if (attempt?.resultId && attempt.attemptNumber) setEntered(attempt);
+        },
         currentStations: (data) => {
             setStations(
                 new Map((data as StationInfo[]).map((s) => [s.espId, s]))
@@ -281,7 +295,14 @@ const ScreenStage = ({
     );
 
     // Each slide stays up as long as the program says
-    const duration = slide ? slideDuration(program, slide) : null;
+    // A results slide stays up for each page of its ranking
+    const topOnly = resultsTopOnly(program);
+    const slideMs = slide ? slideDuration(program, slide) : null;
+    const resultPages =
+        slide?.type === "results"
+            ? tvResultPages(results?.length ?? 0, topOnly)
+            : 1;
+    const duration = slideMs && slideMs * resultPages;
     useEffect(() => {
         if (!duration || slides.length < 2) return;
         const next = setTimeout(
@@ -442,9 +463,15 @@ const ScreenStage = ({
     } else {
         content = (
             <TvResultsSlide
+                // A fresh slide per round: it starts on its first page
+                key={slide.roundId}
                 wcif={competition.wcif}
                 roundId={slide.roundId}
                 results={results ?? null}
+                recordFor={recordFor}
+                topOnly={topOnly}
+                pageMs={slideMs ?? undefined}
+                entered={entered}
             />
         );
     }

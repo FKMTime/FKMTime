@@ -104,6 +104,13 @@ export interface StationInfo {
   lastSolve: LastSolve | null;
 }
 
+/** The attempt a resultEntered event is about, when it's a new one */
+export interface EnteredAttempt {
+  resultId: string;
+  /** The attempt's place in the round; an extra takes the one it replaces */
+  attemptNumber: number;
+}
+
 @WebSocketGateway({
   namespace: '/',
   transports: ['websocket'],
@@ -193,10 +200,12 @@ export class AppGateway implements OnGatewayDisconnect {
       .emit('scoretakingSoftwareChanged', { officialResultsDestination });
   }
 
-  // Server-side only: called after a result is saved, never by clients
-  handleResultEntered(roundId: string) {
+  // Server-side only: called after a result is saved, never by clients.
+  // With the attempt just entered, a results slide lights up its cell
+  // (SPEC-022); older clients ignore the payload
+  handleResultEntered(roundId: string, entered?: EnteredAttempt) {
     this.handleStatisticsUpdated();
-    this.server.to(`results-${roundId}`).emit('resultEntered');
+    this.server.to(`results-${roundId}`).emit('resultEntered', entered ?? null);
   }
 
   /* ====================== */

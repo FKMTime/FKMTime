@@ -547,7 +547,10 @@ export class ResultFromDeviceService {
       tx.afterCommit(() => this.enterResultToExternalService(result.id));
     }
     tx.afterCommit(() => {
-      this.appGateway.handleResultEntered(result.roundId);
+      this.appGateway.handleResultEntered(result.roundId, {
+        resultId: result.id,
+        attemptNumber: attemptToReplace?.attemptNumber ?? enteredAttemptNumber,
+      });
       this.competitionService.requestGroupChangeCheck(result.roundId);
       this.resultService.forgetLiveRoundAttempts(
         result.personId,
@@ -664,7 +667,10 @@ export class ResultFromDeviceService {
       );
     }
     tx.afterCommit(() => {
-      this.appGateway.handleResultEntered(result.roundId);
+      this.appGateway.handleResultEntered(result.roundId, {
+        resultId: result.id,
+        attemptNumber: attempt.attemptNumber,
+      });
       this.competitionService.requestGroupChangeCheck(result.roundId);
       this.resultService.forgetLiveRoundAttempts(
         result.personId,

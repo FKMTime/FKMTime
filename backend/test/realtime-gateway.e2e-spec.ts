@@ -304,7 +304,11 @@ describe('socket.io gateways (e2e)', () => {
       const res = await enterAttempt();
 
       expect(res.data.status).toBe(200);
-      await resultEntered;
+      // A results slide lights up the attempt just entered (SPEC-022)
+      expect(await resultEntered).toEqual({
+        resultId: expect.any(String),
+        attemptNumber: expect.any(Number),
+      });
       await statistics;
       await competitorPresent;
       await judgePresent;
@@ -502,7 +506,10 @@ describe('socket.io gateways (e2e)', () => {
         })
         .expect(201);
 
-      await resultEntered;
+      expect(await resultEntered).toEqual({
+        resultId: expect.any(String),
+        attemptNumber: 3,
+      });
     });
 
     it('announces an updated attempt to incidents and statistics viewers', async () => {

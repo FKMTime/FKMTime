@@ -56,6 +56,40 @@ describe('parseProgram', () => {
     ).toThrow('Pick a round to pin');
   });
 
+  it('keeps Top only on results slides alone', () => {
+    expect(
+      parseProgram({
+        kind: 'rotation',
+        slides: [
+          { type: 'live', enabled: true, seconds: 15, topOnly: true },
+          { type: 'results', enabled: true, seconds: 15, topOnly: true },
+        ],
+      }),
+    ).toEqual({
+      kind: 'rotation',
+      slides: [
+        { type: 'live', enabled: true, seconds: 15 },
+        { type: 'results', enabled: true, seconds: 15, topOnly: true },
+        { type: 'h2h', enabled: false, seconds: 15 },
+      ],
+    });
+    expect(
+      parseProgram({
+        kind: 'pinned',
+        slide: { type: 'results', roundId: '333-r1', topOnly: true },
+      }),
+    ).toEqual({
+      kind: 'pinned',
+      slide: { type: 'results', roundId: '333-r1', topOnly: true },
+    });
+    expect(
+      parseProgram({
+        kind: 'pinned',
+        slide: { type: 'h2h', roundId: '333-r1', topOnly: true },
+      }),
+    ).toEqual({ kind: 'pinned', slide: { type: 'h2h', roundId: '333-r1' } });
+  });
+
   it('trims a message and drops an empty subtitle', () => {
     expect(
       parseProgram({ kind: 'message', text: '  Lunch  ', subtitle: ' ' }),

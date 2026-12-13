@@ -48,6 +48,25 @@ const switchKind = (program: Program, kind: Kind): Program => {
     }
 };
 
+interface TopOnlyFieldProps {
+    id: string;
+    checked: boolean;
+    onChange: (topOnly: boolean) => void;
+}
+
+/** Results keep to their first page instead of paging through the ranking */
+const TopOnlyField = ({ id, checked, onChange }: TopOnlyFieldProps) => (
+    <div className="flex items-center gap-3 pl-12 text-sm">
+        <Switch id={id} checked={checked} onCheckedChange={onChange} />
+        <Label htmlFor={id} className="flex-1">
+            Top only
+            <span className="block text-[13px] font-normal text-muted-foreground">
+                The first 13 places, without paging through the rest
+            </span>
+        </Label>
+    </div>
+);
+
 interface ProgramFieldsProps {
     program: Program;
     onChange: (program: Program) => void;
@@ -61,10 +80,20 @@ const ProgramFields = ({ program, onChange }: ProgramFieldsProps) => {
         : [];
 
     const setPinned = (type: SlideType, roundId?: string) => {
+        const round = roundId ?? roundIds[0] ?? "";
+        // Top only stays when only the round changes
+        const topOnly =
+            program.kind === "pinned" &&
+            program.slide.type === "results" &&
+            program.slide.topOnly
+                ? { topOnly: true }
+                : {};
         const slide: PinnedSlide =
             type === "live"
                 ? { type }
-                : { type, roundId: roundId ?? roundIds[0] ?? "" };
+                : type === "results"
+                  ? { type, roundId: round, ...topOnly }
+                  : { type, roundId: round };
         onChange({ kind: "pinned", slide });
     };
 
@@ -101,40 +130,50 @@ const ProgramFields = ({ program, onChange }: ProgramFieldsProps) => {
                                 ),
                             });
                         return (
-                            <div
-                                key={type}
-                                className="flex items-center gap-3 text-sm"
-                            >
-                                <Switch
-                                    id={`slide-${type}`}
-                                    checked={slide.enabled}
-                                    onCheckedChange={(enabled) =>
-                                        update({ enabled })
-                                    }
-                                />
-                                <Label
-                                    htmlFor={`slide-${type}`}
-                                    className="flex-1"
-                                >
-                                    {SLIDE_LABELS[type]}
-                                </Label>
-                                <Input
-                                    type="number"
-                                    min={MIN_SLIDE_SECONDS}
-                                    max={MAX_SLIDE_SECONDS}
-                                    aria-label={`${SLIDE_LABELS[type]}, seconds on screen`}
-                                    className="w-20"
-                                    value={slide.seconds}
-                                    disabled={!slide.enabled}
-                                    onChange={(e) =>
-                                        update({
-                                            seconds: Number(e.target.value),
-                                        })
-                                    }
-                                />
-                                <span className="w-6 text-muted-foreground">
-                                    s
-                                </span>
+                            <div key={type} className="flex flex-col gap-2">
+                                <div className="flex items-center gap-3 text-sm">
+                                    <Switch
+                                        id={`slide-${type}`}
+                                        checked={slide.enabled}
+                                        onCheckedChange={(enabled) =>
+                                            update({ enabled })
+                                        }
+                                    />
+                                    <Label
+                                        htmlFor={`slide-${type}`}
+                                        className="flex-1"
+                                    >
+                                        {SLIDE_LABELS[type]}
+                                    </Label>
+                                    <Input
+                                        type="number"
+                                        min={MIN_SLIDE_SECONDS}
+                                        max={MAX_SLIDE_SECONDS}
+                                        aria-label={`${SLIDE_LABELS[type]}, seconds on screen`}
+                                        className="w-20"
+                                        value={slide.seconds}
+                                        disabled={!slide.enabled}
+                                        onChange={(e) =>
+                                            update({
+                                                seconds: Number(e.target.value),
+                                            })
+                                        }
+                                    />
+                                    <span className="w-6 text-muted-foreground">
+                                        s
+                                    </span>
+                                </div>
+                                {type === "results" && slide.enabled && (
+                                    <TopOnlyField
+                                        id="slide-results-top-only"
+                                        checked={slide.topOnly === true}
+                                        onChange={(topOnly) =>
+                                            update({
+                                                topOnly: topOnly || undefined,
+                                            })
+                                        }
+                                    />
+                                )}
                             </div>
                         );
                     })}
@@ -169,6 +208,25 @@ const ProgramFields = ({ program, onChange }: ProgramFieldsProps) => {
                             ))}
                         </SelectContent>
                     </Select>
+                    {program.slide.type === "results" && (
+                        <TopOnlyField
+                            id="pinned-results-top-only"
+                            checked={program.slide.topOnly === true}
+                            onChange={(topOnly) =>
+                                onChange({
+                                    kind: "pinned",
+                                    slide: {
+                                        type: "results",
+                                        roundId:
+                                            "roundId" in program.slide
+                                                ? program.slide.roundId
+                                                : "",
+                                        topOnly: topOnly || undefined,
+                                    },
+                                })
+                            }
+                        />
+                    )}
                     {program.slide.type !== "live" && (
                         <Select
                             value={program.slide.roundId}
