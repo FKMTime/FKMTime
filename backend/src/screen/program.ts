@@ -1,8 +1,19 @@
 import { BadRequestException } from '@nestjs/common';
 
 /** The slides a screen can rotate through or pin (SPEC-022) */
-export const SLIDE_TYPES = ['live', 'results', 'h2h'] as const;
+export const SLIDE_TYPES = [
+  'live',
+  'results',
+  'h2h',
+  'nowNext',
+  'volunteers',
+  'schedule',
+  'startingSoon',
+] as const;
 export type SlideType = (typeof SLIDE_TYPES)[number];
+
+/** Today's TV slides; the others are new and start switched off */
+const DEFAULT_ON: SlideType[] = ['live', 'results', 'h2h'];
 
 export const MIN_SLIDE_SECONDS = 5;
 export const MAX_SLIDE_SECONDS = 300;
@@ -20,7 +31,8 @@ export interface RotationSlide {
 export type PinnedSlide =
   | { type: 'live' }
   | { type: 'results'; roundId: string; topOnly?: boolean }
-  | { type: 'h2h'; roundId: string };
+  | { type: 'h2h'; roundId: string }
+  | { type: 'nowNext' | 'volunteers' | 'schedule' | 'startingSoon' };
 
 /** What a screen shows when no announcement is up */
 export type Program =
@@ -29,12 +41,12 @@ export type Program =
   | { kind: 'message'; text: string; subtitle: string | null }
   | { kind: 'blank' };
 
-/** Today's TV: every slide in turn, 15 seconds each */
+/** Today's TV: its slides in turn, 15 seconds each */
 export const defaultProgram = (): Program => ({
   kind: 'rotation',
   slides: SLIDE_TYPES.map((type) => ({
     type,
-    enabled: true,
+    enabled: DEFAULT_ON.includes(type),
     seconds: DEFAULT_SLIDE_SECONDS,
   })),
 });
@@ -77,13 +89,11 @@ const topOnly = (
 const pinnedSlide = (value: unknown): PinnedSlide => {
   if (!isRecord(value)) return fail('Pick a slide to pin');
   const type = slideType(value.type);
-  if (type === 'live') return { type };
   if (type === 'h2h') return { type, roundId: roundId(value.roundId) };
-  return {
-    type,
-    roundId: roundId(value.roundId),
-    ...topOnly(type, value),
-  };
+  if (type === 'results') {
+    return { type, roundId: roundId(value.roundId), ...topOnly(type, value) };
+  }
+  return { type };
 };
 
 /**

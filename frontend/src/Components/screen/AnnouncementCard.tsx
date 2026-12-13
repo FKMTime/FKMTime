@@ -214,4 +214,26 @@ const AnnouncementCard = ({
     </section>
 );
 
+/**
+ * The "starting soon" card kept up as a slide, for a screen by the waiting
+ * area (SPEC-022). It covers the stage like the card does, but isn't an
+ * alert: nothing new came up.
+ */
+export const StartingSoonSlide = ({
+    announcement,
+    now,
+}: AnnouncementCardProps) => (
+    <section
+        aria-label="Starting soon"
+        className="absolute inset-0 z-10 flex flex-col bg-background"
+    >
+        <div
+            aria-hidden
+            className="h-3 shrink-0"
+            style={{ backgroundColor: announcement.roomColor }}
+        />
+        <GroupNextCard announcement={announcement} now={now} />
+    </section>
+);
+
 export default AnnouncementCard;

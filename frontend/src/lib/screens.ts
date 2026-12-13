@@ -9,14 +9,35 @@ import { backendQuery, backendRequest } from "./request";
 
 export const SCREEN_TOKEN_KEY = "fkmtime-screen-token";
 
-export const SLIDE_TYPES = ["live", "results", "h2h"] as const;
+export const SLIDE_TYPES = [
+    "live",
+    "results",
+    "h2h",
+    "nowNext",
+    "volunteers",
+    "schedule",
+    "startingSoon",
+] as const;
 export type SlideType = (typeof SLIDE_TYPES)[number];
 
 export const SLIDE_LABELS: Record<SlideType, string> = {
     live: "Live solving",
     results: "Results",
     h2h: "Head-to-head",
+    nowNext: "Now and next",
+    volunteers: "Missing volunteers",
+    schedule: "Schedule",
+    startingSoon: "Next group starting soon",
 };
+
+/** Today's TV slides; the others are new and start switched off */
+const DEFAULT_ON: SlideType[] = ["live", "results", "h2h"];
+
+/** Slides that follow one round, so pinning one asks which */
+export const ROUND_SLIDES: SlideType[] = ["results", "h2h"];
+
+/** Slides about the whole venue, shown as they are */
+export type VenueSlideType = Exclude<SlideType, "live" | "results" | "h2h">;
 
 export const MIN_SLIDE_SECONDS = 5;
 export const MAX_SLIDE_SECONDS = 300;
@@ -32,7 +53,8 @@ export interface RotationSlide {
 export type PinnedSlide =
     | { type: "live" }
     | { type: "results"; roundId: string; topOnly?: boolean }
-    | { type: "h2h"; roundId: string };
+    | { type: "h2h"; roundId: string }
+    | { type: VenueSlideType };
 
 export type Program =
     | { kind: "rotation"; slides: RotationSlide[] }
@@ -42,7 +64,11 @@ export type Program =
 
 export const defaultProgram = (): Program => ({
     kind: "rotation",
-    slides: SLIDE_TYPES.map((type) => ({ type, enabled: true, seconds: 15 })),
+    slides: SLIDE_TYPES.map((type) => ({
+        type,
+        enabled: DEFAULT_ON.includes(type),
+        seconds: 15,
+    })),
 });
 
 export type ScreenTheme = "light" | "dark";
@@ -65,6 +91,7 @@ export interface ScreenShowing {
         | "live"
         | "results"
         | "h2h"
+        | VenueSlideType
         | "message"
         | "blank"
         | "identify"
@@ -158,17 +185,17 @@ export const sendScreenCommand = (id: string, kind: ScreenCommand) =>
 
 /** The slide types a TV slide belongs to */
 export const slideType = (slide: TvSlide): SlideType =>
-    slide.type === "live"
-        ? "live"
-        : slide.type === "results"
-          ? "results"
-          : "h2h";
+    slide.type === "h2hBracket" || slide.type === "h2hMatch"
+        ? "h2h"
+        : slide.type;
 
 interface SlideContext {
     /** Every slide the TV would rotate through on its own */
     all: TvSlide[];
     h2hRounds: TvH2hRound[];
     livePages: number;
+    /** The venue slides that have something to show now */
+    venue?: VenueSlideType[];
 }
 
 /**
@@ -178,20 +205,27 @@ interface SlideContext {
  */
 export const programSlides = (
     program: Program,
-    { all, h2hRounds, livePages }: SlideContext
+    { all, h2hRounds, livePages, venue = [] }: SlideContext
 ): TvSlide[] => {
     switch (program.kind) {
         case "rotation": {
             const enabled = new Set(
                 program.slides.filter((s) => s.enabled).map((s) => s.type)
             );
-            const slides = all.filter((slide) => enabled.has(slideType(slide)));
+            const slides = [
+                ...all.filter((slide) => enabled.has(slideType(slide))),
+                ...venue
+                    .filter((type) => enabled.has(type))
+                    .map((type) => ({ type })),
+            ];
             return slides.length > 0 ? slides : getLiveSlides(livePages);
         }
         case "pinned": {
             const { slide } = program;
             if (slide.type === "live") return getLiveSlides(livePages);
             if (slide.type === "results") return [slide];
+            // Pinned, a venue slide stays up even with nothing to show
+            if (slide.type !== "h2h") return [slide];
             const round = h2hRounds.find((r) => r.roundId === slide.roundId);
             const playing = round?.playingMatchNumbers ?? [];
             return playing.length > 0
@@ -216,6 +250,12 @@ export const slideDuration = (program: Program, slide: TvSlide) => {
     return seconds ? seconds * 1000 : TV_SLIDE_MS;
 };
 
+/** Whether a program shows a slide type, switched on or pinned */
+export const usesSlide = (program: Program, type: SlideType) =>
+    program.kind === "rotation"
+        ? program.slides.some((s) => s.type === type && s.enabled)
+        : program.kind === "pinned" && program.slide.type === type;
+
 /** Whether the program keeps the results slide to its first page */
 export const resultsTopOnly = (program: Program) => {
     if (program.kind === "rotation") {
@@ -238,9 +278,9 @@ export const pinnedH2hRoundId = (program: Program) =>
 
 /** What a TV slide is, as the screen reports it */
 export const slideShowing = (slide: TvSlide): ScreenShowing =>
-    slide.type === "live"
-        ? { kind: "live" }
-        : { kind: slideType(slide), roundId: slide.roundId };
+    "roundId" in slide
+        ? { kind: slideType(slide), roundId: slide.roundId }
+        : { kind: slideType(slide) };
 
 /** One line saying what a program shows, for the screen list */
 export const describeProgram = (program: Program) => {
@@ -254,7 +294,9 @@ export const describeProgram = (program: Program) => {
         case "pinned":
             return program.slide.type === "live"
                 ? "Live solving only"
-                : `${SLIDE_LABELS[program.slide.type]}: ${activityCodeToName(program.slide.roundId)}`;
+                : "roundId" in program.slide
+                  ? `${SLIDE_LABELS[program.slide.type]}: ${activityCodeToName(program.slide.roundId)}`
+                  : `${SLIDE_LABELS[program.slide.type]} only`;
         case "message":
             return `Message: ${program.text}`;
         case "blank":
@@ -267,6 +309,11 @@ export const describeShowing = (showing: ScreenShowing) => {
     switch (showing.kind) {
         case "live":
             return "Live solving";
+        case "nowNext":
+        case "volunteers":
+        case "schedule":
+        case "startingSoon":
+            return SLIDE_LABELS[showing.kind];
         case "results":
         case "h2h":
             return showing.roundId

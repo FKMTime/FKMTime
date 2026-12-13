@@ -15,8 +15,30 @@ describe('parseProgram', () => {
         { type: 'live', enabled: false, seconds: 15 },
         { type: 'results', enabled: true, seconds: 30 },
         { type: 'h2h', enabled: false, seconds: 15 },
+        { type: 'nowNext', enabled: false, seconds: 15 },
+        { type: 'volunteers', enabled: false, seconds: 15 },
+        { type: 'schedule', enabled: false, seconds: 15 },
+        { type: 'startingSoon', enabled: false, seconds: 15 },
       ],
     });
+  });
+
+  it('pins the new slides without a round', () => {
+    for (const type of ['nowNext', 'volunteers', 'schedule', 'startingSoon']) {
+      expect(
+        parseProgram({ kind: 'pinned', slide: { type, roundId: '333-r1' } }),
+      ).toEqual({ kind: 'pinned', slide: { type } });
+    }
+  });
+
+  it("keeps today's slides on by default and the new ones off", () => {
+    const program = defaultProgram();
+    expect(program.kind === 'rotation' && program.slides).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ type: 'live', enabled: true }),
+        expect.objectContaining({ type: 'schedule', enabled: false }),
+      ]),
+    );
   });
 
   it('refuses a rotation with nothing switched on', () => {
@@ -71,6 +93,10 @@ describe('parseProgram', () => {
         { type: 'live', enabled: true, seconds: 15 },
         { type: 'results', enabled: true, seconds: 15, topOnly: true },
         { type: 'h2h', enabled: false, seconds: 15 },
+        { type: 'nowNext', enabled: false, seconds: 15 },
+        { type: 'volunteers', enabled: false, seconds: 15 },
+        { type: 'schedule', enabled: false, seconds: 15 },
+        { type: 'startingSoon', enabled: false, seconds: 15 },
       ],
     });
     expect(

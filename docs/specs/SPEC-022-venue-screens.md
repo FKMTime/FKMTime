@@ -1,6 +1,6 @@
 # SPEC-022: Venue screens controlled from the panel
 
-- **Status:** Accepted
+- **Status:** Implemented
 - **Author:** maxidragon
 - **Created:** 2026-12-13
 - **Related:** [SPEC-017](SPEC-017-live-solving-forecast-and-records.md) (live solving on the TV),
@@ -135,7 +135,8 @@ The slide types are today's slides, a redesigned results slide, and three new on
 - **Results** (redesigned, see below).
 - **Head-to-head.** The bracket or the match, as today.
 - **Now and next** (new). For each room: the group running, the next group, and its
-  estimated start from the schedule plus the room's current delay. Example: "Main hall: 3x3x3
+  estimated start from the schedule plus the room's current delay (how far the group
+  running is past its scheduled end). Example: "Main hall: 3x3x3
   R1 group 3 now, group 4 at about 14:20".
 - **Missing volunteers** (new). The volunteers assigned to the group running in the
   screen's room who haven't shown up yet, in one column per assignment: judges (with their station),
@@ -147,11 +148,19 @@ The slide types are today's slides, a redesigned results slide, and three new on
   (`result.service.ts`), and anyone drops off when they are marked present on the
   Attendance page. That needs one new socket event, `attendanceUpdated`, so the slide
   refetches. With nobody missing, a rotation skips the slide and a pinned screen shows
-  "All volunteers are here".
+  "All volunteers are here". A paired screen asks for the list itself, at
+  `GET /screen/missing-volunteers` with its token in the `X-Screen-Token` header, so the
+  names aren't public; a screen showing all rooms gets every room's list, and the public TV,
+  which has no token, doesn't offer the slide.
 - **Schedule** (new). The rest of today's schedule, with what is running highlighted.
 - **Next group starting soon** (new). The "starting soon" card from §4, kept up for the
   next group in the screen's room, for a TV by the waiting area. It moves on by itself when
-  that group starts.
+  that group starts. The card shows the default waiting-area line for now, not the
+  competition's own `waitingAreaText`, which only the panel can read.
+
+A new screen's rotation starts with today's three slides (live solving, results,
+head-to-head); the new ones are switched on per screen. Missing volunteers and starting
+soon are skipped while there's nothing to show.
 
 The rotation keeps today's 15 seconds as its default. Each slide in a screen's rotation can
 be switched off and given its own duration.

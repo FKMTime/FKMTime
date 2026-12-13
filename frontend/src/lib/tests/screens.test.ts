@@ -7,7 +7,9 @@ import {
     offlineFor,
     Program,
     programSlides,
+    SLIDE_TYPES,
     slideDuration,
+    usesSlide,
 } from "../screens";
 
 const all: TvSlide[] = [
@@ -18,7 +20,7 @@ const all: TvSlide[] = [
 
 const rotation = (enabled: string[], seconds = 15): Program => ({
     kind: "rotation",
-    slides: (["live", "results", "h2h"] as const).map((type) => ({
+    slides: SLIDE_TYPES.map((type) => ({
         type,
         enabled: enabled.includes(type),
         seconds,
@@ -26,6 +28,35 @@ const rotation = (enabled: string[], seconds = 15): Program => ({
 });
 
 describe("programSlides", () => {
+    it("adds the venue slides switched on that have something to show", () => {
+        expect(
+            programSlides(rotation(["results", "schedule", "volunteers"]), {
+                all,
+                h2hRounds: [],
+                livePages: 1,
+                venue: ["schedule", "nowNext"],
+            })
+        ).toEqual([
+            { type: "results", roundId: "222-r1" },
+            { type: "schedule" },
+        ]);
+    });
+
+    it("keeps a pinned venue slide up with nothing to show", () => {
+        expect(
+            programSlides(
+                { kind: "pinned", slide: { type: "volunteers" } },
+                { all, h2hRounds: [], livePages: 1, venue: [] }
+            )
+        ).toEqual([{ type: "volunteers" }]);
+        expect(
+            usesSlide(
+                { kind: "pinned", slide: { type: "volunteers" } },
+                "volunteers"
+            )
+        ).toBe(true);
+    });
+
     it("keeps the slides a rotation has switched on", () => {
         expect(
             programSlides(rotation(["results"]), {
@@ -114,7 +145,15 @@ describe("describeProgram", () => {
         expect(describeProgram(rotation(["live", "results"]))).toBe(
             "Live solving, Results"
         );
-        expect(describeProgram(defaultProgram())).toBe("All slides in turn");
+        expect(describeProgram(defaultProgram())).toBe(
+            "Live solving, Results, Head-to-head"
+        );
+        expect(describeProgram(rotation([...SLIDE_TYPES]))).toBe(
+            "All slides in turn"
+        );
+        expect(
+            describeProgram({ kind: "pinned", slide: { type: "schedule" } })
+        ).toBe("Schedule only");
     });
 });
 
