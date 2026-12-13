@@ -21,11 +21,14 @@ import {
 } from "@/lib/announcements";
 import { Room } from "@/lib/interfaces";
 import { roomsQuery } from "@/lib/rooms";
+import { scenesQuery } from "@/lib/scenes";
 import { screensQuery, ScreenView } from "@/lib/screens";
 
 import ActiveAnnouncements from "./Components/ActiveAnnouncements";
 import AnnouncementSettingsModal from "./Components/AnnouncementSettingsModal";
 import AnnounceModal from "./Components/AnnounceModal";
+import SceneBar from "./Components/SceneBar";
+import ScenePrompt from "./Components/ScenePrompt";
 import ScreenCard from "./Components/ScreenCard";
 import ScreenModal from "./Components/ScreenModal";
 
@@ -98,13 +101,15 @@ const CallNextGroupButton = ({ rooms }: { rooms: Room[] }) => {
 
 /**
  * The venue's TVs (SPEC-022): add one with the code it shows, pick what
- * each one shows, and put announcements over them
+ * each one shows or switch them all with a scene, and put announcements
+ * over them
  */
 const Screens = () => {
     const { data, isError, refetch } = useLiveQuery(screensQuery);
     const { data: rooms = [] } = useLiveQuery(roomsQuery);
     const { data: announcements = [] } = useLiveQuery(announcementsQuery);
     const { data: settings } = useLiveQuery(announcementSettingsQuery);
+    const { data: scenes } = useLiveQuery(scenesQuery);
     const [editing, setEditing] = useState<Editing>(null);
     const [dialog, setDialog] = useState<"announce" | "settings" | null>(null);
     const [now, setNow] = useState(() => Date.now());
@@ -114,6 +119,7 @@ const Screens = () => {
             screensUpdated: [screensQuery.key],
             announcementsUpdated: [announcementsQuery.key],
             announcementSettingsUpdated: [announcementSettingsQuery.key],
+            scenesUpdated: [scenesQuery.key],
         },
     });
 
@@ -132,9 +138,15 @@ const Screens = () => {
     }
 
     const screenUrl = `${window.location.origin}/screen`;
+    const activeScene =
+        scenes?.scenes.find((scene) => scene.id === scenes.activeSceneId) ??
+        null;
 
     return (
         <div className="flex flex-col gap-4">
+            <ScenePrompt />
+            {scenes && <SceneBar list={scenes} screens={data.screens} />}
+
             <div className="flex flex-wrap gap-2">
                 <Button onClick={() => setDialog("announce")}>
                     <Megaphone />
@@ -195,6 +207,7 @@ const Screens = () => {
                         <ScreenCard
                             key={screen.id}
                             screen={screen}
+                            activeScene={activeScene}
                             now={now}
                             onEdit={(target, only) =>
                                 setEditing({ screen: target, only })

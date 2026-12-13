@@ -17,6 +17,7 @@ const tv = (changes: Partial<ScreenView> = {}): ScreenView => ({
     soundEnabled: false,
     volume: 70,
     announcements: true,
+    sceneOverride: false,
     online: true,
     lastSeenAt: null,
     status: null,
