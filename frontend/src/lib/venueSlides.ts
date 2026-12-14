@@ -163,20 +163,26 @@ export interface MissingInGroup {
     }[];
 }
 
-/** GET /screen/missing-volunteers, with the screen's own token */
+/** What a paired screen asks for with its own token, not a sign-in */
+const fetchAsScreen = async <T>(path: string): Promise<T> => {
+    const headers = new Headers();
+    const token = localStorage.getItem(SCREEN_TOKEN_KEY);
+    if (token) headers.append("X-Screen-Token", token);
+    const response = await fetch(`${BACKEND_ORIGIN}${path}`, { headers });
+    if (!response.ok) throw new QueryError(response.status);
+    return await response.json();
+};
+
+/** GET /screen/missing-volunteers */
 export const missingVolunteersQuery: Query<{ groups: MissingInGroup[] }> = {
     key: "screen/missing-volunteers",
-    fetch: async () => {
-        const headers = new Headers();
-        const token = localStorage.getItem(SCREEN_TOKEN_KEY);
-        if (token) headers.append("X-Screen-Token", token);
-        const response = await fetch(
-            `${BACKEND_ORIGIN}/screen/missing-volunteers`,
-            { headers }
-        );
-        if (!response.ok) throw new QueryError(response.status);
-        return await response.json();
-    },
+    fetch: () => fetchAsScreen("/screen/missing-volunteers"),
+};
+
+/** GET /screen/waiting-area: the line under a "starting soon" card */
+export const waitingAreaQuery: Query<{ text: string }> = {
+    key: "screen/waiting-area",
+    fetch: () => fetchAsScreen("/screen/waiting-area"),
 };
 
 /** How many of the groups' volunteers are missing */

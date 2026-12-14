@@ -55,6 +55,7 @@ import {
     missingVolunteersQuery,
     restOfToday,
     roomNowNext,
+    waitingAreaQuery,
 } from "@/lib/venueSlides";
 
 import { getH2hRoundIds } from "../../Pages/Public/publicNavigation";
@@ -233,6 +234,12 @@ const ScreenStage = ({
         enabled: showsVolunteers,
         refetchInterval: ROOMS_REFRESH_MS,
     });
+    // The competition's own waiting-area line; the default without a token
+    const { data: waitingArea } = useLiveQuery(waitingAreaQuery, {
+        enabled: !!screenId && usesSlide(program, "startingSoon"),
+        refetchInterval: ROOMS_REFRESH_MS,
+    });
+    const instruction = waitingArea?.text ?? null;
     const soon = nowNext.find((r) => r.next);
     const startingSoon = useMemo(
         () =>
@@ -247,9 +254,10 @@ const ScreenStage = ({
                       competitors: [],
                       next: null,
                       createdAt: soon.next.startTime,
+                      instruction,
                   }
                 : null,
-        [soon]
+        [soon, instruction]
     );
     const venue = useMemo(() => {
         const has: Record<VenueSlideType, boolean> = {

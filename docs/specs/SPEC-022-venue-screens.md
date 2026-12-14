@@ -155,8 +155,9 @@ The slide types are today's slides, a redesigned results slide, and three new on
 - **Schedule** (new). The rest of today's schedule, with what is running highlighted.
 - **Next group starting soon** (new). The "starting soon" card from §4, kept up for the
   next group in the screen's room, for a TV by the waiting area. It moves on by itself when
-  that group starts. The card shows the default waiting-area line for now, not the
-  competition's own `waitingAreaText`, which only the panel can read.
+  that group starts. A paired screen reads the competition's own waiting-area line from
+  `GET /screen/waiting-area` with its token, like the group cards carry it; the public
+  TV shows the default line.
 
 A new screen's rotation starts with today's three slides (live solving, results,
 head-to-head); the new ones are switched on per screen. Missing volunteers and starting
