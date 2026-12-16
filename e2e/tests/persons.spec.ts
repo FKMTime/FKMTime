@@ -28,27 +28,28 @@ const openRowMenu = async (page: Page, name: string) => {
 test.describe("persons list as a delegate", () => {
     signedInAs("delegate");
 
-    test("lists, paginates and resizes pages", async ({ page, api }) => {
+    test("lists and loads more persons on scroll", async ({ page, api }) => {
         const total = (await getAllPersons(api)).length;
         await page.goto("/persons");
         await expect(page.getByText(`${total} persons`)).toBeVisible();
         await expect(
             page.getByRole("tab", { name: `All persons ${total}` })
         ).toBeVisible();
-        // header row + 10 people
-        await expect(personsTable(page).getByRole("row")).toHaveCount(11);
-
-        await page.getByRole("button", { name: "Next page" }).click();
-        await expect(personsTable(page).getByRole("row")).toHaveCount(11);
-        await page.getByRole("button", { name: "Last page" }).click();
+        // header row + the first 25 people
         await expect(personsTable(page).getByRole("row")).toHaveCount(
-            (total % 10 || 10) + 1
+            Math.min(total, 25) + 1
         );
 
-        await page.getByRole("combobox", { name: "Persons per page" }).click();
-        await page.getByRole("option", { name: "50 per page" }).click();
+        // Scrolling to the end of the list loads the rest, 25 at a time
+        const rows = personsTable(page).getByRole("row");
+        const more = page.getByRole("button", { name: /Show more|Loading/ });
+        while (await more.isVisible()) {
+            const shown = await rows.count();
+            await more.scrollIntoViewIfNeeded();
+            await expect.poll(() => rows.count()).toBeGreaterThan(shown);
+        }
         await expect(personsTable(page).getByRole("row")).toHaveCount(
-            Math.min(total, 50) + 1
+            total + 1
         );
     });
 

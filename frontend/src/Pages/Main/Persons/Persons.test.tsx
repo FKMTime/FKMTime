@@ -5,7 +5,7 @@ import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { competitionAtom } from "@/lib/atoms";
-import { Competition } from "@/lib/interfaces";
+import { Competition, Person } from "@/lib/interfaces";
 import { firstPersonsPageQuery } from "@/lib/persons";
 import { clearQueryCache } from "@/lib/queryCache";
 import { renderWithQueryClient } from "@/test/queryClient";
@@ -14,19 +14,20 @@ import Persons from "./Persons";
 
 const { firstPage, pages } = vi.hoisted(() => ({
     firstPage: {
-        key: "person?page=1&pageSize=10",
+        key: "person?page=1&pageSize=25",
         fetch: vi.fn(() => Promise.resolve({ data: [], count: 0 })),
     },
     pages: new Map<string, { key: string; fetch: () => Promise<object> }>(),
 }));
 
 vi.mock("@/lib/persons", () => ({
+    PERSONS_PAGE_SIZE: 25,
     firstPersonsPageQuery: firstPage,
     // One stable query per page and set of filters, like the real one
     personsPageQuery: (params: Record<string, unknown>) => {
         const isFirstPage =
             params.page === 1 &&
-            params.pageSize === 10 &&
+            params.pageSize === 25 &&
             !params.search &&
             !params.registrantId &&
             !params.cardId &&
@@ -109,5 +110,46 @@ describe("Persons loading", () => {
         expect(screen.getByRole("tab", { name: /Assign cards/ })).toBeTruthy();
         expect(screen.getByLabelText("Search persons")).toBeTruthy();
         expect(await screen.findByLabelText("Loading persons")).toBeTruthy();
+    });
+});
+
+describe("Persons infinite scroll", () => {
+    const person = (n: number) =>
+        ({
+            id: `person-${n}`,
+            name: `Person ${n}`,
+            registrantId: n,
+            countryIso2: "PL",
+            gender: "m",
+        }) as Person;
+
+    it("loads the next rows after the ones shown and stops at the end", async () => {
+        const all = Array.from({ length: 30 }, (_, i) => person(i + 1));
+        vi.mocked(firstPersonsPageQuery.fetch).mockResolvedValue({
+            data: all.slice(0, 25),
+            count: 30,
+        });
+        const next = {
+            key: JSON.stringify({ page: 1, pageSize: 50 }),
+            fetch: () => Promise.resolve({ data: all, count: 30 }),
+        };
+        pages.set(
+            JSON.stringify({
+                page: 1,
+                pageSize: 50,
+                onlyNewcomers: false,
+                onlyNotCheckedIn: false,
+            }),
+            next
+        );
+        renderAt(1280);
+
+        expect(await screen.findByText("Showing 25 of 30")).toBeTruthy();
+        await userEvent.click(
+            screen.getByRole("button", { name: "Show more" })
+        );
+
+        expect(await screen.findAllByText("Person 30")).not.toHaveLength(0);
+        expect(screen.queryByRole("button", { name: "Show more" })).toBeNull();
     });
 });

@@ -2,7 +2,6 @@ import { useAtomValue } from "jotai";
 import { SlidersHorizontal, UserPlus } from "lucide-react";
 import { useState } from "react";
 
-import Pagination from "@/Components/Pagination";
 import EmptyState from "@/Components/shared/EmptyState";
 import RequestError from "@/Components/shared/RequestError";
 import SearchInput from "@/Components/shared/SearchInput";
@@ -11,27 +10,20 @@ import ToggleChip from "@/Components/shared/ToggleChip";
 import { Button } from "@/Components/ui/button";
 import { Input } from "@/Components/ui/input";
 import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from "@/Components/ui/select";
-import {
     Sheet,
     SheetContent,
     SheetHeader,
     SheetTitle,
 } from "@/Components/ui/sheet";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
+import { useInfiniteScroll } from "@/hooks/useInfiniteScroll";
 import { useLiveQuery } from "@/hooks/useLiveQuery";
 import { useIsMobile } from "@/hooks/useMobile";
 import { competitionAtom } from "@/lib/atoms";
 import { Person } from "@/lib/interfaces";
 import { isOrganizerOrDelegate } from "@/lib/permissions";
-import { personsPageQuery } from "@/lib/persons";
+import { PERSONS_PAGE_SIZE, personsPageQuery } from "@/lib/persons";
 import { LIVE_MAX_AGE } from "@/lib/queryCache";
-import { calculateTotalPages } from "@/lib/utils";
 
 import AddPersonModal from "./Components/AddPersonModal";
 import AssignCardModal from "./Components/AssignCardModal";
@@ -62,8 +54,8 @@ const Persons = () => {
         onlyNewcomers: false,
         onlyNotCheckedIn: false,
     });
-    const [page, setPage] = useState(1);
-    const [pageSize, setPageSize] = useState(10);
+    // Rows asked for; scrolling to the end asks for one page more
+    const [limit, setLimit] = useState(PERSONS_PAGE_SIZE);
     const [refreshKey, setRefreshKey] = useState(0);
     const [isAddOpen, setIsAddOpen] = useState(false);
     const [dialog, setDialog] = useState<{
@@ -73,15 +65,17 @@ const Persons = () => {
 
     const setFilter = <K extends keyof Filters>(key: K, value: Filters[K]) => {
         setFilters((current) => ({ ...current, [key]: value }));
-        setPage(1);
+        setLimit(PERSONS_PAGE_SIZE);
     };
 
     const registrantId = parseInt(filters.registrantId);
     // Typing waits until it pauses; the first load doesn't wait
     const params = useDebouncedValue(
         JSON.stringify({
-            page,
-            pageSize,
+            // All rows so far in one request, so a refresh keeps them in
+            // step and a person can't move between two pages and show twice
+            page: 1,
+            pageSize: limit,
             search: filters.search || undefined,
             registrantId: Number.isNaN(registrantId) ? undefined : registrantId,
             cardId: filters.cardId || undefined,
@@ -91,13 +85,27 @@ const Persons = () => {
         SEARCH_DEBOUNCE_MS
     );
     // The first page the Assign cards tab loaded moments ago shows at once,
-    // and the last page stays while the next one loads
-    const { data, isError, refetch } = useLiveQuery(
+    // and the rows shown stay while more load
+    const { data, isError, isPreviousData, refetch } = useLiveQuery(
         personsPageQuery(JSON.parse(params)),
         { maxAge: LIVE_MAX_AGE, keepPreviousData: true }
     );
     const persons = data?.data ?? null;
     const count = data?.count ?? 0;
+    const isLoadingMore = isPreviousData;
+    const hasMore = !!persons && persons.length < count;
+    const loadMoreRef = useInfiniteScroll<HTMLDivElement>({
+        onLoadMore: () =>
+            setLimit((current) =>
+                // Not past what the rows shown asked for: a debounced
+                // request still on its way counts as loading
+                persons && persons.length >= current
+                    ? current + PERSONS_PAGE_SIZE
+                    : current
+            ),
+        hasMore: hasMore && !isLoadingMore,
+        itemCount: persons?.length ?? 0,
+    });
 
     if (!competition) return <SectionLoading label="Loading persons" />;
 
@@ -109,7 +117,6 @@ const Persons = () => {
         setDialog(null);
         refresh();
     };
-    const totalPages = calculateTotalPages(count, pageSize);
 
     const activeFilterCount = [
         filters.registrantId,
@@ -223,36 +230,23 @@ const Persons = () => {
                 />
             )}
 
-            {count > 10 && (
-                <div className="flex flex-col items-center justify-between gap-3 sm:flex-row">
-                    <Select
-                        value={pageSize.toString()}
-                        onValueChange={(value) => {
-                            setPageSize(parseInt(value));
-                            setPage(1);
-                        }}
+            {hasMore && (
+                <div
+                    ref={loadMoreRef}
+                    className="flex flex-col items-center gap-2 py-2"
+                >
+                    <span className="text-sm text-muted-foreground">
+                        Showing {persons.length} of {count}
+                    </span>
+                    <Button
+                        variant="outline"
+                        disabled={isLoadingMore}
+                        onClick={() =>
+                            setLimit(persons.length + PERSONS_PAGE_SIZE)
+                        }
                     >
-                        <SelectTrigger
-                            className="w-36"
-                            aria-label="Persons per page"
-                        >
-                            <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                            {[10, 25, 50].map((size) => (
-                                <SelectItem key={size} value={size.toString()}>
-                                    {size} per page
-                                </SelectItem>
-                            ))}
-                        </SelectContent>
-                    </Select>
-                    {totalPages > 1 && (
-                        <Pagination
-                            page={page}
-                            totalPages={totalPages}
-                            handlePageChange={setPage}
-                        />
-                    )}
+                        {isLoadingMore ? "Loading…" : "Show more"}
+                    </Button>
                 </div>
             )}
 
@@ -314,7 +308,7 @@ const Persons = () => {
                                     onlyNewcomers: false,
                                     onlyNotCheckedIn: false,
                                 }));
-                                setPage(1);
+                                setLimit(PERSONS_PAGE_SIZE);
                             }}
                         >
                             Clear

@@ -33,7 +33,7 @@ vi.mock("@/lib/persons", () => ({
         return query;
     },
     firstPersonsPageQuery: {
-        key: "person?page=1&pageSize=10",
+        key: "person?page=1&pageSize=25",
         fetch: () => new Promise(() => {}),
     },
     assignCard: vi.fn(() => Promise.resolve(200)),
