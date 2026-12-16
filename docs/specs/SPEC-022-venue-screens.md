@@ -232,7 +232,8 @@ There is a new page, *Screens*, next to *Devices*, for the roles that can change
   Round 1"), as a slide drawn small is unreadable at that size. It costs no video.
 - **Per-screen actions.** Change the program, pin a slide, send a message, **Identify**,
   **Reload**, **Test sound**, Edit (name, room, theme, sound on or off, volume) and Remove.
-  Identify shows the screen's name, full screen, on the TV for 10 seconds.
+  Identify shows the screen's name, full screen, on the TV for 10 seconds; pressing it again
+  while the name is up takes it off.
 - **Announce.** One button at the top of the page. It opens a dialog: text, subtitle,
   which screens (every screen, a room's, or chosen ones), chime on or off, and how long it
   stays up ("20 s", "10 min", "until cleared"). A few presets fill the text: lunch break,
@@ -411,7 +412,7 @@ Socket protocol, in `app.gateway.ts`:
 | `screenPairing` | server → screen | `{ code, expiresAt }` |
 | `screenPaired` | server → screen | `{ token, screen }` |
 | `screenProgram` | server → screen | the screen's settings and program, sent on join and on every change |
-| `screenCommand` | server → screen | `{ kind: "identify" \| "reload" \| "testSound" }` |
+| `screenCommand` | server → screen | `{ kind: "identify" \| "hideName" \| "reload" \| "testSound" }` |
 | `announcement` | server → screens | an `Announcement`. Also sent to the public `LiveSolving` room for unmanaged TVs |
 | `announcementCleared` | server → screens | `{ id }` |
 | `announcementsUpdated`, `announcementSettingsUpdated` | server → panel `screens` room | no payload: the panel refetches the messages up now, or the settings |

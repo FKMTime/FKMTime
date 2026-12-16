@@ -13,7 +13,12 @@ import {
 } from 'class-validator';
 
 export const SCREEN_THEMES = ['light', 'dark'] as const;
-export const SCREEN_COMMANDS = ['identify', 'reload', 'testSound'] as const;
+export const SCREEN_COMMANDS = [
+  'identify',
+  'hideName',
+  'reload',
+  'testSound',
+] as const;
 export type ScreenCommand = (typeof SCREEN_COMMANDS)[number];
 
 export class UpdateScreenDto {

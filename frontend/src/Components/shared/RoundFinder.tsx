@@ -37,6 +37,8 @@ const RoundFinder = ({
     className,
 }: RoundFinderProps) => {
     const [isOpen, setIsOpen] = useState(false);
+    // In a dialog, which scrolls and so would clip it, it stays inside
+    const [boundary, setBoundary] = useState<Element | null>(null);
 
     const pick = (roundId: string) => {
         setIsOpen(false);
@@ -54,6 +56,9 @@ const RoundFinder = ({
         <Popover open={isOpen} onOpenChange={setIsOpen}>
             <PopoverTrigger asChild>
                 <button
+                    ref={(node) =>
+                        setBoundary(node?.closest("[role=dialog]") ?? null)
+                    }
                     type="button"
                     aria-label={`Find a round, now ${value ? roundName(value) : label}`}
                     className={cn(
@@ -80,6 +85,8 @@ const RoundFinder = ({
             </PopoverTrigger>
             <PopoverContent
                 align="start"
+                collisionBoundary={boundary}
+                collisionPadding={8}
                 className="flex max-h-[min(520px,var(--radix-popover-content-available-height))] w-auto min-w-[380px] flex-col overflow-hidden rounded-mobile-card p-0"
             >
                 <RoundGrid

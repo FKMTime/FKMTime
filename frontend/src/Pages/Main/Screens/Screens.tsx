@@ -32,10 +32,7 @@ import ScenePrompt from "./Components/ScenePrompt";
 import ScreenCard from "./Components/ScreenCard";
 import ScreenModal from "./Components/ScreenModal";
 
-type Editing =
-    | { code: string }
-    | { screen: ScreenView; only?: "program" }
-    | null;
+type Editing = { code: string } | { screen: ScreenView } | null;
 
 /**
  * "Group 4 is starting soon" again, by hand. With more than one room running
@@ -208,10 +205,9 @@ const Screens = () => {
                             key={screen.id}
                             screen={screen}
                             activeScene={activeScene}
+                            rooms={rooms}
                             now={now}
-                            onEdit={(target, only) =>
-                                setEditing({ screen: target, only })
-                            }
+                            onEdit={(target) => setEditing({ screen: target })}
                         />
                     ))}
                 </div>
@@ -236,17 +232,13 @@ const Screens = () => {
             {editing && (
                 <ScreenModal
                     // A fresh form for each screen or code
-                    key={
-                        "code" in editing
-                            ? editing.code
-                            : `${editing.screen.id}-${editing.only ?? ""}`
-                    }
+                    key={"code" in editing ? editing.code : editing.screen.id}
                     isOpen
                     onClose={() => setEditing(null)}
                     rooms={rooms}
                     {...("code" in editing
                         ? { code: editing.code }
-                        : { screen: editing.screen, only: editing.only })}
+                        : { screen: editing.screen })}
                 />
             )}
         </div>

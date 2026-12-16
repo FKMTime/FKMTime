@@ -2,7 +2,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { defaultProgram, ScreenView } from "@/lib/screens";
+import { ScreenView } from "@/lib/screens";
 
 import ScreenModal from "./ScreenModal";
 
@@ -64,22 +64,5 @@ describe("ScreenModal", () => {
         const [code, changes] = addScreen.mock.calls[0];
         expect(code).toBe("K7QD");
         expect(changes).not.toHaveProperty("program");
-    });
-
-    it("edits only what the screen shows from Show…", async () => {
-        render(
-            <ScreenModal
-                isOpen
-                onClose={vi.fn()}
-                rooms={[]}
-                screen={{ ...tv, program: defaultProgram() }}
-                only="program"
-            />
-        );
-        expect(screen.queryByLabelText("Name")).toBeNull();
-        expect(screen.getByText("Slides in turn")).not.toBeNull();
-
-        await userEvent.click(screen.getByRole("button", { name: "Save" }));
-        expect(Object.keys(updateScreen.mock.calls[0][1])).toEqual(["program"]);
     });
 });
