@@ -26,10 +26,6 @@ export const getGitCommitValue = () => {
     return import.meta.env.VITE_GIT_COMMIT;
 };
 
-export const calculateTotalPages = (count: number, pageSize: number) => {
-    return Math.ceil(count / pageSize);
-};
-
 export const shortRoundName = (roundId: string) => {
     const [eventId, roundNumber] = roundId.split("-r");
     return `${getEventShortName(eventId)} R${roundNumber}`;
