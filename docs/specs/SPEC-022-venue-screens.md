@@ -251,14 +251,16 @@ There is a new page, *Screens*, next to *Devices*, for the roles that can change
 one screen. This is the fine control: pin the final's results on the stage TV, leave the
 others alone.
 
-**Scenes.** A row of scenes sits at the top of the page. A scene is a saved program for every
-screen, and one click applies it. The venue's big transitions take one click each: start of
-day, lunch, finals, awards, end of day. Putting six screens on the lunch break takes 1 tap with a
-scene and 6 without.
+**Scenes.** A **Scenes** button in the page's toolbar, next to Announce, names the scene
+applied last and opens the scenes. They are an extra, not the first thing on the page: most
+changes are one screen or all of them. A scene is a saved program for every screen, and one
+click in the scenes applies it. The venue's big transitions take two clicks each: start of
+day, lunch, finals, awards, end of day. Putting six screens on the lunch break takes 2 taps
+with a scene and 6 without.
 
-- **Which scene is on.** The page marks the scene that was applied last. A screen changed by
-  hand after that shows "Changed from the scene" with **Reset to scene**. The scene itself
-  isn't changed.
+- **Which scene is on.** The Scenes button names the scene that was applied last, and the
+  scenes mark it. A screen changed by hand after that shows "Changed from the scene" with
+  **Reset to scene**. The scene itself isn't changed.
 - **Making a scene.** **Save as scene** takes what every screen is showing now and saves it
   under a name. A scene can also be edited in a sheet: one row per screen, with its program
   in the scene, and one row for **every other screen**. A screen with no program of its own

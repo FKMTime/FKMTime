@@ -27,8 +27,8 @@ import { screensQuery, ScreenView } from "@/lib/screens";
 import ActiveAnnouncements from "./Components/ActiveAnnouncements";
 import AnnouncementSettingsModal from "./Components/AnnouncementSettingsModal";
 import AnnounceModal from "./Components/AnnounceModal";
-import SceneBar from "./Components/SceneBar";
 import ScenePrompt from "./Components/ScenePrompt";
+import ScenesButton from "./Components/ScenesButton";
 import ScreenCard from "./Components/ScreenCard";
 import ScreenModal from "./Components/ScreenModal";
 
@@ -98,8 +98,8 @@ const CallNextGroupButton = ({ rooms }: { rooms: Room[] }) => {
 
 /**
  * The venue's TVs (SPEC-022): add one with the code it shows, pick what
- * each one shows or switch them all with a scene, and put announcements
- * over them
+ * each one shows or switch them all with a scene from the toolbar, and
+ * put announcements over them
  */
 const Screens = () => {
     const { data, isError, refetch } = useLiveQuery(screensQuery);
@@ -142,7 +142,6 @@ const Screens = () => {
     return (
         <div className="flex flex-col gap-4">
             <ScenePrompt />
-            {scenes && <SceneBar list={scenes} screens={data.screens} />}
 
             <div className="flex flex-wrap gap-2">
                 <Button onClick={() => setDialog("announce")}>
@@ -150,6 +149,7 @@ const Screens = () => {
                     Announce
                 </Button>
                 <CallNextGroupButton rooms={rooms} />
+                <ScenesButton list={scenes} screens={data.screens} />
                 <Button
                     variant="ghost"
                     disabled={!settings}
