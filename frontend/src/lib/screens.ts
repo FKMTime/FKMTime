@@ -360,6 +360,16 @@ export const describeProgram = (program: Program) => {
     }
 };
 
+/** The program every screen shows, or null when they differ */
+export const commonProgram = (screens: ScreenView[]): Program | null => {
+    const [first, ...rest] = screens;
+    if (!first) return null;
+    const key = JSON.stringify(first.program);
+    return rest.every((screen) => JSON.stringify(screen.program) === key)
+        ? first.program
+        : null;
+};
+
 /** What a screen shows now, in words, for its thumbnail */
 export const describeShowing = (showing: ScreenShowing) => {
     switch (showing.kind) {

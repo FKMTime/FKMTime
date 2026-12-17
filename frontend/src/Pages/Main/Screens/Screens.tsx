@@ -26,6 +26,7 @@ import { scenesQuery } from "@/lib/scenes";
 import { screensQuery, ScreenView } from "@/lib/screens";
 
 import ActiveAnnouncements from "./Components/ActiveAnnouncements";
+import AllScreensRow from "./Components/AllScreensRow";
 import AnnouncementSettingsModal from "./Components/AnnouncementSettingsModal";
 import AnnounceModal from "./Components/AnnounceModal";
 import SavedMessages from "./Components/SavedMessages";
@@ -205,18 +206,29 @@ const Screens = () => {
             {data.screens.length === 0 ? (
                 <EmptyState>No screens yet</EmptyState>
             ) : (
-                <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,260px),1fr))] gap-3">
-                    {data.screens.map((screen) => (
-                        <ScreenCard
-                            key={screen.id}
-                            screen={screen}
-                            activeScene={activeScene}
+                <>
+                    {data.screens.length > 1 && (
+                        <AllScreensRow
+                            screens={data.screens}
                             rooms={rooms}
                             now={now}
-                            onEdit={(target) => setEditing({ screen: target })}
                         />
-                    ))}
-                </div>
+                    )}
+                    <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,260px),1fr))] gap-3">
+                        {data.screens.map((screen) => (
+                            <ScreenCard
+                                key={screen.id}
+                                screen={screen}
+                                activeScene={activeScene}
+                                rooms={rooms}
+                                now={now}
+                                onEdit={(target) =>
+                                    setEditing({ screen: target })
+                                }
+                            />
+                        ))}
+                    </div>
+                </>
             )}
 
             {dialog === "announce" && (
