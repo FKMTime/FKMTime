@@ -345,4 +345,42 @@ describe('venue screens (e2e, SPEC-022)', () => {
       expect(judges.missing).toEqual([]);
     });
   });
+
+  describe('waiting-area line', () => {
+    const waitingArea = (token?: string) => {
+      const req = request(app.getHttpServer()).get('/screen/waiting-area');
+      return token ? req.set('X-Screen-Token', token) : req;
+    };
+    const setText = async (waitingAreaText: string | null) => {
+      const { body } = await api(adminToken)
+        .get('/announcements/settings')
+        .expect(200);
+      await request(app.getHttpServer())
+        .put('/announcements/settings')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ ...body, waitingAreaText })
+        .expect(200);
+    };
+
+    afterAll(() => setText(null));
+
+    it("gives a paired screen the competition's own line", async () => {
+      await setText('Wait by the blue door, please.');
+      const { token } = await pairScreen();
+      const res = await waitingArea(token).expect(200);
+      expect(res.body).toEqual({ text: 'Wait by the blue door, please.' });
+    });
+
+    it('falls back to the default line', async () => {
+      await setText(null);
+      const { token } = await pairScreen();
+      const res = await waitingArea(token).expect(200);
+      expect(res.body.text).toMatch(/waiting area/);
+    });
+
+    it('needs the token of a paired screen', async () => {
+      await waitingArea().expect(401);
+      await waitingArea('not-a-token').expect(401);
+    });
+  });
 });
