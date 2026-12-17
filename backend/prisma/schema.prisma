@@ -160,6 +160,8 @@ model Competition {
   announcementSeconds             Int                     @default(20) @map("announcement_seconds")
   announceNextGroup               Boolean                 @default(true) @map("announce_next_group")
   waitingAreaText                 String?                 @map("waiting_area_text")
+  /// The scene applied last; null before any or once it's deleted
+  activeSceneId                   String?                 @map("active_scene_id")
 
   @@map("competition")
 }
@@ -209,6 +211,8 @@ model Screen {
   volume        Int       @default(70)
   /// Whether group announcements show over its program
   announcements Boolean   @default(true)
+  /// Changed by hand after the active scene was applied
+  sceneOverride Boolean   @default(false) @map("scene_override")
   /// When it was last connected; for "Offline for 3 min"
   lastSeenAt    DateTime? @map("last_seen_at")
   createdAt     DateTime  @default(now()) @map("created_at")
@@ -234,6 +238,24 @@ model Announcement {
   createdAt DateTime  @default(now()) @map("created_at")
 
   @@map("announcement")
+}
+
+/// A saved program for every screen, applied with one click (SPEC-022)
+model Scene {
+  id               String    @id @default(uuid())
+  name             String
+  /// { [screenId]: Program }; a screen left out gets `otherScreens`
+  programs         Json      @default("{}")
+  /// What every screen not in `programs` shows; null: keep it as is
+  otherScreens     Json?     @map("other_screens")
+  /// WCIF schedule activity whose start asks to apply it
+  activityId       Int?      @map("activity_id")
+  /// When someone applied it or said "Not now" to that question
+  promptAnsweredAt DateTime? @map("prompt_answered_at")
+  sortOrder        Int       @default(0) @map("sort_order")
+  createdAt        DateTime  @default(now()) @map("created_at")
+
+  @@map("scene")
 }
 
 /// A room a stage lead takes attendance in (SPEC-016). A stage lead with no

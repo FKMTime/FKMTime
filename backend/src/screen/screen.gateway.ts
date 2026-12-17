@@ -136,4 +136,9 @@ export class ScreenGateway implements OnGatewayDisconnect {
   announcementSettingsUpdated() {
     this.server.to(SCREENS_ROOM).emit('announcementSettingsUpdated');
   }
+
+  /** The panel refetches the scenes and which one is on */
+  scenesUpdated() {
+    this.server.to(SCREENS_ROOM).emit('scenesUpdated');
+  }
 }

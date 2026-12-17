@@ -7,6 +7,7 @@ import {
     ScanEye,
     Trash2,
     Tv,
+    Undo2,
     Volume2,
     VolumeX,
 } from "lucide-react";
@@ -23,6 +24,7 @@ import {
 } from "@/Components/ui/dropdown-menu";
 import { useConfirm } from "@/hooks/useConfirm";
 import { useToast } from "@/hooks/useToast";
+import { resetScreenToScene, Scene, sceneProgramFor } from "@/lib/scenes";
 import {
     defaultProgram,
     describeProgram,
@@ -38,11 +40,13 @@ import ScreenThumbnail from "./ScreenThumbnail";
 
 interface ScreenCardProps {
     screen: ScreenView;
+    /** The scene applied last, if any */
+    activeScene: Scene | null;
     now: number;
     onEdit: (screen: ScreenView, only?: "program") => void;
 }
 
-const ScreenCard = ({ screen, now, onEdit }: ScreenCardProps) => {
+const ScreenCard = ({ screen, activeScene, now, onEdit }: ScreenCardProps) => {
     const { toast } = useToast();
     const confirm = useConfirm();
 
@@ -74,6 +78,12 @@ const ScreenCard = ({ screen, now, onEdit }: ScreenCardProps) => {
         if (confirmed) report(await removeScreen(screen.id));
     };
 
+    // The scene's program for it, when it was changed by hand since
+    const sceneProgram =
+        activeScene && screen.sceneOverride
+            ? sceneProgramFor(activeScene, screen.id)
+            : null;
+
     const soundBlocked =
         screen.online &&
         screen.soundEnabled &&
@@ -98,6 +108,11 @@ const ScreenCard = ({ screen, now, onEdit }: ScreenCardProps) => {
                         >
                             {screen.online ? "Online" : "Offline"}
                         </StatusBadge>
+                        {sceneProgram && activeScene && (
+                            <StatusBadge tone="neutral">
+                                Changed from {activeScene.name}
+                            </StatusBadge>
+                        )}
                         {soundBlocked && (
                             <StatusBadge tone="warning">
                                 Sound blocked: click the screen once
@@ -138,45 +153,60 @@ const ScreenCard = ({ screen, now, onEdit }: ScreenCardProps) => {
                     ]}
                 />
             </div>
-            <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                    <Button variant="outline" size="sm">
-                        <Tv />
-                        Show…
-                    </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="start">
-                    <DropdownMenuItem
-                        onSelect={() => void show(defaultProgram())}
-                    >
-                        <Layers />
-                        All slides in turn
-                    </DropdownMenuItem>
-                    <DropdownMenuItem
-                        onSelect={() =>
-                            void show({
-                                kind: "pinned",
-                                slide: { type: "live" },
-                            })
+            <div className="flex flex-wrap gap-2">
+                <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                        <Button variant="outline" size="sm">
+                            <Tv />
+                            Show…
+                        </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="start">
+                        <DropdownMenuItem
+                            onSelect={() => void show(defaultProgram())}
+                        >
+                            <Layers />
+                            All slides in turn
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                            onSelect={() =>
+                                void show({
+                                    kind: "pinned",
+                                    slide: { type: "live" },
+                                })
+                            }
+                        >
+                            <Tv />
+                            Live solving only
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                            onSelect={() => void show({ kind: "blank" })}
+                        >
+                            <Clock />
+                            Clock only
+                        </DropdownMenuItem>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem
+                            onSelect={() => onEdit(screen, "program")}
+                        >
+                            <MessageSquareText />A message, a round or other
+                            slides…
+                        </DropdownMenuItem>
+                    </DropdownMenuContent>
+                </DropdownMenu>
+                {sceneProgram && (
+                    <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={async () =>
+                            report(await resetScreenToScene(screen.id))
                         }
                     >
-                        <Tv />
-                        Live solving only
-                    </DropdownMenuItem>
-                    <DropdownMenuItem
-                        onSelect={() => void show({ kind: "blank" })}
-                    >
-                        <Clock />
-                        Clock only
-                    </DropdownMenuItem>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuItem
-                        onSelect={() => onEdit(screen, "program")}
-                    >
-                        <MessageSquareText />A message, a round or other slides…
-                    </DropdownMenuItem>
-                </DropdownMenuContent>
-            </DropdownMenu>
+                        <Undo2 />
+                        Reset to scene
+                    </Button>
+                )}
+            </div>
         </article>
     );
 };

@@ -244,20 +244,28 @@ scene and 6 without.
   isn't changed.
 - **Making a scene.** **Save as scene** takes what every screen is showing now and saves it
   under a name. A scene can also be edited in a sheet: one row per screen, with its program
-  in the scene. A scene can leave a screen out ("Keep as is"), so a "Finals" scene doesn't
-  have to touch the entrance TV.
+  in the scene, and one row for **every other screen**. A screen with no program of its own
+  gets the "every other screen" one; that can be "Keep as is", so a "Finals" scene doesn't
+  have to touch the entrance TV. **Save as scene** gives every screen its own program and
+  keeps every other screen as is.
 - **Defaults.** Every competition starts with one scene, **Competition**: each screen on its
-  rotation. **Lunch break** (a message on every screen, the schedule at the entrance) and
-  **Awards** (results everywhere) are offered as templates, not created on their own.
-- **New screens.** A screen added after a scene was saved is "Keep as is" in that scene
-  until someone edits the scene.
+  rotation (every other screen on the rotation, so new screens get it too). It's created
+  the first time the Screens page loads, and the last scene can't be deleted. **Lunch
+  break** (a message on every screen; the schedule at the entrance comes with the
+  schedule slide) and **Awards** (results everywhere) are offered as templates, not
+  created on their own.
+- **New screens.** A screen added after a scene was saved gets the scene's "every other
+  screen" program, which is "Keep as is" for a saved scene, until someone edits the scene.
 - **Scheduled scenes (optional).** A scene can be tied to a schedule activity from the WCIF
-  (for example, "Lunch break" at the *Lunch* activity). When that activity starts, using the
-  same delay estimate as *Now and next*, the panel asks first and switches nothing on its
+  (for example, "Lunch break" at the *Lunch* activity). When that activity's scheduled start
+  has passed and its room isn't still running a group (a round running late holds the
+  question back), the panel asks first and switches nothing on its
   own: "Lunch starts: apply Lunch break?", with **Apply** and **Not now**. The question
   stays on the Screens page and the Home page until someone answers it. A late-running
   round makes a switch at the wrong moment easy, and a wrong scene on every TV is worse
-  than a few seconds' wait. This is off until someone ties a scene to an activity.
+  than a few seconds' wait. Applying the scene or **Not now** answers it for everyone; it
+  stops asking an hour after the activity's scheduled end. This is off until someone ties a
+  scene to an activity.
   *Decided 2026-12-13: ask first.*
 - **Announcements still win.** An announcement shows over whatever a scene put on the
   screen. A scene never clears an announcement.
@@ -360,11 +368,14 @@ model Announcement {
 }
 
 model Scene {
-  id         String   @id @default(uuid())
-  name       String
-  programs   Json     // { [screenId]: Program }; a screen left out is "Keep as is"
-  activityId Int?     // WCIF schedule activity that applies it, if scheduled
-  sortOrder  Int      @default(0)
+  id               String    @id @default(uuid())
+  name             String
+  programs         Json      // { [screenId]: Program }; a screen left out gets otherScreens
+  otherScreens     Json?     // every other screen; null: "Keep as is"
+  activityId       Int?      // WCIF schedule activity that asks to apply it, if scheduled
+  promptAnsweredAt DateTime? // Apply or Not now, so the question isn't asked again
+  sortOrder        Int       @default(0)
+  createdAt        DateTime  @default(now())
 }
 ```
 
@@ -389,6 +400,7 @@ Socket protocol, in `app.gateway.ts`:
 | `announcementCleared` | server → screens | `{ id }` |
 | `announcementsUpdated`, `announcementSettingsUpdated` | server → panel `screens` room | no payload: the panel refetches the messages up now, or the settings |
 | `screenStatus` | screen → server, on change and after every reconnect | `{ showing: slide, soundAllowed, size }` |
+| `scenesUpdated` | server → panel `screens` room | no payload: the panel refetches `GET /scenes` (the scenes and which one is on) |
 | `screensUpdated` | server → panel `screens` room (`joinScreens`, organisers and delegates) | no payload: the panel refetches `GET /screens`, which has every screen's last status |
 | `attendanceUpdated` | server → screens | a volunteer's attendance changed, so the missing volunteers slide refetches |
 
@@ -404,7 +416,8 @@ public room, so screens move to the new group's slides immediately, not up to 60
 REST, for the panel: `GET/POST/PATCH/DELETE /screens`, `POST /screens/:id/command`,
 `GET /announcements` (public), `POST /announcements`, `POST /announcements/:id/clear`,
 `POST /announcements/next-group` (Call next group), `GET/PUT /announcements/settings`, `GET/POST/PATCH/DELETE /scenes`,
-`POST /scenes/:id/apply`, `POST /scenes/from-current` (Save as scene) and
+`POST /scenes/:id/apply`, `POST /scenes/:id/not-now` (the scheduled question),
+`POST /scenes/from-current` (Save as scene) and
 `POST /screens/:id/reset-to-scene`. Applying a scene writes every screen's program in one
 transaction and sends one `screenProgram` per changed screen.
 

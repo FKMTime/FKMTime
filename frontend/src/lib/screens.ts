@@ -79,6 +79,8 @@ export interface ScreenStatus {
 }
 
 export interface ScreenView extends ScreenSettings {
+    /** Changed by hand after the active scene was applied */
+    sceneOverride: boolean;
     roomName: string | null;
     online: boolean;
     lastSeenAt: string | null;

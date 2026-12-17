@@ -52,6 +52,8 @@ export interface ScreenSettings {
 
 export interface ScreenView extends ScreenSettings {
   roomName: string | null;
+  /** Changed by hand after the active scene was applied */
+  sceneOverride: boolean;
   online: boolean;
   lastSeenAt: string | null;
   status: ScreenStatus | null;
@@ -193,6 +195,7 @@ export class ScreenService {
       screens: screens.map((screen) => ({
         ...this.settings(screen),
         roomName: screen.room?.name ?? null,
+        sceneOverride: screen.sceneOverride,
         online: this.online.has(screen.id),
         lastSeenAt: screen.lastSeenAt?.toISOString() ?? null,
         status: this.statuses.get(screen.id) ?? null,
@@ -236,16 +239,22 @@ export class ScreenService {
   }
 
   async update(id: string, dto: UpdateScreenDto) {
-    await this.prisma.screen.findUniqueOrThrow({ where: { id } });
+    const before = await this.prisma.screen.findUniqueOrThrow({
+      where: { id },
+    });
     await this.checkRoom(dto.roomId);
+    const program = dto.program ? parseProgram(dto.program) : undefined;
+    // A new program by hand moves the screen off the active scene
+    const programChanged =
+      program !== undefined &&
+      JSON.stringify(program) !== JSON.stringify(this.settings(before).program);
     const screen = await this.prisma.screen.update({
       where: { id },
       data: {
         name: dto.name?.trim(),
         roomId: dto.roomId,
-        program: dto.program
-          ? (parseProgram(dto.program) as unknown as Prisma.InputJsonValue)
-          : undefined,
+        program: program as unknown as Prisma.InputJsonValue | undefined,
+        sceneOverride: programChanged ? true : undefined,
         theme: dto.theme,
         soundEnabled: dto.soundEnabled,
         volume: dto.volume,

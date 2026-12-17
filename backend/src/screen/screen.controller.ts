@@ -17,6 +17,7 @@ import {
   ScreenCommandDto,
   UpdateScreenDto,
 } from './dto/screen.dto';
+import { SceneService } from './scene.service';
 import { ScreenGateway } from './screen.gateway';
 import { ScreenService } from './screen.service';
 
@@ -26,6 +27,7 @@ export class ScreenController {
   constructor(
     private readonly screenService: ScreenService,
     private readonly screenGateway: ScreenGateway,
+    private readonly sceneService: SceneService,
   ) {}
 
   @Get()
@@ -62,5 +64,14 @@ export class ScreenController {
   async command(@Param('id') id: string, @Body() dto: ScreenCommandDto) {
     await this.screenService.assertExists(id);
     this.screenGateway.command(id, dto.kind);
+  }
+
+  /** Back on what the active scene gives it */
+  @Post(':id/reset-to-scene')
+  async resetToScene(@Param('id') id: string) {
+    const settings = await this.sceneService.resetScreen(id);
+    this.screenGateway.program(settings);
+    this.screenGateway.broadcast();
+    return settings;
   }
 }
