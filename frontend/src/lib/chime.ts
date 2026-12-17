@@ -43,18 +43,23 @@ const tone = (
     oscillator.stop(start + duration);
 };
 
+/** Volume 0–100, as set for the screen, as a gain; never quite 0 */
+const loudness = (volume: number) =>
+    Math.max(0.0002, Math.min(100, volume) / 100);
+
 /** Two falling tones, like an airport public-address ding-dong */
-export const playChime = () => {
+export const playChime = (volume = 100) => {
     const context = getAudioContext();
     if (!context) return;
     const now = context.currentTime;
-    tone(context, 659.25, now, 1.4, 0.3);
-    tone(context, 523.25, now + 0.6, 1.8, 0.3);
+    const peak = 0.3 * loudness(volume);
+    tone(context, 659.25, now, 1.4, peak);
+    tone(context, 523.25, now + 0.6, 1.8, peak);
 };
 
 /** One soft tone, for the next group starting soon */
-export const playSoftTone = () => {
+export const playSoftTone = (volume = 100) => {
     const context = getAudioContext();
     if (!context) return;
-    tone(context, 587.33, context.currentTime, 1.2, 0.15);
+    tone(context, 587.33, context.currentTime, 1.2, 0.15 * loudness(volume));
 };

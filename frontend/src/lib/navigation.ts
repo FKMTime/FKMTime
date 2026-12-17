@@ -7,6 +7,7 @@ import {
     House,
     ListChecks,
     LucideIcon,
+    MonitorPlay,
     Radio,
     Settings,
     Shuffle,
@@ -29,6 +30,7 @@ export type NavId =
     | "live"
     | "rounds"
     | "devices"
+    | "screens"
     | "setup"
     | "scrambles"
     | "statistics"
@@ -170,6 +172,14 @@ export const getNavItems = (ctx: NavContext): NavItem[] => {
                 group: "Competition day",
                 paths: ["/devices"],
             },
+        ctx.isOrganizerOrDelegate && {
+            id: "screens",
+            label: "Screens",
+            icon: MonitorPlay,
+            to: "/screens",
+            group: "Competition day",
+            paths: ["/screens"],
+        },
         ctx.isOrganizerOrDelegate && {
             id: "setup",
             label: "Setup",

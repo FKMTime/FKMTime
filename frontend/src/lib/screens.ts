@@ -1,0 +1,276 @@
+import { activityCodeToName } from "./activities";
+import { getLiveSlides, TV_SLIDE_MS, TvH2hRound, TvSlide } from "./publicTv";
+import { backendQuery, backendRequest } from "./request";
+
+/**
+ * Venue screens controlled from the panel (SPEC-022): a TV is paired once
+ * with a code, then shows the program the panel picks for it
+ */
+
+export const SCREEN_TOKEN_KEY = "fkmtime-screen-token";
+
+export const SLIDE_TYPES = ["live", "results", "h2h"] as const;
+export type SlideType = (typeof SLIDE_TYPES)[number];
+
+export const SLIDE_LABELS: Record<SlideType, string> = {
+    live: "Live solving",
+    results: "Results",
+    h2h: "Head-to-head",
+};
+
+export const MIN_SLIDE_SECONDS = 5;
+export const MAX_SLIDE_SECONDS = 300;
+
+export interface RotationSlide {
+    type: SlideType;
+    enabled: boolean;
+    seconds: number;
+}
+
+export type PinnedSlide =
+    | { type: "live" }
+    | { type: "results"; roundId: string }
+    | { type: "h2h"; roundId: string };
+
+export type Program =
+    | { kind: "rotation"; slides: RotationSlide[] }
+    | { kind: "pinned"; slide: PinnedSlide }
+    | { kind: "message"; text: string; subtitle: string | null }
+    | { kind: "blank" };
+
+export const defaultProgram = (): Program => ({
+    kind: "rotation",
+    slides: SLIDE_TYPES.map((type) => ({ type, enabled: true, seconds: 15 })),
+});
+
+export type ScreenTheme = "light" | "dark";
+
+/** What a screen gets from the server */
+export interface ScreenSettings {
+    id: string;
+    name: string;
+    roomId: string | null;
+    program: Program;
+    theme: ScreenTheme;
+    soundEnabled: boolean;
+    volume: number;
+    announcements: boolean;
+}
+
+/** What a screen reports it shows, for the thumbnail in the panel */
+export interface ScreenShowing {
+    kind:
+        | "live"
+        | "results"
+        | "h2h"
+        | "message"
+        | "blank"
+        | "identify"
+        | "announcement";
+    roundId?: string;
+    text?: string;
+    subtitle?: string;
+}
+
+export interface ScreenStatus {
+    showing: ScreenShowing | null;
+    soundAllowed: boolean;
+    size: string | null;
+}
+
+export interface ScreenView extends ScreenSettings {
+    roomName: string | null;
+    online: boolean;
+    lastSeenAt: string | null;
+    status: ScreenStatus | null;
+}
+
+export interface WaitingScreen {
+    code: string;
+    expiresAt: string;
+}
+
+export type ScreenCommand = "identify" | "reload" | "testSound";
+
+export const screensQuery = backendQuery<{
+    screens: ScreenView[];
+    waiting: WaitingScreen[];
+}>("screens");
+
+/** The server's message for a refused change, or a general one */
+const failure = async (response: Response, fallback: string) => {
+    const body = await response.json().catch(() => null);
+    const message = body?.message;
+    return Array.isArray(message)
+        ? message.join(", ")
+        : typeof message === "string"
+          ? message
+          : fallback;
+};
+
+type Outcome = { ok: true } | { ok: false; message: string };
+
+const send = async (
+    path: string,
+    method: string,
+    body: unknown,
+    fallback: string
+): Promise<Outcome> => {
+    const response = await backendRequest(path, method, true, body);
+    return response.ok
+        ? { ok: true }
+        : { ok: false, message: await failure(response, fallback) };
+};
+
+export type ScreenChanges = Partial<
+    Pick<
+        ScreenSettings,
+        | "name"
+        | "roomId"
+        | "program"
+        | "theme"
+        | "soundEnabled"
+        | "volume"
+        | "announcements"
+    >
+>;
+
+export const addScreen = (code: string, changes: ScreenChanges) =>
+    send("screens", "POST", { code, ...changes }, "Couldn't add the screen");
+
+export const updateScreen = (id: string, changes: ScreenChanges) =>
+    send(`screens/${id}`, "PATCH", changes, "Couldn't change the screen");
+
+export const removeScreen = (id: string) =>
+    send(`screens/${id}`, "DELETE", undefined, "Couldn't remove the screen");
+
+export const sendScreenCommand = (id: string, kind: ScreenCommand) =>
+    send(
+        `screens/${id}/command`,
+        "POST",
+        { kind },
+        "Couldn't reach the screen"
+    );
+
+/** The slide types a TV slide belongs to */
+export const slideType = (slide: TvSlide): SlideType =>
+    slide.type === "live"
+        ? "live"
+        : slide.type === "results"
+          ? "results"
+          : "h2h";
+
+interface SlideContext {
+    /** Every slide the TV would rotate through on its own */
+    all: TvSlide[];
+    h2hRounds: TvH2hRound[];
+    livePages: number;
+}
+
+/**
+ * The slides a program shows now. A rotation keeps the slides switched on
+ * and falls back to live solving when none of them has anything to show.
+ * Messages and blank screens have no slides.
+ */
+export const programSlides = (
+    program: Program,
+    { all, h2hRounds, livePages }: SlideContext
+): TvSlide[] => {
+    switch (program.kind) {
+        case "rotation": {
+            const enabled = new Set(
+                program.slides.filter((s) => s.enabled).map((s) => s.type)
+            );
+            const slides = all.filter((slide) => enabled.has(slideType(slide)));
+            return slides.length > 0 ? slides : getLiveSlides(livePages);
+        }
+        case "pinned": {
+            const { slide } = program;
+            if (slide.type === "live") return getLiveSlides(livePages);
+            if (slide.type === "results") return [slide];
+            const round = h2hRounds.find((r) => r.roundId === slide.roundId);
+            const playing = round?.playingMatchNumbers ?? [];
+            return playing.length > 0
+                ? playing.map((matchNumber) => ({
+                      type: "h2hMatch" as const,
+                      roundId: slide.roundId,
+                      matchNumber,
+                  }))
+                : [{ type: "h2hBracket", roundId: slide.roundId }];
+        }
+        default:
+            return [];
+    }
+};
+
+/** How long a slide stays up under the program */
+export const slideDuration = (program: Program, slide: TvSlide) => {
+    if (program.kind !== "rotation") return TV_SLIDE_MS;
+    const seconds = program.slides.find(
+        (s) => s.type === slideType(slide)
+    )?.seconds;
+    return seconds ? seconds * 1000 : TV_SLIDE_MS;
+};
+
+/** The head-to-head round a pinned program follows, if any */
+export const pinnedH2hRoundId = (program: Program) =>
+    program.kind === "pinned" && program.slide.type === "h2h"
+        ? program.slide.roundId
+        : null;
+
+/** What a TV slide is, as the screen reports it */
+export const slideShowing = (slide: TvSlide): ScreenShowing =>
+    slide.type === "live"
+        ? { kind: "live" }
+        : { kind: slideType(slide), roundId: slide.roundId };
+
+/** One line saying what a program shows, for the screen list */
+export const describeProgram = (program: Program) => {
+    switch (program.kind) {
+        case "rotation": {
+            const shown = program.slides.filter((s) => s.enabled);
+            return shown.length === SLIDE_TYPES.length
+                ? "All slides in turn"
+                : shown.map((s) => SLIDE_LABELS[s.type]).join(", ");
+        }
+        case "pinned":
+            return program.slide.type === "live"
+                ? "Live solving only"
+                : `${SLIDE_LABELS[program.slide.type]}: ${activityCodeToName(program.slide.roundId)}`;
+        case "message":
+            return `Message: ${program.text}`;
+        case "blank":
+            return "Clock only";
+    }
+};
+
+/** What a screen shows now, in words, for its thumbnail */
+export const describeShowing = (showing: ScreenShowing) => {
+    switch (showing.kind) {
+        case "live":
+            return "Live solving";
+        case "results":
+        case "h2h":
+            return showing.roundId
+                ? `${SLIDE_LABELS[showing.kind]}: ${activityCodeToName(showing.roundId)}`
+                : SLIDE_LABELS[showing.kind];
+        case "message":
+            return showing.text ?? "Message";
+        case "blank":
+            return "Clock";
+        case "identify":
+            return "Showing its name";
+        case "announcement":
+            return "Group announcement";
+    }
+};
+
+/** "Offline for 5 min" from when the screen was last seen */
+export const offlineFor = (lastSeenAt: string | null, now: number) => {
+    if (!lastSeenAt) return "Never connected";
+    const minutes = Math.floor((now - new Date(lastSeenAt).getTime()) / 60_000);
+    if (minutes < 1) return "Offline for under a minute";
+    if (minutes < 60) return `Offline for ${minutes} min`;
+    const hours = Math.floor(minutes / 60);
+    return `Offline for ${hours} h ${minutes % 60} min`;
+};
