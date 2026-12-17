@@ -89,11 +89,11 @@ const ProgramFields = ({ program, onChange }: ProgramFieldsProps) => {
                 ? { topOnly: true }
                 : {};
         const slide: PinnedSlide =
-            type === "live"
-                ? { type }
-                : type === "results"
-                  ? { type, roundId: round, ...topOnly }
-                  : { type, roundId: round };
+            type === "results"
+                ? { type, roundId: round, ...topOnly }
+                : type === "h2h"
+                  ? { type, roundId: round }
+                  : { type };
         onChange({ kind: "pinned", slide });
     };
 
@@ -179,7 +179,8 @@ const ProgramFields = ({ program, onChange }: ProgramFieldsProps) => {
                     })}
                     <p className="text-[13px] text-muted-foreground">
                         Results and head-to-head show the rounds in progress in
-                        the screen's room.
+                        the screen's room. Missing volunteers and the next group
+                        are skipped while there's nothing to show.
                     </p>
                 </div>
             )}
@@ -227,7 +228,7 @@ const ProgramFields = ({ program, onChange }: ProgramFieldsProps) => {
                             }
                         />
                     )}
-                    {program.slide.type !== "live" && (
+                    {"roundId" in program.slide && (
                         <Select
                             value={program.slide.roundId}
                             onValueChange={(roundId) =>

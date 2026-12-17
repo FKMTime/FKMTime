@@ -8,10 +8,23 @@ import { SceneService } from './scene.service';
 import { ScreenController } from './screen.controller';
 import { ScreenGateway } from './screen.gateway';
 import { ScreenService } from './screen.service';
+import { ScreenFeedController } from './screenFeed.controller';
+import { VolunteersService } from './volunteers.service';
 
 @Module({
-  providers: [ScreenService, ScreenGateway, AnnouncementService, SceneService],
-  controllers: [ScreenController, AnnouncementController, SceneController],
+  providers: [
+    ScreenService,
+    ScreenGateway,
+    AnnouncementService,
+    SceneService,
+    VolunteersService,
+  ],
+  controllers: [
+    ScreenController,
+    AnnouncementController,
+    SceneController,
+    ScreenFeedController,
+  ],
   imports: [AuthModule],
   exports: [ScreenService, ScreenGateway],
 })

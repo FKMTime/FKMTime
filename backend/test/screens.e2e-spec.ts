@@ -258,4 +258,91 @@ describe('venue screens (e2e, SPEC-022)', () => {
     await new Promise((r) => setTimeout(r, 100));
     expect(await members()).not.toContain(staff.id);
   });
+
+  describe('missing volunteers slide', () => {
+    const GROUP = 'e2e-r1-g1';
+    let roomId: string;
+    let judgeId: string;
+
+    beforeAll(async () => {
+      const room = await db.room.create({
+        data: {
+          name: 'E2E volunteers room',
+          color: '#123456',
+          currentGroupIds: [GROUP],
+        },
+      });
+      roomId = room.id;
+      const people = await db.person.findMany({
+        take: 5,
+        orderBy: { name: 'asc' },
+      });
+      const [judge, scrambler, runner, noShow, replaced] = people;
+      const activity = (
+        personId: string,
+        role: 'JUDGE' | 'SCRAMBLER' | 'RUNNER',
+        data: Record<string, unknown> = {},
+      ) =>
+        db.staffActivity.create({
+          data: { personId, role, groupId: GROUP, isAssigned: true, ...data },
+        });
+      judgeId = (await activity(judge.id, 'JUDGE')).id;
+      await activity(scrambler.id, 'SCRAMBLER', { status: 'PRESENT' });
+      await activity(runner.id, 'RUNNER');
+      await activity(noShow.id, 'JUDGE', { noShow: true });
+      await activity(replaced.id, 'JUDGE', { replacedById: judge.id });
+    });
+
+    afterAll(async () => {
+      await db.staffActivity.deleteMany({ where: { groupId: GROUP } });
+      await db.room.deleteMany({ where: { id: roomId } });
+    });
+
+    const missing = (token?: string) => {
+      const req = request(app.getHttpServer()).get(
+        '/screen/missing-volunteers',
+      );
+      return token ? req.set('X-Screen-Token', token) : req;
+    };
+
+    it("lists who hasn't come for the group running in the screen's room", async () => {
+      const { token } = await pairScreen({ roomId });
+      const res = await missing(token).expect(200);
+      expect(res.body.groups).toHaveLength(1);
+      const [group] = res.body.groups;
+      expect(group).toMatchObject({
+        roomId,
+        roomName: 'E2E volunteers room',
+        groupId: GROUP,
+      });
+      const byRole = Object.fromEntries(
+        group.roles.map((r: { role: string }) => [r.role, r]),
+      );
+      // The no-show and the replaced judge aren't called
+      expect(byRole.judges.total).toBe(3);
+      expect(byRole.judges.missing).toHaveLength(1);
+      expect(byRole.scramblers).toMatchObject({ total: 1, missing: [] });
+      expect(byRole.runners.missing).toHaveLength(1);
+    });
+
+    it('needs the token of a paired screen', async () => {
+      await missing().expect(401);
+      await missing('not-a-token').expect(401);
+    });
+
+    it('tells the screens when someone is marked present', async () => {
+      const screen = await connect();
+      await joinRoom(gateway, screen, 'joinLiveSolving', 'live-solving');
+      const updated = waitForEvent(screen, 'attendanceUpdated');
+      await api(adminToken).post(`/attendance/present/${judgeId}`).expect(201);
+      await updated;
+
+      const { token } = await pairScreen({ roomId });
+      const res = await missing(token).expect(200);
+      const judges = res.body.groups[0].roles.find(
+        (r: { role: string }) => r.role === 'judges',
+      );
+      expect(judges.missing).toEqual([]);
+    });
+  });
 });

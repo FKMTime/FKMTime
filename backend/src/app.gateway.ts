@@ -442,6 +442,8 @@ export class AppGateway implements OnGatewayDisconnect {
     this.server.to(`attendance-${groupId}`).emit('newAttendance', {
       competitorId,
     });
+    // The missing volunteers slide on the venue screens (SPEC-022)
+    this.server.to('live-solving').emit('attendanceUpdated');
   }
 
   /* ====================== */

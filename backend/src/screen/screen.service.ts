@@ -21,6 +21,10 @@ export interface ScreenShowing {
     | 'live'
     | 'results'
     | 'h2h'
+    | 'nowNext'
+    | 'volunteers'
+    | 'schedule'
+    | 'startingSoon'
     | 'message'
     | 'blank'
     | 'identify'
@@ -68,6 +72,10 @@ const SHOWING_KINDS: ScreenShowing['kind'][] = [
   'live',
   'results',
   'h2h',
+  'nowNext',
+  'volunteers',
+  'schedule',
+  'startingSoon',
   'message',
   'blank',
   'identify',

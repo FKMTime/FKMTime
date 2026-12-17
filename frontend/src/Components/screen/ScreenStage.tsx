@@ -6,7 +6,9 @@ import { ReactNode, useEffect, useMemo, useState } from "react";
 import H2hBracket from "@/Components/h2h/H2hBracket";
 import H2hScoreboard from "@/Components/h2h/H2hScoreboard";
 import LoadingPage from "@/Components/LoadingPage";
-import AnnouncementCard from "@/Components/screen/AnnouncementCard";
+import AnnouncementCard, {
+    StartingSoonSlide,
+} from "@/Components/screen/AnnouncementCard";
 import { StatusDot } from "@/Components/shared/StatusBadge";
 import { Button } from "@/Components/ui/button";
 import { useAnnouncements } from "@/hooks/useAnnouncements";
@@ -39,16 +41,30 @@ import {
     programSlides,
     resultsTopOnly,
     ScreenShowing,
+    SLIDE_LABELS,
     slideDuration,
     slideShowing,
+    usesSlide,
+    VenueSlideType,
 } from "@/lib/screens";
 import { formatClockTime, formatElapsed } from "@/lib/time";
 import { TV_ENTERED_MS, tvResultPages } from "@/lib/tvResults";
 import { cn } from "@/lib/utils";
+import {
+    missingCount,
+    missingVolunteersQuery,
+    restOfToday,
+    roomNowNext,
+} from "@/lib/venueSlides";
 
 import { getH2hRoundIds } from "../../Pages/Public/publicNavigation";
 import TvLiveSlide from "./TvLiveSlide";
 import TvResultsSlide, { EnteredAttempt } from "./TvResultsSlide";
+import {
+    TvNowNextSlide,
+    TvScheduleSlide,
+    TvVolunteersSlide,
+} from "./TvVenueSlides";
 
 const ROOMS_REFRESH_MS = 60_000;
 // Records move with results entered here; the server caches them 30 s
@@ -191,6 +207,59 @@ const ScreenStage = ({
     );
     // Past 16 stations, live solving takes a slide per page
     const livePages = getLivePageCount(shownStations.length);
+
+    // The venue slides: what each room runs now and next, who hasn't come
+    // to volunteer, the rest of the day, and the next group's call
+    const wcif = competition?.wcif;
+    const nowNext = useMemo(
+        () => (wcif ? rooms.map((room) => roomNowNext(wcif, room, now)) : []),
+        [wcif, rooms, now]
+    );
+    const schedule = useMemo(
+        () =>
+            wcif
+                ? restOfToday(
+                      wcif,
+                      allRooms,
+                      now,
+                      rooms === allRooms ? null : rooms.map((r) => r.name)
+                  )
+                : [],
+        [wcif, allRooms, rooms, now]
+    );
+    // Only a paired screen has a token to ask with
+    const showsVolunteers = !!screenId && usesSlide(program, "volunteers");
+    const { data: volunteers } = useLiveQuery(missingVolunteersQuery, {
+        enabled: showsVolunteers,
+        refetchInterval: ROOMS_REFRESH_MS,
+    });
+    const soon = nowNext.find((r) => r.next);
+    const startingSoon = useMemo(
+        () =>
+            soon?.next
+                ? {
+                      id: `starting-soon-${soon.next.groupId}`,
+                      kind: "groupNext" as const,
+                      roomId: soon.room.id,
+                      roomName: soon.room.name,
+                      roomColor: soon.room.color,
+                      groupId: soon.next.groupId,
+                      competitors: [],
+                      next: null,
+                      createdAt: soon.next.startTime,
+                  }
+                : null,
+        [soon]
+    );
+    const venue = useMemo(() => {
+        const has: Record<VenueSlideType, boolean> = {
+            nowNext: nowNext.some((r) => r.current.length > 0 || r.next),
+            volunteers: missingCount(volunteers?.groups) > 0,
+            schedule: schedule.length > 0,
+            startingSoon: !!startingSoon,
+        };
+        return (Object.keys(has) as VenueSlideType[]).filter((t) => has[t]);
+    }, [nowNext, volunteers, schedule, startingSoon]);
     const slides = useMemo(
         () =>
             liveOnly
@@ -204,8 +273,17 @@ const ScreenStage = ({
                       ),
                       h2hRounds,
                       livePages,
+                      venue,
                   }),
-        [liveOnly, program, liveRoundIds, h2hRounds, h2hRoundIds, livePages]
+        [
+            liveOnly,
+            program,
+            liveRoundIds,
+            h2hRounds,
+            h2hRoundIds,
+            livePages,
+            venue,
+        ]
     );
     // When the matches stop (or start), the rotation starts over, so the
     // bracket is what comes up when a match ends
@@ -242,7 +320,10 @@ const ScreenStage = ({
     useRefetchOnReconnect();
     // Group changes come at once, not with the next poll
     useSocketRoom("LiveSolving", {
-        invalidateOn: { roomsUpdated: [publicRoomsQuery.key] },
+        invalidateOn: {
+            roomsUpdated: [publicRoomsQuery.key],
+            attendanceUpdated: [missingVolunteersQuery.key],
+        },
     });
     const { announcement, soundBlocked } = useAnnouncements({
         screenId,
@@ -460,7 +541,23 @@ const ScreenStage = ({
                 pages={livePages}
             />
         );
-    } else {
+    } else if (slide.type === "nowNext") {
+        content = <TvNowNextSlide rooms={nowNext} />;
+    } else if (slide.type === "volunteers") {
+        content = <TvVolunteersSlide groups={volunteers?.groups} />;
+    } else if (slide.type === "schedule") {
+        content = (
+            <TvScheduleSlide items={schedule} showRooms={rooms.length > 1} />
+        );
+    } else if (slide.type === "startingSoon") {
+        content = startingSoon ? (
+            <StartingSoonSlide announcement={startingSoon} now={now} />
+        ) : (
+            <p className="py-24 text-center text-4xl text-muted-foreground">
+                No more groups today
+            </p>
+        );
+    } else if (slide.type === "results") {
         content = (
             <TvResultsSlide
                 // A fresh slide per round: it starts on its first page
@@ -476,13 +573,19 @@ const ScreenStage = ({
         );
     }
 
-    const eventId =
-        slide && slide.type !== "live" ? slide.roundId.split("-r")[0] : "";
-    // Slides have a title; a message or the clock fills the stage alone
-    const title =
-        program.kind === "message" || !slide || isLiveSlide
-            ? null
-            : `${getEventName(eventId)} · Round ${slide.roundId.split("-r")[1]}`;
+    const slideRoundId = slide && "roundId" in slide ? slide.roundId : null;
+    const eventId = slideRoundId ? slideRoundId.split("-r")[0] : "";
+    // Slides have a title; a message, the clock or the next group's call
+    // fills the stage alone
+    let title: string | null = null;
+    if (program.kind === "message" || !slide || isLiveSlide) title = null;
+    else if (slideRoundId) {
+        title = `${getEventName(eventId)} · Round ${slideRoundId.split("-r")[1]}`;
+    } else if (slide.type === "nowNext" || slide.type === "volunteers") {
+        title = SLIDE_LABELS[slide.type];
+    } else if (slide.type === "schedule") {
+        title = "Today";
+    }
     const showsClock = program.kind === "message";
 
     return (
