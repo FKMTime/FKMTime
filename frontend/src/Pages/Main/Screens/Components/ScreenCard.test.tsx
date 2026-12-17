@@ -8,13 +8,21 @@ import { ConfirmProvider } from "@/providers/ConfirmProvider";
 
 import ScreenCard from "./ScreenCard";
 
-const { resetScreenToScene } = vi.hoisted(() => ({
+const { resetScreenToScene, sendScreenCommand } = vi.hoisted(() => ({
     resetScreenToScene: vi.fn(),
+    sendScreenCommand: vi.fn(),
+}));
+vi.mock("@/lib/screens", async (importOriginal) => ({
+    ...(await importOriginal<typeof import("@/lib/screens")>()),
+    sendScreenCommand,
 }));
 vi.mock("@/lib/scenes", async (importOriginal) => ({
     ...(await importOriginal<typeof import("@/lib/scenes")>()),
     resetScreenToScene,
 }));
+
+// The live view of an online screen loads the competition's data
+vi.mock("@/Components/screen/ScreenStage", () => ({ default: () => null }));
 
 const tv = (changes: Partial<ScreenView> = {}): ScreenView => ({
     id: "screen-1",
@@ -48,6 +56,7 @@ const renderCard = (screenView: ScreenView, activeScene: Scene | null) =>
             <ScreenCard
                 screen={screenView}
                 activeScene={activeScene}
+                rooms={[]}
                 now={Date.now()}
                 onEdit={() => undefined}
             />
@@ -81,5 +90,55 @@ describe("ScreenCard and scenes", () => {
         expect(
             screen.queryByRole("button", { name: "Reset to scene" })
         ).toBeNull();
+    });
+});
+
+describe("ScreenCard", () => {
+    beforeEach(() => {
+        sendScreenCommand.mockReset().mockResolvedValue({ ok: true });
+    });
+
+    it("says what showing the name does, and sends it", async () => {
+        renderCard(tv(), null);
+        await userEvent.click(
+            screen.getByRole("button", { name: "Show device name on TV" })
+        );
+        expect(sendScreenCommand).toHaveBeenCalledWith("screen-1", "identify");
+    });
+
+    it("takes the name off the TV with a second click", async () => {
+        renderCard(
+            tv({
+                status: {
+                    showing: { kind: "identify" },
+                    soundAllowed: true,
+                    size: null,
+                },
+            }),
+            null
+        );
+        await userEvent.click(
+            screen.getByRole("button", {
+                name: "Hide device name on TV",
+                pressed: true,
+            })
+        );
+        expect(sendScreenCommand).toHaveBeenCalledWith("screen-1", "hideName");
+    });
+
+    it("opens the screen's view large, beside what it shows", async () => {
+        renderCard(tv({ online: false }), null);
+        await userEvent.click(
+            screen.getByRole("button", { name: "Change what it shows" })
+        );
+        expect(
+            screen.getByRole("dialog", { name: "TV by the stage" })
+        ).not.toBeNull();
+        expect(
+            screen.getByRole("button", { name: "Full screen" })
+        ).not.toBeNull();
+        expect(
+            screen.getByRole("button", { name: "Clock", pressed: true })
+        ).not.toBeNull();
     });
 });

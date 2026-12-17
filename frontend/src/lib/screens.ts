@@ -71,6 +71,30 @@ export const defaultProgram = (): Program => ({
     })),
 });
 
+/** A slide of a rotation, off when the rotation doesn't list it */
+export const slideOf = (
+    slides: RotationSlide[],
+    type: SlideType
+): RotationSlide =>
+    slides.find((s) => s.type === type) ?? {
+        type,
+        enabled: false,
+        seconds: 15,
+    };
+
+/** The slides with one of them changed, in the order they take turns */
+export const changeSlide = (
+    slides: RotationSlide[],
+    type: SlideType,
+    changes: Partial<RotationSlide>
+): RotationSlide[] =>
+    SLIDE_TYPES.map((t) =>
+        t === type ? { ...slideOf(slides, t), ...changes } : slideOf(slides, t)
+    );
+
+export const isTakingTurns = (slides: RotationSlide[], type: SlideType) =>
+    slideOf(slides, type).enabled;
+
 export type ScreenTheme = "light" | "dark";
 
 /** What a screen gets from the server */
@@ -121,7 +145,7 @@ export interface WaitingScreen {
     expiresAt: string;
 }
 
-export type ScreenCommand = "identify" | "reload" | "testSound";
+export type ScreenCommand = "identify" | "hideName" | "reload" | "testSound";
 
 export const screensQuery = backendQuery<{
     screens: ScreenView[];
@@ -270,6 +294,38 @@ export const resultsTopOnly = (program: Program) => {
     );
 };
 
+/** Names what a program shows, to mark the current choice in a menu */
+export const programChoice = (program: Program) =>
+    program.kind !== "pinned"
+        ? program.kind
+        : "roundId" in program.slide
+          ? `${program.slide.type}:${program.slide.roundId}`
+          : program.slide.type;
+
+/**
+ * A program holding one slide. Results keep to their first page when the
+ * current program already does.
+ */
+export const pinSlide = (
+    current: Program,
+    type: SlideType,
+    roundId = ""
+): Program => {
+    switch (type) {
+        case "results":
+            return {
+                kind: "pinned",
+                slide: resultsTopOnly(current)
+                    ? { type, roundId, topOnly: true }
+                    : { type, roundId },
+            };
+        case "h2h":
+            return { kind: "pinned", slide: { type, roundId } };
+        default:
+            return { kind: "pinned", slide: { type } };
+    }
+};
+
 /** The head-to-head round a pinned program follows, if any */
 export const pinnedH2hRoundId = (program: Program) =>
     program.kind === "pinned" && program.slide.type === "h2h"
@@ -329,6 +385,56 @@ export const describeShowing = (showing: ScreenShowing) => {
             return showing.text
                 ? `Announcement: ${showing.text}`
                 : "Group announcement";
+    }
+};
+
+/**
+ * What the panel's preview of a screen plays: the slide the screen reports
+ * it shows now, held there, so the preview matches the TV rather than
+ * rotating on its own. Before the screen reports anything, or while an
+ * announcement or its name covers it, the screen's own program.
+ */
+export const previewProgram = (screen: ScreenView): Program => {
+    const showing = screen.status?.showing;
+    if (!showing) return screen.program;
+    switch (showing.kind) {
+        case "message":
+            return screen.program.kind === "message"
+                ? screen.program
+                : {
+                      kind: "message",
+                      text: showing.text ?? "",
+                      subtitle: showing.subtitle ?? null,
+                  };
+        case "blank":
+            return { kind: "blank" };
+        case "live":
+        case "nowNext":
+        case "volunteers":
+        case "schedule":
+        case "startingSoon":
+            return { kind: "pinned", slide: { type: showing.kind } };
+        case "results":
+            return showing.roundId
+                ? {
+                      kind: "pinned",
+                      slide: {
+                          type: "results",
+                          roundId: showing.roundId,
+                          topOnly: resultsTopOnly(screen.program),
+                      },
+                  }
+                : screen.program;
+        case "h2h":
+            return showing.roundId
+                ? {
+                      kind: "pinned",
+                      slide: { type: "h2h", roundId: showing.roundId },
+                  }
+                : screen.program;
+        case "identify":
+        case "announcement":
+            return screen.program;
     }
 };
 

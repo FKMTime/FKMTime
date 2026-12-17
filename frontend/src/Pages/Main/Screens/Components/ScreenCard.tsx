@@ -1,7 +1,4 @@
 import {
-    Clock,
-    Layers,
-    MessageSquareText,
     Pencil,
     RefreshCw,
     ScanEye,
@@ -11,22 +8,16 @@ import {
     Volume2,
     VolumeX,
 } from "lucide-react";
+import { useState } from "react";
 
 import RowActions from "@/Components/shared/RowActions";
 import { StatusBadge } from "@/Components/shared/StatusBadge";
 import { Button } from "@/Components/ui/button";
-import {
-    DropdownMenu,
-    DropdownMenuContent,
-    DropdownMenuItem,
-    DropdownMenuSeparator,
-    DropdownMenuTrigger,
-} from "@/Components/ui/dropdown-menu";
 import { useConfirm } from "@/hooks/useConfirm";
 import { useToast } from "@/hooks/useToast";
+import { Room } from "@/lib/interfaces";
 import { resetScreenToScene, Scene, sceneProgramFor } from "@/lib/scenes";
 import {
-    defaultProgram,
     describeProgram,
     Program,
     removeScreen,
@@ -36,19 +27,29 @@ import {
     updateScreen,
 } from "@/lib/screens";
 
-import ScreenThumbnail from "./ScreenThumbnail";
+import ScreenPreview from "./ScreenPreview";
+import ScreenViewDialog from "./ScreenViewDialog";
 
 interface ScreenCardProps {
     screen: ScreenView;
     /** The scene applied last, if any */
     activeScene: Scene | null;
+    /** For the rounds in progress, listed first when picking one */
+    rooms: Room[];
     now: number;
-    onEdit: (screen: ScreenView, only?: "program") => void;
+    onEdit: (screen: ScreenView) => void;
 }
 
-const ScreenCard = ({ screen, activeScene, now, onEdit }: ScreenCardProps) => {
+const ScreenCard = ({
+    screen,
+    activeScene,
+    rooms,
+    now,
+    onEdit,
+}: ScreenCardProps) => {
     const { toast } = useToast();
     const confirm = useConfirm();
+    const [enlarged, setEnlarged] = useState(false);
 
     const report = (outcome: { ok: true } | { ok: false; message: string }) => {
         if (!outcome.ok) {
@@ -88,10 +89,20 @@ const ScreenCard = ({ screen, activeScene, now, onEdit }: ScreenCardProps) => {
         screen.online &&
         screen.soundEnabled &&
         screen.status?.soundAllowed === false;
+    const showingName =
+        screen.online && screen.status?.showing?.kind === "identify";
 
     return (
         <article className="flex flex-col gap-3 rounded-xl border bg-card p-3">
-            <ScreenThumbnail screen={screen} now={now} />
+            <button
+                type="button"
+                className="cursor-zoom-in rounded-lg focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-hidden"
+                aria-label={`See ${screen.name} large and change what it shows`}
+                title="See it large and change what it shows"
+                onClick={() => setEnlarged(true)}
+            >
+                <ScreenPreview screen={screen} now={now} />
+            </button>
             <div className="flex items-start gap-2">
                 <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                     <h3 className="truncate text-sm font-semibold">
@@ -122,11 +133,6 @@ const ScreenCard = ({ screen, activeScene, now, onEdit }: ScreenCardProps) => {
                 </div>
                 <RowActions
                     subject={screen.name}
-                    primary={{
-                        label: "Identify",
-                        icon: ScanEye,
-                        onSelect: () => void command("identify"),
-                    }}
                     items={[
                         {
                             label: "Test sound",
@@ -154,46 +160,32 @@ const ScreenCard = ({ screen, activeScene, now, onEdit }: ScreenCardProps) => {
                 />
             </div>
             <div className="flex flex-wrap gap-2">
-                <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                        <Button variant="outline" size="sm">
-                            <Tv />
-                            Show…
-                        </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="start">
-                        <DropdownMenuItem
-                            onSelect={() => void show(defaultProgram())}
-                        >
-                            <Layers />
-                            All slides in turn
-                        </DropdownMenuItem>
-                        <DropdownMenuItem
-                            onSelect={() =>
-                                void show({
-                                    kind: "pinned",
-                                    slide: { type: "live" },
-                                })
-                            }
-                        >
-                            <Tv />
-                            Live solving only
-                        </DropdownMenuItem>
-                        <DropdownMenuItem
-                            onSelect={() => void show({ kind: "blank" })}
-                        >
-                            <Clock />
-                            Clock only
-                        </DropdownMenuItem>
-                        <DropdownMenuSeparator />
-                        <DropdownMenuItem
-                            onSelect={() => onEdit(screen, "program")}
-                        >
-                            <MessageSquareText />A message, a round or other
-                            slides…
-                        </DropdownMenuItem>
-                    </DropdownMenuContent>
-                </DropdownMenu>
+                <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setEnlarged(true)}
+                >
+                    <Tv />
+                    Change what it shows
+                </Button>
+                <Button
+                    variant="ghost"
+                    size="sm"
+                    aria-pressed={showingName}
+                    title={
+                        showingName
+                            ? "Takes the name off this TV"
+                            : "Shows the name across this TV for 10 seconds, so you can tell which one it is"
+                    }
+                    onClick={() =>
+                        void command(showingName ? "hideName" : "identify")
+                    }
+                >
+                    <ScanEye />
+                    {showingName
+                        ? "Hide device name on TV"
+                        : "Show device name on TV"}
+                </Button>
                 {sceneProgram && (
                     <Button
                         variant="ghost"
@@ -207,6 +199,15 @@ const ScreenCard = ({ screen, activeScene, now, onEdit }: ScreenCardProps) => {
                     </Button>
                 )}
             </div>
+            {enlarged && (
+                <ScreenViewDialog
+                    screen={screen}
+                    rooms={rooms}
+                    now={now}
+                    onShow={(program) => void show(program)}
+                    onClose={() => setEnlarged(false)}
+                />
+            )}
         </article>
     );
 };

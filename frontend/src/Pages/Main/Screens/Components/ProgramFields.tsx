@@ -10,19 +10,18 @@ import {
     SelectTrigger,
     SelectValue,
 } from "@/Components/ui/select";
-import { Switch } from "@/Components/ui/switch";
 import { competitionAtom } from "@/lib/atoms";
 import { getRoundsInScheduleOrder, roundName } from "@/lib/roundOptions";
 import {
     defaultProgram,
-    MAX_SLIDE_SECONDS,
-    MIN_SLIDE_SECONDS,
     PinnedSlide,
     Program,
     SLIDE_LABELS,
     SLIDE_TYPES,
     SlideType,
 } from "@/lib/screens";
+
+import RotationFields, { TopOnlyField } from "./RotationFields";
 
 type Kind = Program["kind"];
 
@@ -47,25 +46,6 @@ const switchKind = (program: Program, kind: Kind): Program => {
             return { kind };
     }
 };
-
-interface TopOnlyFieldProps {
-    id: string;
-    checked: boolean;
-    onChange: (topOnly: boolean) => void;
-}
-
-/** Results keep to their first page instead of paging through the ranking */
-const TopOnlyField = ({ id, checked, onChange }: TopOnlyFieldProps) => (
-    <div className="flex items-center gap-3 pl-12 text-sm">
-        <Switch id={id} checked={checked} onCheckedChange={onChange} />
-        <Label htmlFor={id} className="flex-1">
-            Top only
-            <span className="block text-[13px] font-normal text-muted-foreground">
-                The first 13 places, without paging through the rest
-            </span>
-        </Label>
-    </div>
-);
 
 interface ProgramFieldsProps {
     program: Program;
@@ -109,80 +89,12 @@ const ProgramFields = ({ program, onChange }: ProgramFieldsProps) => {
             />
 
             {program.kind === "rotation" && (
-                <div className="flex flex-col gap-2">
-                    {SLIDE_TYPES.map((type) => {
-                        const slide = program.slides.find(
-                            (s) => s.type === type
-                        ) ?? { type, enabled: false, seconds: 15 };
-                        const update = (changes: Partial<typeof slide>) =>
-                            onChange({
-                                kind: "rotation",
-                                slides: SLIDE_TYPES.map((t) =>
-                                    t === type
-                                        ? { ...slide, ...changes }
-                                        : program.slides.find(
-                                              (s) => s.type === t
-                                          ) ?? {
-                                              type: t,
-                                              enabled: false,
-                                              seconds: 15,
-                                          }
-                                ),
-                            });
-                        return (
-                            <div key={type} className="flex flex-col gap-2">
-                                <div className="flex items-center gap-3 text-sm">
-                                    <Switch
-                                        id={`slide-${type}`}
-                                        checked={slide.enabled}
-                                        onCheckedChange={(enabled) =>
-                                            update({ enabled })
-                                        }
-                                    />
-                                    <Label
-                                        htmlFor={`slide-${type}`}
-                                        className="flex-1"
-                                    >
-                                        {SLIDE_LABELS[type]}
-                                    </Label>
-                                    <Input
-                                        type="number"
-                                        min={MIN_SLIDE_SECONDS}
-                                        max={MAX_SLIDE_SECONDS}
-                                        aria-label={`${SLIDE_LABELS[type]}, seconds on screen`}
-                                        className="w-20"
-                                        value={slide.seconds}
-                                        disabled={!slide.enabled}
-                                        onChange={(e) =>
-                                            update({
-                                                seconds: Number(e.target.value),
-                                            })
-                                        }
-                                    />
-                                    <span className="w-6 text-muted-foreground">
-                                        s
-                                    </span>
-                                </div>
-                                {type === "results" && slide.enabled && (
-                                    <TopOnlyField
-                                        id="slide-results-top-only"
-                                        checked={slide.topOnly === true}
-                                        onChange={(topOnly) =>
-                                            update({
-                                                topOnly: topOnly || undefined,
-                                            })
-                                        }
-                                    />
-                                )}
-                            </div>
-                        );
-                    })}
-                    <p className="text-[13px] text-muted-foreground">
-                        Results and head-to-head show the rounds in progress in
-                        the screen's room. Missing volunteers and the next group
-                        are skipped while there's nothing to show.
-                    </p>
-                </div>
+                <RotationFields
+                    slides={program.slides}
+                    onChange={(slides) =>
+                        onChange({ kind: "rotation", slides })
+                    }
+                />
             )}
 
             {program.kind === "pinned" && (
@@ -211,7 +123,6 @@ const ProgramFields = ({ program, onChange }: ProgramFieldsProps) => {
                     </Select>
                     {program.slide.type === "results" && (
                         <TopOnlyField
-                            id="pinned-results-top-only"
                             checked={program.slide.topOnly === true}
                             onChange={(topOnly) =>
                                 onChange({

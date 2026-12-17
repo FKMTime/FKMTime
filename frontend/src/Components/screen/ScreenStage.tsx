@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useAtom } from "jotai";
 import { Maximize, Volume2 } from "lucide-react";
-import { ReactNode, useEffect, useMemo, useState } from "react";
+import { ReactNode, useEffect, useMemo, useRef, useState } from "react";
 
 import H2hBracket from "@/Components/h2h/H2hBracket";
 import H2hScoreboard from "@/Components/h2h/H2hScoreboard";
@@ -98,7 +98,20 @@ interface ScreenStageProps {
     identify?: string | null;
     /** What the screen shows, whenever that changes */
     onStatus?: (status: ScreenStageStatus) => void;
+    /**
+     * A small copy for the panel: as wide as its container, without the TV
+     * page's controls, keys, tab title or wake lock, and leaving the panel's
+     * competition alone
+     */
+    preview?: boolean;
 }
+
+/** What only the TV page itself does: name the tab, keep the screen awake */
+const TvPageEffects = ({ title, name }: { title: string; name?: string }) => {
+    useDocumentTitle(title, name);
+    useWakeLock();
+    return null;
+};
 
 /**
  * A venue screen (SPEC-017, SPEC-022): fullscreen, large type, showing its
@@ -116,6 +129,7 @@ const ScreenStage = ({
     liveOnly = false,
     identify = null,
     onStatus,
+    preview = false,
 }: ScreenStageProps) => {
     const [competition, setCompetition] = useAtom(competitionAtom);
     // Polled as well as refetched on reconnect, in case a group change
@@ -154,10 +168,22 @@ const ScreenStage = ({
         const off = setTimeout(() => setEntered(null), TV_ENTERED_MS);
         return () => clearTimeout(off);
     }, [entered]);
+    // A preview starts tiny, so its stage can't widen what it measures
     const [zoom, setZoom] = useState(() =>
-        getTvZoom(window.innerWidth, window.innerHeight)
+        preview ? 0.1 : getTvZoom(window.innerWidth, window.innerHeight)
     );
-    const [showControls, setShowControls] = useState(true);
+    const [showControls, setShowControls] = useState(!preview);
+    // A preview takes its zoom from its own width instead of the window's
+    const frameRef = useRef<HTMLDivElement>(null);
+    useEffect(() => {
+        const frame = frameRef.current;
+        if (!preview || !frame) return;
+        const fit = () => setZoom(frame.clientWidth / 1280);
+        fit();
+        const observer = new ResizeObserver(fit);
+        observer.observe(frame);
+        return () => observer.disconnect();
+    }, [preview]);
 
     const liveRoundIds = useMemo(
         () => [
@@ -229,14 +255,16 @@ const ScreenStage = ({
         [wcif, allRooms, rooms, now]
     );
     // Only a paired screen has a token to ask with
-    const showsVolunteers = !!screenId && usesSlide(program, "volunteers");
+    // (the panel's preview has none)
+    const showsVolunteers =
+        !preview && !!screenId && usesSlide(program, "volunteers");
     const { data: volunteers } = useLiveQuery(missingVolunteersQuery, {
         enabled: showsVolunteers,
         refetchInterval: ROOMS_REFRESH_MS,
     });
     // The competition's own waiting-area line; the default without a token
     const { data: waitingArea } = useLiveQuery(waitingAreaQuery, {
-        enabled: !!screenId && usesSlide(program, "startingSoon"),
+        enabled: !preview && !!screenId && usesSlide(program, "startingSoon"),
         refetchInterval: ROOMS_REFRESH_MS,
     });
     const instruction = waitingArea?.text ?? null;
@@ -307,12 +335,18 @@ const ScreenStage = ({
 
     // Competition, event names and the rooms running each round
     useEffect(() => {
+        // The panel has its own competition, with more in it than the public
+        // one: a preview only needs the event names
+        if (preview) {
+            void getEvents();
+            return;
+        }
         Promise.all([getPublicCompetitionInfo(), getEvents()]).then(
             ([response]) => {
                 if (response.status === 200) setCompetition(response.data);
             }
         );
-    }, [setCompetition]);
+    }, [setCompetition, preview]);
 
     // Results for the round on screen, keyed by round so a slide never
     // shows another round's results
@@ -406,6 +440,7 @@ const ScreenStage = ({
     // Clock, arrow keys and screen size
     useEffect(() => {
         const tick = setInterval(() => setNow(new Date()), 15_000);
+        if (preview) return () => clearInterval(tick);
         const onKey = (event: KeyboardEvent) => {
             if (event.key === "ArrowRight")
                 setSlideIndex((i) => stepSlide(i, slides.length));
@@ -421,10 +456,11 @@ const ScreenStage = ({
             window.removeEventListener("keydown", onKey);
             window.removeEventListener("resize", onResize);
         };
-    }, [slides.length]);
+    }, [slides.length, preview]);
 
     // The fullscreen button and cursor hide once the mouse is still
     useEffect(() => {
+        if (preview) return;
         let timeout = setTimeout(
             () => setShowControls(false),
             CONTROLS_HIDE_MS
@@ -442,7 +478,7 @@ const ScreenStage = ({
             clearTimeout(timeout);
             window.removeEventListener("mousemove", onMove);
         };
-    }, []);
+    }, [preview]);
 
     // What is up, for the panel's thumbnail
     const showing: ScreenShowing = identify
@@ -465,12 +501,13 @@ const ScreenStage = ({
         onStatus?.({ showing: JSON.parse(showingKey), soundBlocked });
     }, [showingKey, soundBlocked, onStatus]);
 
-    // Fixed rather than per slide, so the tab doesn't flicker every rotation
-    useDocumentTitle(liveOnly ? "Live solving" : "TV", competition?.name);
-    // Nobody touches the machine driving the screen, so keep it awake
-    useWakeLock();
-
-    if (!competition) return <LoadingPage />;
+    if (!competition) {
+        return preview ? (
+            <div className="aspect-video w-full rounded-lg bg-muted" />
+        ) : (
+            <LoadingPage />
+        );
+    }
 
     const reconnecting = (
         <span
@@ -598,11 +635,22 @@ const ScreenStage = ({
 
     return (
         <div
+            ref={frameRef}
             className={cn(
-                "flex h-dvh items-center justify-center overflow-hidden bg-background",
-                !showControls && "cursor-none"
+                "flex items-center justify-center overflow-hidden bg-background text-foreground",
+                preview ? "aspect-video w-full" : "h-dvh",
+                !preview && !showControls && "cursor-none"
             )}
         >
+            {/* Fixed rather than per slide, so the tab doesn't flicker
+                every rotation; nobody touches the machine driving the
+                screen, so it's kept awake */}
+            {!preview && (
+                <TvPageEffects
+                    title={liveOnly ? "Live solving" : "TV"}
+                    name={competition.name}
+                />
+            )}
             {/* One 1280×720 stage scaled to the screen: nothing scrolls */}
             <div
                 style={{ zoom }}
@@ -694,10 +742,10 @@ const ScreenStage = ({
 
             {/* Without the header, the warning floats; the fullscreen
                 button has the other corner */}
-            {!title && !showsClock && !isLive && (
+            {!preview && !title && !showsClock && !isLive && (
                 <div className="fixed bottom-6 left-6">{reconnecting}</div>
             )}
-            {soundBlocked && (
+            {!preview && soundBlocked && (
                 <span
                     role="status"
                     className="fixed top-6 left-6 flex items-center gap-2 rounded-full bg-warning-soft px-4 py-2 text-lg font-semibold text-warning"

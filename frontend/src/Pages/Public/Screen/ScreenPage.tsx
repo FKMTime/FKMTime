@@ -93,6 +93,7 @@ const ScreenPage = () => {
         screenCommand: (data) => {
             const { kind } = data as { kind: ScreenCommand };
             if (kind === "identify") setIdentifying(true);
+            if (kind === "hideName") setIdentifying(false);
             if (kind === "reload") window.location.reload();
             if (kind === "testSound") playChime(settings?.volume ?? 100);
         },

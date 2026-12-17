@@ -177,9 +177,9 @@ describe('venue screens (e2e, SPEC-022)', () => {
     await updated;
   });
 
-  it('passes identify, reload and test sound to the screen', async () => {
+  it('passes identify, hiding the name, reload and test sound to the screen', async () => {
     const { socket, id } = await pairScreen();
-    for (const kind of ['identify', 'reload', 'testSound']) {
+    for (const kind of ['identify', 'hideName', 'reload', 'testSound']) {
       const command = waitForEvent(socket, 'screenCommand');
       await api(adminToken)
         .post(`/screens/${id}/command`)

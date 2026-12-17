@@ -96,6 +96,25 @@ describe("useSocketRoom", () => {
         expect(fake.emitted.map(([event]) => event)).toEqual(["joinResults"]);
     });
 
+    it("stays in a room another caller still uses", () => {
+        const options = { params: { roundId: "333-r1" } };
+        const first = renderHook(() => useSocketRoom("Results", options), {
+            wrapper: QueryWrapper,
+        });
+        const second = renderHook(() => useSocketRoom("Results", options), {
+            wrapper: QueryWrapper,
+        });
+
+        first.unmount();
+        expect(fake.emitted.map(([event]) => event)).toEqual(["joinResults"]);
+
+        second.unmount();
+        expect(fake.emitted.map(([event]) => event)).toEqual([
+            "joinResults",
+            "leaveResults",
+        ]);
+    });
+
     it("joins nothing without a room", () => {
         renderHook(() => useSocketRoom(null), { wrapper: QueryWrapper });
 
