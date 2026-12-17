@@ -217,10 +217,12 @@ There is a new page, *Screens*, next to *Devices*, for the roles that can change
 - **Per-screen actions.** Change the program, pin a slide, send a message, **Identify**,
   **Reload**, **Test sound**, Edit (name, room, theme, sound on or off, volume) and Remove.
   Identify shows the screen's name, full screen, on the TV for 10 seconds.
-- **Announce.** One button at the top of the page, also on the Home page's room card. It
-  opens a dialog: text, subtitle, which screens (this room, all, or chosen ones), chime on
-  or off, and how long it stays up ("20 s", "10 min", "until cleared"). A few presets fill
-  the text: lunch break, awards, "please return your scorecards".
+- **Announce.** One button at the top of the page. It opens a dialog: text, subtitle,
+  which screens (every screen, a room's, or chosen ones), chime on or off, and how long it
+  stays up ("20 s", "10 min", "until cleared"). A few presets fill the text: lunch break,
+  awards, "please return your scorecards". The messages up now are listed under the
+  buttons, each with **Clear**. The same button on the Home page's room card can come
+  later.
 - **Call next group.** A button next to Announce that shows the "starting soon" card from
   §4 right away, with its beep, for when the automatic one is off or a group needs a second
   call. With more than one room running, it asks which room.
@@ -266,7 +268,8 @@ scene and 6 without.
 manual (`PUT competition/rooms`) and automatic (`CompetitionService.changeGroup`). For each
 group newly in a room's `currentGroupIds`, it creates an announcement of kind `groupStarted`.
 A group that was already started (in `startedGroupIds`) and is reopened doesn't announce
-again unless someone presses **Announce again** on the room card.
+again. An **Announce again** button on the room card can come later; until then, Call next
+group (§3) covers a second call.
 
 **What the screen shows.** A full-screen card over the current program, for 20 seconds by
 default (a competition setting):
@@ -341,11 +344,12 @@ model Screen {
   createdAt     DateTime  @default(now())
 }
 
+// Only organisers' messages are stored: group cards last seconds and are
+// rebuilt from the rooms, so they go over the socket alone
 model Announcement {
   id        String    @id @default(uuid())
-  kind      String    // "groupStarted" | "groupNext" | "manual"
-  roomId    String?
-  groupId   String?   // "333-r1-g3"
+  kind      String    @default("manual")
+  roomId    String?   // null: every room
   title     String
   subtitle  String?
   chime     Boolean   @default(true)
@@ -364,7 +368,11 @@ model Scene {
 }
 ```
 
-`Competition` gets `activeSceneId`. `Screen` gets `sceneOverride Boolean`, set when the
+`Competition` gets the group card settings, `announcementSeconds` (20),
+`announceNextGroup` (on) and `waitingAreaText` (null: the default sentence), set in a
+"Group announcements" dialog on the Screens page. Group cards carry their length
+(`durationMs`) and the waiting-area line (`instruction`), so a public TV needs no settings
+of its own. `Competition` also gets `activeSceneId`. `Screen` gets `sceneOverride Boolean`, set when the
 screen is changed by hand after a scene, and cleared by Reset to scene or the next scene
 applied.
 
@@ -379,18 +387,23 @@ Socket protocol, in `app.gateway.ts`:
 | `screenCommand` | server → screen | `{ kind: "identify" \| "reload" \| "testSound" }` |
 | `announcement` | server → screens | an `Announcement`. Also sent to the public `LiveSolving` room for unmanaged TVs |
 | `announcementCleared` | server → screens | `{ id }` |
+| `announcementsUpdated`, `announcementSettingsUpdated` | server → panel `screens` room | no payload: the panel refetches the messages up now, or the settings |
 | `screenStatus` | screen → server, on change and after every reconnect | `{ showing: slide, soundAllowed, size }` |
 | `screensUpdated` | server → panel `screens` room (`joinScreens`, organisers and delegates) | no payload: the panel refetches `GET /screens`, which has every screen's last status |
 | `attendanceUpdated` | server → screens | a volunteer's attendance changed, so the missing volunteers slide refetches |
 
-A screen that joins while an announcement is still running gets that announcement too, so a
-TV that reboots during "Lunch until 13:30" shows it again.
+A screen that starts or reconnects while a message is still up shows it too, so a TV that
+reboots during "Lunch until 13:30" shows it again: it fetches the public
+`GET /announcements` (the messages not cleared and not run out) on load and on every
+reconnect. Only a message that arrives while the screen is on chimes. A group card shows
+over a message, and the message comes back after it.
 
 The rooms poll stays as a fallback, but `afterGroupsChanged` also emits `roomsUpdated` to the
 public room, so screens move to the new group's slides immediately, not up to 60 s later.
 
 REST, for the panel: `GET/POST/PATCH/DELETE /screens`, `POST /screens/:id/command`,
-`POST /announcements`, `POST /announcements/:id/clear`, `GET/POST/PATCH/DELETE /scenes`,
+`GET /announcements` (public), `POST /announcements`, `POST /announcements/:id/clear`,
+`POST /announcements/next-group` (Call next group), `GET/PUT /announcements/settings`, `GET/POST/PATCH/DELETE /scenes`,
 `POST /scenes/:id/apply`, `POST /scenes/from-current` (Save as scene) and
 `POST /screens/:id/reset-to-scene`. Applying a scene writes every screen's program in one
 transaction and sends one `screenProgram` per changed screen.

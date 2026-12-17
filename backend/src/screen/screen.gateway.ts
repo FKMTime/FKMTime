@@ -10,9 +10,13 @@ import {
 import { Server, Socket } from 'socket.io';
 import { OrganizerGuard } from 'src/auth/guards/organizer.guard';
 
+import type { GroupAnnouncement } from '../competition/groupAnnouncement';
+import type { ManualAnnouncement } from './announcement.service';
 import { ScreenCommand } from './dto/screen.dto';
 import { ScreenService, ScreenSettings } from './screen.service';
 
+/** Every screen, managed or public, is in the live solving room */
+const LIVE_SOLVING_ROOM = 'live-solving';
 /** The panel's Screens page listens here */
 export const SCREENS_ROOM = 'screens';
 export const screenRoom = (id: string) => `screen-${id}`;
@@ -108,5 +112,28 @@ export class ScreenGateway implements OnGatewayDisconnect {
 
   broadcast() {
     this.server.to(SCREENS_ROOM).emit('screensUpdated');
+  }
+
+  /**
+   * To every screen: managed and public ones are all in the live solving
+   * room, and each keeps the ones meant for it. The panel refetches its list.
+   */
+  announce(announcement: ManualAnnouncement | GroupAnnouncement) {
+    this.server.to(LIVE_SOLVING_ROOM).emit('announcement', announcement);
+    this.announcementsUpdated();
+  }
+
+  announcementCleared(id: string) {
+    this.server.to(LIVE_SOLVING_ROOM).emit('announcementCleared', { id });
+    this.announcementsUpdated();
+  }
+
+  /** The panel refetches the announcements up now */
+  announcementsUpdated() {
+    this.server.to(SCREENS_ROOM).emit('announcementsUpdated');
+  }
+
+  announcementSettingsUpdated() {
+    this.server.to(SCREENS_ROOM).emit('announcementSettingsUpdated');
   }
 }

@@ -1,7 +1,10 @@
+import { backendQuery } from "./request";
+import { send } from "./screens";
+
 /**
- * Group announcements on the venue screens (SPEC-022): when a room starts a
+ * Announcements on the venue screens (SPEC-022): when a room starts a
  * group, a "Now" card with its competitors, then a "starting soon" card for
- * the next group in that room
+ * the next group in that room; and messages an organiser puts up
  */
 export interface GroupAnnouncement {
     id: string;
@@ -14,7 +17,35 @@ export interface GroupAnnouncement {
     competitors: string[];
     /** The group after this one in the room, and when it should start */
     next: { groupId: string; startTime: string; estimatedStart: string } | null;
+    /** How long the card stays up; the default when the server didn't say */
+    durationMs?: number;
+    /** Where "starting soon" sends people */
+    instruction?: string | null;
     createdAt: string;
+}
+
+/** A message an organiser put up, until its time runs out or it's cleared */
+export interface ManualAnnouncement {
+    id: string;
+    kind: "manual";
+    /** Null: every room */
+    roomId: string | null;
+    title: string;
+    subtitle: string | null;
+    chime: boolean;
+    /** Empty: every screen that matches the room */
+    screenIds: string[];
+    /** Null: until cleared */
+    showUntil: string | null;
+    createdAt: string;
+}
+
+export type Announcement = GroupAnnouncement | ManualAnnouncement;
+
+export interface AnnouncementSettings {
+    announcementSeconds: number;
+    announceNextGroup: boolean;
+    waitingAreaText: string | null;
 }
 
 /** How long a card stays over the slides */
@@ -49,10 +80,8 @@ export const enqueueAnnouncement = (
     const last = queue.at(-1);
     const gap = announcement.kind === "groupNext" ? NEXT_GROUP_GAP_MS : 0;
     const showAt = Math.max(now, last ? last.hideAt + gap : now);
-    return [
-        ...queue,
-        { announcement, showAt, hideAt: showAt + ANNOUNCEMENT_MS },
-    ];
+    const duration = announcement.durationMs ?? ANNOUNCEMENT_MS;
+    return [...queue, { announcement, showAt, hideAt: showAt + duration }];
 };
 
 /** The card up at this moment, if any */
@@ -99,3 +128,108 @@ export const groupNumber = (groupId: string) =>
 /** Columns for the names on the "Now" card, so they stay large */
 export const nameColumns = (count: number) =>
     count <= 8 ? 2 : count <= 24 ? 3 : 4;
+
+/**
+ * Whether a screen shows a message: the screens it names, or else every
+ * screen of its room, and the screens for all rooms
+ */
+export const isMessageForScreen = (
+    message: Pick<ManualAnnouncement, "roomId" | "screenIds">,
+    screen: { id: string | null; roomId: string | null }
+) =>
+    message.screenIds.length > 0
+        ? screen.id !== null && message.screenIds.includes(screen.id)
+        : message.roomId === null ||
+          screen.roomId === null ||
+          message.roomId === screen.roomId;
+
+export const isMessageUp = (
+    message: Pick<ManualAnnouncement, "showUntil">,
+    now: number
+) => message.showUntil === null || new Date(message.showUntil).getTime() > now;
+
+/** The newest message still up; a newer one covers an older one */
+export const currentMessage = <
+    T extends Pick<ManualAnnouncement, "showUntil" | "createdAt">,
+>(
+    messages: T[],
+    now: number
+) =>
+    messages
+        .filter((message) => isMessageUp(message, now))
+        .reduce<T | null>(
+            (newest, message) =>
+                !newest || message.createdAt >= newest.createdAt
+                    ? message
+                    : newest,
+            null
+        );
+
+/** The messages up now, for screens that start or reconnect; public */
+export const announcementsQuery = backendQuery<ManualAnnouncement[]>(
+    "announcements",
+    { useAuth: false }
+);
+
+export const announcementSettingsQuery = backendQuery<AnnouncementSettings>(
+    "announcements/settings"
+);
+
+export interface NewAnnouncement {
+    title: string;
+    subtitle: string | null;
+    roomId: string | null;
+    screenIds: string[];
+    chime: boolean;
+    /** Null: until cleared */
+    seconds: number | null;
+}
+
+export const createAnnouncement = (announcement: NewAnnouncement) =>
+    send(
+        "announcements",
+        "POST",
+        announcement,
+        "Couldn't put the announcement up"
+    );
+
+export const clearAnnouncement = (id: string) =>
+    send(
+        `announcements/${id}/clear`,
+        "POST",
+        undefined,
+        "Couldn't clear the announcement"
+    );
+
+export const callNextGroup = (roomId: string) =>
+    send(
+        "announcements/next-group",
+        "POST",
+        { roomId },
+        "Couldn't call the next group"
+    );
+
+export const updateAnnouncementSettings = (settings: AnnouncementSettings) =>
+    send(
+        "announcements/settings",
+        "PUT",
+        settings,
+        "Couldn't save the announcement settings"
+    );
+
+/** "Every screen", "Screens in Main hall", or the screens by name */
+export const describeTarget = (
+    announcement: Pick<ManualAnnouncement, "roomId" | "screenIds">,
+    rooms: { id: string; name: string }[],
+    screens: { id: string; name: string }[]
+) => {
+    if (announcement.screenIds.length > 0) {
+        const names = announcement.screenIds
+            .map((id) => screens.find((screen) => screen.id === id)?.name)
+            .filter((name): name is string => !!name);
+        return names.length > 0 ? names.join(", ") : "Removed screens";
+    }
+    if (announcement.roomId === null) return "Every screen";
+    const room = rooms.find((r) => r.id === announcement.roomId);
+    return room ? `Screens in ${room.name}` : "A removed room";
+};

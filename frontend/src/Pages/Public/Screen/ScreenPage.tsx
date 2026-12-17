@@ -131,6 +131,7 @@ const ScreenPage = () => {
     if (settings) {
         return (
             <ScreenStage
+                screenId={settings.id}
                 program={settings.program}
                 roomId={settings.roomId}
                 isLive={isLive}

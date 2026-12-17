@@ -22,8 +22,41 @@ export interface GroupAnnouncement {
    * it should start given how late or early this group started
    */
   next: { groupId: string; startTime: string; estimatedStart: string } | null;
+  /** How long the card stays up */
+  durationMs: number;
+  /** Where "starting soon" sends people; null on the "Now" card */
+  instruction: string | null;
   createdAt: string;
 }
+
+/** The competition's settings for the group cards */
+export interface GroupAnnouncementSettings {
+  announcementSeconds: number;
+  announceNextGroup: boolean;
+  waitingAreaText: string | null;
+}
+
+export const WAITING_AREA_INSTRUCTION =
+  'Please come to the waiting area by the stage.';
+
+export const DEFAULT_ANNOUNCEMENT_SETTINGS: GroupAnnouncementSettings = {
+  announcementSeconds: 20,
+  announceNextGroup: true,
+  waitingAreaText: null,
+};
+
+/** The settings from a competition row, the defaults for what it lacks */
+export const settingsOf = (
+  competition: Partial<GroupAnnouncementSettings> | null | undefined,
+): GroupAnnouncementSettings => ({
+  announcementSeconds:
+    competition?.announcementSeconds ??
+    DEFAULT_ANNOUNCEMENT_SETTINGS.announcementSeconds,
+  announceNextGroup:
+    competition?.announceNextGroup ??
+    DEFAULT_ANNOUNCEMENT_SETTINGS.announceNextGroup,
+  waitingAreaText: competition?.waitingAreaText ?? null,
+});
 
 interface AnnouncedRoom {
   id: string;
@@ -79,13 +112,15 @@ export const competitorsInGroup = (
 
 /**
  * The announcements for a room starting a group: the "Now" card, and a
- * "starting soon" card for the next group when the room has one
+ * "starting soon" card for the next group when the room has one and the
+ * competition wants it
  */
 export const buildGroupAnnouncements = (
   room: AnnouncedRoom,
   groupId: string,
   wcif: Wcif,
   now = new Date(),
+  settings: GroupAnnouncementSettings = DEFAULT_ANNOUNCEMENT_SETTINGS,
 ): GroupAnnouncement[] => {
   const nextGroup = getNextGroupInRoom(groupId, room.name, wcif);
   const [current] = groupActivities(groupId, room.name, wcif);
@@ -106,6 +141,7 @@ export const buildGroupAnnouncements = (
     roomId: room.id,
     roomName: room.name,
     roomColor: room.color,
+    durationMs: settings.announcementSeconds * 1000,
     createdAt: now.toISOString(),
   };
   const started: GroupAnnouncement = {
@@ -115,8 +151,9 @@ export const buildGroupAnnouncements = (
     groupId,
     competitors: competitorsInGroup(groupId, room.name, wcif),
     next,
+    instruction: null,
   };
-  if (!next) return [started];
+  if (!next || !settings.announceNextGroup) return [started];
   return [
     started,
     {
@@ -126,6 +163,7 @@ export const buildGroupAnnouncements = (
       groupId: next.groupId,
       competitors: [],
       next: null,
+      instruction: settings.waitingAreaText ?? WAITING_AREA_INSTRUCTION,
     },
   ];
 };

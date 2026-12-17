@@ -60,6 +60,8 @@ export interface ScreenStageStatus {
 }
 
 interface ScreenStageProps {
+    /** The managed screen's id, so messages for chosen screens find it */
+    screenId?: string | null;
     program: Program;
     /** The screen's room, or null for every room */
     roomId: string | null;
@@ -85,6 +87,7 @@ interface ScreenStageProps {
  * group announcements on top. Nothing to click.
  */
 const ScreenStage = ({
+    screenId = null,
     program,
     roomId,
     isLive,
@@ -233,6 +236,7 @@ const ScreenStage = ({
         invalidateOn: { roomsUpdated: [publicRoomsQuery.key] },
     });
     const { announcement, soundBlocked } = useAnnouncements({
+        screenId,
         roomId: rooms === allRooms ? null : roomId,
         rooms: allRooms,
         sound,
@@ -334,7 +338,9 @@ const ScreenStage = ({
     const showing: ScreenShowing = identify
         ? { kind: "identify" }
         : announcement
-          ? { kind: "announcement" }
+          ? announcement.kind === "manual"
+              ? { kind: "announcement", text: announcement.title }
+              : { kind: "announcement" }
           : program.kind === "message"
             ? {
                   kind: "message",

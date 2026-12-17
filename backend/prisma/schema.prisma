@@ -154,6 +154,12 @@ model Competition {
   soundEnabled                    Boolean                 @default(true) @map("sound_enabled")
   // Null leaves each V4 station on the volume set in its own menu
   buzzerVolume                    Int?                    @map("buzzer_volume")
+  // Venue screens (SPEC-022): how long a group's card stays up, whether the
+  // next group gets a "starting soon" card, and where that card sends people
+  // (null: the default sentence)
+  announcementSeconds             Int                     @default(20) @map("announcement_seconds")
+  announceNextGroup               Boolean                 @default(true) @map("announce_next_group")
+  waitingAreaText                 String?                 @map("waiting_area_text")
 
   @@map("competition")
 }
@@ -208,6 +214,26 @@ model Screen {
   createdAt     DateTime  @default(now()) @map("created_at")
 
   @@map("screen")
+}
+
+/// A message an organiser put over the venue screens (SPEC-022). Group
+/// cards aren't stored: they last seconds and are rebuilt from the rooms.
+model Announcement {
+  id        String    @id @default(uuid())
+  kind      String    @default("manual")
+  /// Null: every room
+  roomId    String?   @map("room_id")
+  title     String
+  subtitle  String?
+  chime     Boolean   @default(true)
+  /// Empty: every screen that matches roomId
+  screenIds String[]  @map("screen_ids")
+  /// Null: until someone clears it
+  showUntil DateTime? @map("show_until")
+  clearedAt DateTime? @map("cleared_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  @@map("announcement")
 }
 
 /// A room a stage lead takes attendance in (SPEC-016). A stage lead with no

@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { GroupAnnouncement } from "@/lib/announcements";
+import { GroupAnnouncement, ManualAnnouncement } from "@/lib/announcements";
 
 import AnnouncementCard, { WAITING_AREA_INSTRUCTION } from "./AnnouncementCard";
 
@@ -82,5 +82,41 @@ describe("AnnouncementCard (SPEC-022)", () => {
         expect(screen.getByText("Group 4")).toBeTruthy();
         expect(screen.getByText("is starting soon")).toBeTruthy();
         expect(screen.getByText(WAITING_AREA_INSTRUCTION)).toBeTruthy();
+    });
+
+    it("sends the next group where the organisers said", () => {
+        render(
+            <AnnouncementCard
+                announcement={announcement({
+                    kind: "groupNext",
+                    groupId: "333-r1-g4",
+                    competitors: [],
+                    next: null,
+                    instruction: "Wait by the blue door, please.",
+                })}
+                now={now}
+            />
+        );
+
+        expect(screen.getByText("Wait by the blue door, please.")).toBeTruthy();
+    });
+
+    it("shows an organiser's message with its subtitle", () => {
+        const lunch: ManualAnnouncement = {
+            id: "m1",
+            kind: "manual",
+            roomId: null,
+            title: "Lunch break",
+            subtitle: "We start again at 13:30",
+            chime: true,
+            screenIds: [],
+            showUntil: null,
+            createdAt: now.toISOString(),
+        };
+        render(<AnnouncementCard announcement={lunch} now={now} />);
+
+        expect(screen.getByRole("alert", { name: "Lunch break" })).toBeTruthy();
+        expect(screen.getByText("We start again at 13:30")).toBeTruthy();
+        expect(screen.getByText("14:02")).toBeTruthy();
     });
 });

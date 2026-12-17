@@ -1,9 +1,11 @@
-import { BellRing } from "lucide-react";
+import { BellRing, Megaphone } from "lucide-react";
 
 import { activityCodeToName } from "@/lib/activities";
 import {
+    Announcement,
     GroupAnnouncement,
     groupNumber,
+    ManualAnnouncement,
     MAX_ANNOUNCED_NAMES,
     nameColumns,
 } from "@/lib/announcements";
@@ -129,36 +131,85 @@ const GroupNextCard = ({ announcement, now }: AnnouncementCardProps) => {
                 </p>
             </div>
             <footer className="border-t px-10 py-6 text-3xl font-semibold">
-                {WAITING_AREA_INSTRUCTION}
+                {announcement.instruction ?? WAITING_AREA_INSTRUCTION}
             </footer>
         </>
     );
 };
 
+/** A message an organiser put up: lunch, awards, a reminder */
+const MessageCard = ({
+    announcement,
+    now,
+}: {
+    announcement: ManualAnnouncement;
+    now: Date;
+}) => (
+    <>
+        <header className="flex items-center gap-4 px-10 pt-6">
+            <Megaphone aria-hidden className="size-8 shrink-0 text-primary" />
+            <p className="min-w-0 flex-1 truncate text-3xl font-bold">
+                Announcement
+            </p>
+            <span className="text-3xl font-bold tabular-nums">
+                {formatClockTime(now)}
+            </span>
+        </header>
+        <div className="flex flex-1 flex-col items-center justify-center gap-6 px-10 text-center">
+            <p className="text-8xl font-bold tracking-[-0.02em] text-balance">
+                {announcement.title}
+            </p>
+            {announcement.subtitle && (
+                <p className="text-5xl text-muted-foreground text-balance">
+                    {announcement.subtitle}
+                </p>
+            )}
+        </div>
+    </>
+);
+
+const cardLabel = (announcement: Announcement) =>
+    announcement.kind === "manual"
+        ? announcement.title
+        : announcement.kind === "groupStarted"
+          ? `Now in ${announcement.roomName}`
+          : "Starting soon";
+
 /**
- * A full-stage card over the slides when a room starts a group (SPEC-022).
- * The slides keep running underneath, so the screen goes back to where it
- * was.
+ * A full-stage card over the slides when a room starts a group, or for an
+ * organiser's message (SPEC-022). The slides keep running underneath, so
+ * the screen goes back to where it was.
  */
-const AnnouncementCard = ({ announcement, now }: AnnouncementCardProps) => (
+const AnnouncementCard = ({
+    announcement,
+    now,
+}: {
+    announcement: Announcement;
+    now: Date;
+}) => (
     <section
         role="alert"
-        aria-label={
-            announcement.kind === "groupStarted"
-                ? `Now in ${announcement.roomName}`
-                : "Starting soon"
-        }
+        aria-label={cardLabel(announcement)}
         className="absolute inset-0 z-20 flex flex-col bg-background"
     >
-        <div
-            aria-hidden
-            className="h-3 shrink-0"
-            style={{ backgroundColor: announcement.roomColor }}
-        />
-        {announcement.kind === "groupStarted" ? (
-            <GroupStartedCard announcement={announcement} now={now} />
+        {announcement.kind === "manual" ? (
+            <>
+                <div aria-hidden className="h-3 shrink-0 bg-primary" />
+                <MessageCard announcement={announcement} now={now} />
+            </>
         ) : (
-            <GroupNextCard announcement={announcement} now={now} />
+            <>
+                <div
+                    aria-hidden
+                    className="h-3 shrink-0"
+                    style={{ backgroundColor: announcement.roomColor }}
+                />
+                {announcement.kind === "groupStarted" ? (
+                    <GroupStartedCard announcement={announcement} now={now} />
+                ) : (
+                    <GroupNextCard announcement={announcement} now={now} />
+                )}
+            </>
         )}
     </section>
 );
