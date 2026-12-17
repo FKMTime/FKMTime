@@ -36,7 +36,11 @@ interface ScreenModalProps {
     code?: string;
     /** The screen to change */
     screen?: ScreenView;
-    /** "program" opens on what the screen shows alone */
+    /**
+     * "program" edits what the screen shows, and nothing else; without it
+     * the dialog adds or changes the screen itself. A new screen starts on
+     * today's slides, changed with Show… afterwards
+     */
     only?: "program";
 }
 
@@ -52,7 +56,7 @@ const ScreenModal = ({
     const [name, setName] = useState(screen?.name ?? "");
     const [roomId, setRoomId] = useState(screen?.roomId ?? ALL_ROOMS);
     const [program, setProgram] = useState<Program>(
-        screen?.program ?? defaultProgram()
+        () => screen?.program ?? defaultProgram()
     );
     const [theme, setTheme] = useState<ScreenTheme>(screen?.theme ?? "light");
     const [announcements, setAnnouncements] = useState(
@@ -74,7 +78,6 @@ const ScreenModal = ({
                 : {
                       name: name.trim(),
                       roomId: roomId === ALL_ROOMS ? null : roomId,
-                      program,
                       theme,
                       announcements,
                       soundEnabled,
@@ -97,7 +100,9 @@ const ScreenModal = ({
     return (
         <Modal isOpen={isOpen} onClose={onClose} title={title} error={error}>
             <form onSubmit={onSubmit} className="flex flex-col gap-5">
-                {only !== "program" && (
+                {only === "program" ? (
+                    <ProgramFields program={program} onChange={setProgram} />
+                ) : (
                     <>
                         <div className="flex flex-col gap-1.5">
                             <Label htmlFor="screen-name">Name</Label>
@@ -131,13 +136,6 @@ const ScreenModal = ({
                                 </SelectContent>
                             </Select>
                         </div>
-                    </>
-                )}
-
-                <ProgramFields program={program} onChange={setProgram} />
-
-                {only !== "program" && (
-                    <>
                         <SegmentedControl
                             label="Theme"
                             variant="choice"
