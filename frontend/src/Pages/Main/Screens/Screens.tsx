@@ -15,6 +15,7 @@ import { useLiveQuery } from "@/hooks/useLiveQuery";
 import { useSocketRoom } from "@/hooks/useSocketRoom";
 import { useToast } from "@/hooks/useToast";
 import {
+    announcementPresetsQuery,
     announcementSettingsQuery,
     announcementsQuery,
     callNextGroup,
@@ -27,6 +28,7 @@ import { screensQuery, ScreenView } from "@/lib/screens";
 import ActiveAnnouncements from "./Components/ActiveAnnouncements";
 import AnnouncementSettingsModal from "./Components/AnnouncementSettingsModal";
 import AnnounceModal from "./Components/AnnounceModal";
+import SavedMessages from "./Components/SavedMessages";
 import ScenePrompt from "./Components/ScenePrompt";
 import ScenesButton from "./Components/ScenesButton";
 import ScreenCard from "./Components/ScreenCard";
@@ -107,6 +109,7 @@ const Screens = () => {
     const { data: announcements = [] } = useLiveQuery(announcementsQuery);
     const { data: settings } = useLiveQuery(announcementSettingsQuery);
     const { data: scenes } = useLiveQuery(scenesQuery);
+    const { data: presets } = useLiveQuery(announcementPresetsQuery);
     const [editing, setEditing] = useState<Editing>(null);
     const [dialog, setDialog] = useState<"announce" | "settings" | null>(null);
     const [now, setNow] = useState(() => Date.now());
@@ -117,6 +120,7 @@ const Screens = () => {
             announcementsUpdated: [announcementsQuery.key],
             announcementSettingsUpdated: [announcementSettingsQuery.key],
             scenesUpdated: [scenesQuery.key],
+            announcementPresetsUpdated: [announcementPresetsQuery.key],
         },
     });
 
@@ -159,6 +163,8 @@ const Screens = () => {
                     Group announcements
                 </Button>
             </div>
+
+            {presets && <SavedMessages presets={presets} />}
 
             <ActiveAnnouncements
                 announcements={announcements}
@@ -219,6 +225,7 @@ const Screens = () => {
                     onClose={() => setDialog(null)}
                     rooms={rooms}
                     screens={data.screens}
+                    presets={presets ?? []}
                 />
             )}
             {dialog === "settings" && settings && (

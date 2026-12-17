@@ -14,27 +14,16 @@ import {
     SelectTrigger,
     SelectValue,
 } from "@/Components/ui/select";
-import { createAnnouncement } from "@/lib/announcements";
+import {
+    addAnnouncementPreset,
+    AnnouncementPreset,
+    createAnnouncement,
+} from "@/lib/announcements";
 import { Room } from "@/lib/interfaces";
 import { ScreenView } from "@/lib/screens";
 
 const ALL_SCREENS = "ALL";
 const CHOSEN_SCREENS = "CHOSEN";
-
-/** Texts organisers put up most, to start from */
-const ANNOUNCEMENT_PRESETS = [
-    { label: "Lunch break", title: "Lunch break", subtitle: "" },
-    {
-        label: "Awards",
-        title: "Awards ceremony",
-        subtitle: "Please come to the main stage",
-    },
-    {
-        label: "Return scorecards",
-        title: "Please return your scorecards",
-        subtitle: "",
-    },
-];
 
 const DURATIONS = {
     short: { label: "20 s", seconds: 20 },
@@ -48,6 +37,8 @@ interface AnnounceModalProps {
     onClose: () => void;
     rooms: Room[];
     screens: ScreenView[];
+    /** The saved messages, to start from */
+    presets: AnnouncementPreset[];
 }
 
 /**
@@ -59,6 +50,7 @@ const AnnounceModal = ({
     onClose,
     rooms,
     screens,
+    presets,
 }: AnnounceModalProps) => {
     const [title, setTitle] = useState("");
     const [subtitle, setSubtitle] = useState("");
@@ -66,6 +58,7 @@ const AnnounceModal = ({
     const [screenIds, setScreenIds] = useState<string[]>([]);
     const [chime, setChime] = useState(true);
     const [duration, setDuration] = useState<Duration>("untilCleared");
+    const [save, setSave] = useState(false);
     const [error, setError] = useState<string>();
     const [saving, setSaving] = useState(false);
 
@@ -87,9 +80,26 @@ const AnnounceModal = ({
             chime,
             seconds: DURATIONS[duration].seconds,
         });
+        if (!outcome.ok) {
+            setSaving(false);
+            setError(outcome.message);
+            return;
+        }
+        if (save) {
+            const saved = await addAnnouncementPreset({
+                title: title.trim(),
+                subtitle: subtitle.trim() || null,
+            });
+            if (!saved.ok) {
+                // It's up; only saving it failed
+                setSaving(false);
+                setSave(false);
+                setError(`It's on the screens, but ${saved.message}`);
+                return;
+            }
+        }
         setSaving(false);
-        if (outcome.ok) onClose();
-        else setError(outcome.message);
+        onClose();
     };
 
     const toggleScreen = (id: string, checked: boolean) =>
@@ -100,22 +110,24 @@ const AnnounceModal = ({
     return (
         <Modal isOpen={isOpen} onClose={onClose} title="Announce" error={error}>
             <form onSubmit={onSubmit} className="flex flex-col gap-5">
-                <div className="flex flex-wrap gap-2">
-                    {ANNOUNCEMENT_PRESETS.map((preset) => (
-                        <Button
-                            key={preset.label}
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            onClick={() => {
-                                setTitle(preset.title);
-                                setSubtitle(preset.subtitle);
-                            }}
-                        >
-                            {preset.label}
-                        </Button>
-                    ))}
-                </div>
+                {presets.length > 0 && (
+                    <div className="flex flex-wrap gap-2">
+                        {presets.map((preset) => (
+                            <Button
+                                key={preset.id}
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                onClick={() => {
+                                    setTitle(preset.title);
+                                    setSubtitle(preset.subtitle ?? "");
+                                }}
+                            >
+                                {preset.title}
+                            </Button>
+                        ))}
+                    </div>
+                )}
                 <div className="flex flex-col gap-1.5">
                     <Label htmlFor="announcement-title">Text</Label>
                     <Input
@@ -201,6 +213,16 @@ const AnnounceModal = ({
                     value={duration}
                     onValueChange={setDuration}
                 />
+                <div className="flex items-center gap-2">
+                    <Checkbox
+                        id="announcement-save"
+                        checked={save}
+                        onCheckedChange={(checked) => setSave(checked === true)}
+                    />
+                    <Label htmlFor="announcement-save" className="font-normal">
+                        Save it to put up again in one click
+                    </Label>
+                </div>
                 <SwitchRow
                     label="Chime"
                     description="On the screens with sound on"

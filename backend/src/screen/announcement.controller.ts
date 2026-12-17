@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   HttpStatus,
@@ -13,6 +14,7 @@ import { OrganizerGuard } from 'src/auth/guards/organizer.guard';
 
 import { AnnouncementService } from './announcement.service';
 import {
+  AnnouncementPresetDto,
   AnnouncementSettingsDto,
   CallNextGroupDto,
   CreateAnnouncementDto,
@@ -33,6 +35,29 @@ export class AnnouncementController {
   @Get()
   async active() {
     return this.announcementService.active();
+  }
+
+  /** Messages saved to put up in one click */
+  @Get('presets')
+  @UseGuards(OrganizerGuard)
+  async presets() {
+    return this.announcementService.presets();
+  }
+
+  @Post('presets')
+  @UseGuards(OrganizerGuard)
+  async addPreset(@Body() dto: AnnouncementPresetDto) {
+    const preset = await this.announcementService.addPreset(dto);
+    this.screenGateway.announcementPresetsUpdated();
+    return preset;
+  }
+
+  @Delete('presets/:id')
+  @UseGuards(OrganizerGuard)
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async removePreset(@Param('id') id: string) {
+    await this.announcementService.removePreset(id);
+    this.screenGateway.announcementPresetsUpdated();
   }
 
   @Post()

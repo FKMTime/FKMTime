@@ -236,10 +236,17 @@ There is a new page, *Screens*, next to *Devices*, for the roles that can change
   while the name is up takes it off.
 - **Announce.** One button at the top of the page. It opens a dialog: text, subtitle,
   which screens (every screen, a room's, or chosen ones), chime on or off, and how long it
-  stays up ("20 s", "10 min", "until cleared"). A few presets fill the text: lunch break,
-  awards, "please return your scorecards". The messages up now are listed under the
-  buttons, each with **Clear**. The same button on the Home page's room card can come
-  later.
+  stays up ("20 s", "10 min", "until cleared"). The saved messages fill the text, and
+  **Save it to put up again in one click** adds the one being sent to them. The messages
+  up now are listed under the buttons, each with **Clear**. The same button on the Home
+  page's room card can come later.
+- **Saved messages.** A row under the buttons, one button per saved message ("Lunch
+  break", "Awards ceremony"). One click puts it on every screen with the chime until it's
+  cleared, so the lunch break is 1 tap instead of the Announce dialog. **Edit saved
+  messages** lists them, each with Remove, and saves a new one (text and an optional
+  subtitle). They're stored per competition; a competition starts with three (lunch
+  break, awards ceremony, "please return your scorecards"), added once, so removed ones
+  stay gone.
 - **Call next group.** A button next to Announce that shows the "starting soon" card from
   §4 right away, with its beep, for when the automatic one is off or a group needs a second
   call. With more than one room running, it asks which room.
@@ -386,6 +393,15 @@ model Announcement {
   createdAt DateTime  @default(now())
 }
 
+// Texts put up in one click; the defaults are added once, on the first read
+model AnnouncementPreset {
+  id        String   @id @default(uuid())
+  title     String
+  subtitle  String?
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+}
+
 model Scene {
   id               String    @id @default(uuid())
   name             String
@@ -402,7 +418,8 @@ model Scene {
 `announceNextGroup` (on) and `waitingAreaText` (null: the default sentence), set in a
 "Group announcements" dialog on the Screens page. Group cards carry their length
 (`durationMs`) and the waiting-area line (`instruction`), so a public TV needs no settings
-of its own. `Competition` also gets `activeSceneId`. `Screen` gets `sceneOverride Boolean`, set when the
+of its own. `Competition` also gets `activeSceneId`, and `announcementPresetsAdded` (false), set once
+the default saved messages are added. `Screen` gets `sceneOverride Boolean`, set when the
 screen is changed by hand after a scene, and cleared by Reset to scene or the next scene
 applied.
 
@@ -419,6 +436,7 @@ Socket protocol, in `app.gateway.ts`:
 | `announcementCleared` | server → screens | `{ id }` |
 | `announcementsUpdated`, `announcementSettingsUpdated` | server → panel `screens` room | no payload: the panel refetches the messages up now, or the settings |
 | `screenStatus` | screen → server, on change and after every reconnect | `{ showing: slide, soundAllowed, size }` |
+| `announcementPresetsUpdated` | server → panel `screens` room | no payload: the panel refetches the saved messages |
 | `scenesUpdated` | server → panel `screens` room | no payload: the panel refetches `GET /scenes` (the scenes and which one is on) |
 | `screensUpdated` | server → panel `screens` room (`joinScreens`, organisers and delegates) | no payload: the panel refetches `GET /screens`, which has every screen's last status |
 | `attendanceUpdated` | server → screens | a volunteer's attendance changed, so the missing volunteers slide refetches |
@@ -434,7 +452,8 @@ public room, so screens move to the new group's slides immediately, not up to 60
 
 REST, for the panel: `GET/POST/PATCH/DELETE /screens`, `POST /screens/:id/command`,
 `GET /announcements` (public), `POST /announcements`, `POST /announcements/:id/clear`,
-`POST /announcements/next-group` (Call next group), `GET/PUT /announcements/settings`, `GET/POST/PATCH/DELETE /scenes`,
+`POST /announcements/next-group` (Call next group), `GET/PUT /announcements/settings`,
+`GET/POST /announcements/presets` and `DELETE /announcements/presets/:id` (saved messages), `GET/POST/PATCH/DELETE /scenes`,
 `POST /scenes/:id/apply`, `POST /scenes/:id/not-now` (the scheduled question),
 `POST /scenes/from-current` (Save as scene),
 `POST /screens/:id/reset-to-scene` and `GET /screens/:id/missing-volunteers` (the missing
