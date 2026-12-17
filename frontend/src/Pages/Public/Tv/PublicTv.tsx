@@ -1,13 +1,15 @@
 import { useQuery } from "@tanstack/react-query";
 import { useAtom } from "jotai";
-import { Maximize } from "lucide-react";
+import { Maximize, Volume2 } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useState } from "react";
 
 import H2hBracket from "@/Components/h2h/H2hBracket";
 import H2hScoreboard from "@/Components/h2h/H2hScoreboard";
 import LoadingPage from "@/Components/LoadingPage";
+import AnnouncementCard from "@/Components/screen/AnnouncementCard";
 import { StatusDot } from "@/Components/shared/StatusBadge";
 import { Button } from "@/Components/ui/button";
+import { useAnnouncements } from "@/hooks/useAnnouncements";
 import { useDocumentTitle } from "@/hooks/useDocumentTitle";
 import { useLiveQuery } from "@/hooks/useLiveQuery";
 import { useRefetchOnReconnect } from "@/hooks/useRefetchOnReconnect";
@@ -44,6 +46,19 @@ const ROOMS_REFRESH_MS = 60_000;
 // Records move with results entered here; the server caches them 30 s
 const RECORDS_REFRESH_MS = 60_000;
 const CONTROLS_HIDE_MS = 3_000;
+
+/**
+ * What the TV's address asks for: `?room=<id>` for one room's stations,
+ * rounds and announcements, `?sound=on` for the announcement chime
+ * (SPEC-022)
+ */
+const readTvOptions = () => {
+    const params = new URLSearchParams(window.location.search);
+    return {
+        roomId: params.get("room"),
+        sound: params.get("sound") === "on",
+    };
+};
 
 interface PublicTvProps {
     /** Live solving alone, without results or head-to-head slides */
@@ -87,7 +102,16 @@ const PublicTv = ({ liveOnly = false }: PublicTvProps) => {
         ...toQueryOptions(publicRoomsQuery),
         refetchInterval: ROOMS_REFRESH_MS,
     });
-    const rooms = useMemo(() => roomsData ?? [], [roomsData]);
+    const allRooms = useMemo(() => roomsData ?? [], [roomsData]);
+    const [{ roomId, sound }] = useState(readTvOptions);
+    // A TV for one room shows only that room; an unknown room shows them all
+    const rooms = useMemo(
+        () =>
+            roomId && allRooms.some((room) => room.id === roomId)
+                ? allRooms.filter((room) => room.id === roomId)
+                : allRooms,
+        [allRooms, roomId]
+    );
     const [stations, setStations] = useState<Map<number, StationInfo>>(
         new Map()
     );
@@ -144,8 +168,17 @@ const PublicTv = ({ liveOnly = false }: PublicTvProps) => {
         const retry = setInterval(() => void refetchH2h(), ROOMS_REFRESH_MS);
         return () => clearInterval(retry);
     }, [h2hError, refetchH2h]);
+    const shownStations = useMemo(
+        () =>
+            Array.from(stations.values()).filter(
+                (station) =>
+                    rooms === allRooms ||
+                    rooms.some((room) => room.id === station.roomId)
+            ),
+        [stations, rooms, allRooms]
+    );
     // Past 16 stations, live solving takes a slide per page
-    const livePages = getLivePageCount(stations.size);
+    const livePages = getLivePageCount(shownStations.length);
     const slides = useMemo(
         () =>
             liveOnly
@@ -185,7 +218,15 @@ const PublicTv = ({ liveOnly = false }: PublicTvProps) => {
     // refetches on reconnect itself. The rooms are joined again on every
     // connect.
     useRefetchOnReconnect();
-    useSocketRoom("LiveSolving");
+    // Group changes come at once, not with the next poll
+    useSocketRoom("LiveSolving", {
+        invalidateOn: { roomsUpdated: [publicRoomsQuery.key] },
+    });
+    const { announcement, soundBlocked } = useAnnouncements({
+        roomId: rooms === allRooms ? null : roomId,
+        rooms: allRooms,
+        sound,
+    });
     useSocketRoom(roundId ? "Results" : null, {
         params: { roundId: roundId ?? "" },
         invalidateOn: { resultEntered: [resultsQuery.key] },
@@ -389,7 +430,7 @@ const PublicTv = ({ liveOnly = false }: PublicTvProps) => {
                             key={h2hMatch.id}
                             view={h2hView}
                             match={h2hMatch}
-                            stations={Array.from(stations.values())}
+                            stations={shownStations}
                         />
                     )
                 ) : slide.type === "h2hBracket" ? (
@@ -411,7 +452,7 @@ const PublicTv = ({ liveOnly = false }: PublicTvProps) => {
                     )
                 ) : slide.type === "live" ? (
                     <TvLiveSlide
-                        stations={Array.from(stations.values())}
+                        stations={shownStations}
                         rooms={rooms}
                         recordFor={recordFor}
                         page={slide.page}
@@ -423,6 +464,9 @@ const PublicTv = ({ liveOnly = false }: PublicTvProps) => {
                         roundId={slide.roundId}
                         results={results ?? null}
                     />
+                )}
+                {announcement && (
+                    <AnnouncementCard announcement={announcement} now={now} />
                 )}
                 {/* Which page of the stations is up, in the stage's
                     bottom padding */}
@@ -451,6 +495,15 @@ const PublicTv = ({ liveOnly = false }: PublicTvProps) => {
                 button has the other corner */}
             {isLiveSlide && !isLive && (
                 <div className="fixed bottom-6 left-6">{reconnecting}</div>
+            )}
+            {soundBlocked && (
+                <span
+                    role="status"
+                    className="fixed top-6 left-6 flex items-center gap-2 rounded-full bg-warning-soft px-4 py-2 text-lg font-semibold text-warning"
+                >
+                    <Volume2 className="size-5" aria-hidden />
+                    Click once to allow sound
+                </span>
             )}
             {showControls && !document.fullscreenElement && (
                 <Button

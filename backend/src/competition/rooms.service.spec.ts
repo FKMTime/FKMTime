@@ -1,6 +1,7 @@
 import { HttpException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 
+import { AppGateway } from '../app.gateway';
 import { DbService } from '../db/db.service';
 import { DelegateGrantService } from '../delegate-grant/delegateGrant.service';
 import { DeviceService } from '../device/device.service';
@@ -15,9 +16,13 @@ describe('RoomsService', () => {
   const onRoundStarted = jest.fn().mockResolvedValue(undefined);
   const handleRoomGroupsStarted = jest.fn().mockResolvedValue(undefined);
   const announceUncoveredGroups = jest.fn().mockResolvedValue(undefined);
+  const announce = jest.fn();
+  const roomsUpdated = jest.fn();
 
   beforeEach(async () => {
     onRoundStarted.mockClear();
+    announce.mockClear();
+    roomsUpdated.mockClear();
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         RoomsService,
@@ -55,6 +60,10 @@ describe('RoomsService', () => {
             announceUncoveredGroups,
             useGroupEnteredAt: jest.fn(),
           },
+        },
+        {
+          provide: AppGateway,
+          useValue: { announce, roomsUpdated },
         },
       ],
     }).compile();
@@ -213,6 +222,114 @@ describe('RoomsService', () => {
           currentGroupIds: ['333-r1-g3', '222-r1-g1'],
           startedGroupIds: ['333-r1-g1', '333-r1-g3', '222-r1-g1'],
         },
+      });
+    });
+
+    describe('group announcements on the venue screens (SPEC-022)', () => {
+      const wcif = {
+        persons: [
+          {
+            name: 'Selma Ostrander',
+            assignments: [{ activityId: 11, assignmentCode: 'competitor' }],
+          },
+          {
+            name: 'Jarek Brimwell',
+            assignments: [{ activityId: 11, assignmentCode: 'competitor' }],
+          },
+          {
+            name: 'Ida Ferncastle',
+            assignments: [{ activityId: 11, assignmentCode: 'staff-judge' }],
+          },
+        ],
+        schedule: {
+          venues: [
+            {
+              timezone: 'UTC',
+              rooms: [
+                {
+                  name: 'Main hall',
+                  activities: [
+                    {
+                      activityCode: '333-r1',
+                      childActivities: [
+                        {
+                          id: 11,
+                          activityCode: '333-r1-g1',
+                          startTime: '2026-12-13T10:00:00Z',
+                        },
+                        {
+                          id: 12,
+                          activityCode: '333-r1-g2',
+                          startTime: '2026-12-13T10:20:00Z',
+                        },
+                      ],
+                    },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      };
+      const room = { id: 'room1', name: 'Main hall', color: '#16a34a' };
+      const flush = () => new Promise((resolve) => setImmediate(resolve));
+
+      beforeEach(() => {
+        jest.spyOn(dbService, '$transaction').mockResolvedValue([]);
+        (dbService.competition.findFirst as jest.Mock).mockResolvedValue({
+          wcif,
+        });
+      });
+
+      const startGroup = async (
+        groupId: string,
+        before: { startedGroupIds: string[]; currentGroupIds: string[] },
+      ) => {
+        (dbService.room.findMany as jest.Mock)
+          .mockResolvedValueOnce([{ id: 'room1', ...before }])
+          .mockResolvedValue([room]);
+        await service.updateRooms({
+          rooms: [{ id: 'room1', currentGroupIds: [groupId] }],
+        });
+        await flush();
+      };
+
+      it('announces a group the room starts, then the next one', async () => {
+        await startGroup('333-r1-g1', {
+          startedGroupIds: [],
+          currentGroupIds: [],
+        });
+
+        expect(roomsUpdated).toHaveBeenCalled();
+        expect(announce.mock.calls.map(([a]) => a)).toEqual([
+          expect.objectContaining({
+            kind: 'groupStarted',
+            roomId: 'room1',
+            roomName: 'Main hall',
+            groupId: '333-r1-g1',
+            competitors: ['Jarek Brimwell', 'Selma Ostrander'],
+            next: expect.objectContaining({
+              groupId: '333-r1-g2',
+              startTime: '2026-12-13T10:20:00Z',
+            }),
+          }),
+          expect.objectContaining({
+            kind: 'groupNext',
+            groupId: '333-r1-g2',
+            competitors: [],
+          }),
+        ]);
+      });
+
+      it('stays quiet for a group that was already started', async () => {
+        await startGroup('333-r1-g1', {
+          startedGroupIds: ['333-r1-g1'],
+          currentGroupIds: ['333-r1-g2'],
+        });
+
+        expect(announce).not.toHaveBeenCalled();
+        // The screens still pick up the room's groups at once
+        expect(roomsUpdated).toHaveBeenCalled();
       });
     });
 
