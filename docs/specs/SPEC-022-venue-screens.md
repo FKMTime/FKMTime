@@ -252,11 +252,18 @@ There is a new page, *Screens*, next to *Devices*, for the roles that can change
   call. With more than one room running, it asks which room.
 - **Waiting to be added.** The screens showing a code.
 
-#### Two levels of control: per screen and scenes
+#### Control per screen, for all screens, and with scenes
 
 **Per screen.** Each screen card has its own program menu, and every action above works on
 one screen. This is the fine control: pin the final's results on the stage TV, leave the
 others alone.
+
+**All screens.** A row above the screen cards (with two screens or more) puts every screen
+on the same thing at once, with the same choices as a screen's own: slides in turn, one
+slide, or a message. It says what they all show, or that they show different things. Nothing
+has to be saved first; it is the quick way for a one-off ("Back in 5 minutes" on every TV).
+Each screen gets the program as if it was changed on its own card, so with a scene on, each
+shows "Changed from the scene" and can be reset to it.
 
 **Scenes.** A **Scenes** button in the page's toolbar, next to Announce, names the scene
 applied last and opens the scenes. They are an extra, not the first thing on the page: most

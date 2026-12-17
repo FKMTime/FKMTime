@@ -34,13 +34,13 @@ import { SLIDE_ICONS } from "./slideTiles";
 type RoundSlide = Extract<SlideType, "results" | "h2h">;
 
 interface MessageFormProps {
-    program: Program;
+    program: Program | null;
     onShow: (program: Program) => void;
 }
 
 /** A message in large letters; goes up when sent, not while typing */
 const MessageForm = ({ program, onShow }: MessageFormProps) => {
-    const current = program.kind === "message" ? program : null;
+    const current = program?.kind === "message" ? program : null;
     const [text, setText] = useState(current?.text ?? "");
     const [subtitle, setSubtitle] = useState(current?.subtitle ?? "");
 
@@ -80,7 +80,8 @@ const MessageForm = ({ program, onShow }: MessageFormProps) => {
 };
 
 interface ShowPickerProps {
-    program: Program;
+    /** null: several screens, showing different things */
+    program: Program | null;
     /** The screen's room, whose round in progress a round slide starts on */
     roomId: string | null;
     rooms: Room[];
@@ -110,7 +111,9 @@ const ShowPicker = ({
     onShow,
     view,
 }: ShowPickerProps) => {
-    const [composing, setComposing] = useState(false);
+    // A way picked that sends nothing yet: a message being written, or one
+    // slide to pick for screens that show different things
+    const [draft, setDraft] = useState<"message" | "one" | null>(null);
     const competition = useAtomValue(competitionAtom);
     const wcif = competition?.wcif;
     const roundIds = wcif ? getRoundsInScheduleOrder(wcif) : [];
@@ -120,13 +123,16 @@ const ShowPicker = ({
         rooms.filter((room) => room.id === roomId)
     );
 
-    const mode: Mode =
-        composing || program.kind === "message"
+    const mode: Mode | null =
+        draft ??
+        (program?.kind === "message"
             ? "message"
-            : program.kind === "rotation"
+            : program?.kind === "rotation"
               ? "turns"
-              : "one";
-    const pinned = program.kind === "pinned" ? program.slide : null;
+              : program
+                ? "one"
+                : null);
+    const pinned = program?.kind === "pinned" ? program.slide : null;
     const choices = (type: RoundSlide) =>
         type === "h2h" ? h2hRoundIds : roundIds;
     const startRound = (type: RoundSlide) => {
@@ -144,32 +150,34 @@ const ShowPicker = ({
     );
 
     const pick = (type: SlideType) => {
-        setComposing(false);
+        setDraft(null);
         if (pinned?.type === type) return;
         if (type === "results" || type === "h2h") {
-            onShow(pinSlide(program, type, startRound(type)));
+            onShow(
+                pinSlide(program ?? defaultProgram(), type, startRound(type))
+            );
         } else {
-            onShow(pinSlide(program, type));
+            onShow(pinSlide(program ?? defaultProgram(), type));
         }
     };
 
     const switchTo = (next: Mode) => {
         if (next === mode) return;
-        if (next === "message") {
-            setComposing(true);
+        if (next === "message" || (next === "one" && !program)) {
+            setDraft(next);
             return;
         }
-        setComposing(false);
+        setDraft(null);
         if (next === "turns") {
-            if (program.kind !== "rotation") onShow(defaultProgram());
-        } else if (program.kind === "rotation") {
+            if (program?.kind !== "rotation") onShow(defaultProgram());
+        } else if (program?.kind === "rotation") {
             // Holds the first of the slides that were taking turns
             pick(
                 program.slides.find(
                     (slide) => slide.enabled && slideTypes.includes(slide.type)
                 )?.type ?? "live"
             );
-        } else if (program.kind === "message") {
+        } else if (program?.kind === "message") {
             pick("live");
         }
     };
@@ -180,7 +188,7 @@ const ShowPicker = ({
             : null;
 
     const tiles =
-        program.kind === "rotation" && mode === "turns" ? (
+        program?.kind === "rotation" && mode === "turns" ? (
             <div
                 role="group"
                 aria-label="Slides taking turns"
@@ -225,28 +233,30 @@ const ShowPicker = ({
                 ))}
                 <Tile
                     icon={Clock}
-                    chosen={program.kind === "blank"}
+                    chosen={program?.kind === "blank"}
                     onClick={() => {
-                        if (program.kind !== "blank") onShow({ kind: "blank" });
+                        setDraft(null);
+                        if (program?.kind !== "blank")
+                            onShow({ kind: "blank" });
                     }}
                 >
                     Clock
                 </Tile>
             </div>
-        ) : (
+        ) : mode === "message" ? (
             <MessageForm
                 // Sent elsewhere meanwhile: start from that one
-                key={program.kind === "message" ? program.text : ""}
+                key={program?.kind === "message" ? program.text : ""}
                 program={program}
                 onShow={(message) => {
-                    setComposing(false);
+                    setDraft(null);
                     onShow(message);
                 }}
             />
-        );
+        ) : null;
 
     const details =
-        program.kind === "rotation" && mode === "turns" ? (
+        program?.kind === "rotation" && mode === "turns" ? (
             <RotationPace
                 slides={program.slides}
                 onChange={(slides) => onShow({ kind: "rotation", slides })}
@@ -266,7 +276,13 @@ const ShowPicker = ({
                         liveRoundIds={liveRoundIds}
                         value={roundSlide.roundId}
                         onValueChange={(roundId) =>
-                            onShow(pinSlide(program, roundSlide.type, roundId))
+                            onShow(
+                                pinSlide(
+                                    { kind: "pinned", slide: roundSlide },
+                                    roundSlide.type,
+                                    roundId
+                                )
+                            )
                         }
                     />
                 </div>
@@ -322,7 +338,9 @@ const ShowPicker = ({
                         ? "Pick the slides that take turns."
                         : mode === "one"
                           ? "Pick the slide it keeps on screen."
-                          : "Large letters, shown once you send them."}
+                          : mode === "message"
+                            ? "Large letters, shown once you send them."
+                            : "They show different things now. Pick what they all show."}
                 </p>
                 {tiles}
             </section>
