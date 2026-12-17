@@ -282,6 +282,15 @@ export class ScreenService {
     await this.prisma.screen.findUniqueOrThrow({ where: { id } });
   }
 
+  /** The room a screen shows; null: every room */
+  async roomOf(id: string) {
+    const { roomId } = await this.prisma.screen.findUniqueOrThrow({
+      where: { id },
+      select: { roomId: true },
+    });
+    return roomId;
+  }
+
   isOnline(id: string) {
     return this.online.has(id);
   }

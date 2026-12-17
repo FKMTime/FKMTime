@@ -330,6 +330,26 @@ describe('venue screens (e2e, SPEC-022)', () => {
       await missing('not-a-token').expect(401);
     });
 
+    it("gives the panel the same list for a screen's live view", async () => {
+      const { id, token } = await pairScreen({ roomId });
+      const forScreen = await missing(token).expect(200);
+      const res = await api(users.DELEGATE)
+        .get(`/screens/${id}/missing-volunteers`)
+        .expect(200);
+      expect(res.body).toEqual(forScreen.body);
+      expect(res.body.groups[0]).toMatchObject({ roomId, groupId: GROUP });
+    });
+
+    it('keeps the live view of the list to organisers and delegates', async () => {
+      const { id } = await pairScreen({ roomId });
+      const path = `/screens/${id}/missing-volunteers`;
+      await request(app.getHttpServer()).get(path).expect(401);
+      await api(users.STAFF).get(path).expect(403);
+      await api(adminToken)
+        .get('/screens/no-such-screen/missing-volunteers')
+        .expect(404);
+    });
+
     it('tells the screens when someone is marked present', async () => {
       const screen = await connect();
       await joinRoom(gateway, screen, 'joinLiveSolving', 'live-solving');
