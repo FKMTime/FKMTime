@@ -12,6 +12,24 @@ export const expectToast = async (page: Page, text: string | RegExp) => {
 };
 
 /**
+ * Resolves once clicks reach the page again after a drag and drop. For 50 ms
+ * after a drop, dnd-kit stops every click on the document so the release
+ * doesn't click what it lands on; a click sent sooner never reaches the app.
+ * Probes with a click on the body until one gets through.
+ */
+export const dropFinished = (page: Page) =>
+    page.waitForFunction(() => {
+        let reached = false;
+        const mark = () => {
+            reached = true;
+        };
+        document.body.addEventListener("click", mark);
+        document.body.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+        document.body.removeEventListener("click", mark);
+        return reached;
+    });
+
+/**
  * Resolves once the page has sent the given socket.io event (e.g.
  * "joinIncidents"). Call before navigating, await after: live updates only
  * reach a page once it has joined the matching room.
