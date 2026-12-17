@@ -20,6 +20,7 @@ import {
 import { SceneService } from './scene.service';
 import { ScreenGateway } from './screen.gateway';
 import { ScreenService } from './screen.service';
+import { VolunteersService } from './volunteers.service';
 
 @UseGuards(OrganizerGuard)
 @Controller('screens')
@@ -28,6 +29,7 @@ export class ScreenController {
     private readonly screenService: ScreenService,
     private readonly screenGateway: ScreenGateway,
     private readonly sceneService: SceneService,
+    private readonly volunteersService: VolunteersService,
   ) {}
 
   @Get()
@@ -57,6 +59,16 @@ export class ScreenController {
     await this.screenService.remove(id);
     this.screenGateway.revoked(id);
     this.screenGateway.broadcast();
+  }
+
+  /**
+   * The missing volunteers slide as the screen shows it, for its live view
+   * in the panel, which has a sign-in rather than the screen's token
+   */
+  @Get(':id/missing-volunteers')
+  async missingVolunteers(@Param('id') id: string) {
+    const roomId = await this.screenService.roomOf(id);
+    return { groups: await this.volunteersService.missing(roomId) };
   }
 
   @Post(':id/command')

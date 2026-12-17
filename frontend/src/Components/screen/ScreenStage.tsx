@@ -55,6 +55,7 @@ import {
     missingVolunteersQuery,
     restOfToday,
     roomNowNext,
+    screenMissingVolunteersQuery,
     waitingAreaQuery,
 } from "@/lib/venueSlides";
 
@@ -254,11 +255,14 @@ const ScreenStage = ({
                 : [],
         [wcif, allRooms, rooms, now]
     );
-    // Only a paired screen has a token to ask with
-    // (the panel's preview has none)
-    const showsVolunteers =
-        !preview && !!screenId && usesSlide(program, "volunteers");
-    const { data: volunteers } = useLiveQuery(missingVolunteersQuery, {
+    // A paired screen asks with its token; the panel's live view of it,
+    // with the organiser's sign-in
+    const showsVolunteers = !!screenId && usesSlide(program, "volunteers");
+    const volunteersQuery =
+        preview && screenId
+            ? screenMissingVolunteersQuery(screenId)
+            : missingVolunteersQuery;
+    const { data: volunteers } = useLiveQuery(volunteersQuery, {
         enabled: showsVolunteers,
         refetchInterval: ROOMS_REFRESH_MS,
     });
@@ -364,7 +368,7 @@ const ScreenStage = ({
     useSocketRoom("LiveSolving", {
         invalidateOn: {
             roomsUpdated: [publicRoomsQuery.key],
-            attendanceUpdated: [missingVolunteersQuery.key],
+            attendanceUpdated: [volunteersQuery.key],
         },
     });
     const { announcement, soundBlocked } = useAnnouncements({

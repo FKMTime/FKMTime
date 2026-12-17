@@ -436,8 +436,10 @@ REST, for the panel: `GET/POST/PATCH/DELETE /screens`, `POST /screens/:id/comman
 `GET /announcements` (public), `POST /announcements`, `POST /announcements/:id/clear`,
 `POST /announcements/next-group` (Call next group), `GET/PUT /announcements/settings`, `GET/POST/PATCH/DELETE /scenes`,
 `POST /scenes/:id/apply`, `POST /scenes/:id/not-now` (the scheduled question),
-`POST /scenes/from-current` (Save as scene) and
-`POST /screens/:id/reset-to-scene`. Applying a scene writes every screen's program in one
+`POST /scenes/from-current` (Save as scene),
+`POST /screens/:id/reset-to-scene` and `GET /screens/:id/missing-volunteers` (the missing
+volunteers slide for a screen's live view in the panel, with the organiser's sign-in; the
+screen itself fetches `GET /screen/missing-volunteers` with its token). Applying a scene writes every screen's program in one
 transaction and sends one `screenProgram` per changed screen.
 
 ### 6. Frontend

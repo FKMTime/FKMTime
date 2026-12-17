@@ -2,8 +2,8 @@ import { Activity, Competition as WCIF } from "wcif-helpers";
 
 import { activityCodeToName } from "./activities";
 import { Room } from "./interfaces";
-import { Query, QueryError } from "./queryCache";
-import { BACKEND_ORIGIN } from "./request";
+import { Query, QueryError, queryFamily } from "./queryCache";
+import { BACKEND_ORIGIN, backendQuery } from "./request";
 import { getScheduleOffsetMinutes } from "./schedule";
 import { SCREEN_TOKEN_KEY } from "./screens";
 
@@ -178,6 +178,16 @@ export const missingVolunteersQuery: Query<{ groups: MissingInGroup[] }> = {
     key: "screen/missing-volunteers",
     fetch: () => fetchAsScreen("/screen/missing-volunteers"),
 };
+
+/**
+ * GET /screens/:id/missing-volunteers: the same slide for a screen's live
+ * view in the panel, with the organiser's sign-in
+ */
+export const screenMissingVolunteersQuery = queryFamily((screenId) =>
+    backendQuery<{ groups: MissingInGroup[] }>(
+        `screens/${screenId}/missing-volunteers`
+    )
+);
 
 /** GET /screen/waiting-area: the line under a "starting soon" card */
 export const waitingAreaQuery: Query<{ text: string }> = {
