@@ -162,6 +162,8 @@ model Competition {
   waitingAreaText                 String?                 @map("waiting_area_text")
   /// The scene applied last; null before any or once it's deleted
   activeSceneId                   String?                 @map("active_scene_id")
+  /// The default saved messages were added, so deleting them all keeps them gone
+  announcementPresetsAdded        Boolean                 @default(false) @map("announcement_presets_added")
 
   @@map("competition")
 }
@@ -238,6 +240,17 @@ model Announcement {
   createdAt DateTime  @default(now()) @map("created_at")
 
   @@map("announcement")
+}
+
+/// A message saved to put up on every screen in one click
+model AnnouncementPreset {
+  id        String   @id @default(uuid())
+  title     String
+  subtitle  String?
+  sortOrder Int      @default(0) @map("sort_order")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@map("announcement_preset")
 }
 
 /// A saved program for every screen, applied with one click (SPEC-022)

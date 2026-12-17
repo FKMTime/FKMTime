@@ -49,6 +49,7 @@ describe('announcements on the venue screens (e2e, SPEC-022)', () => {
       get: (path: string) => auth(request(server).get(path)),
       post: (path: string) => auth(request(server).post(path)),
       put: (path: string) => auth(request(server).put(path)),
+      delete: (path: string) => auth(request(server).delete(path)),
     };
   };
 
@@ -98,6 +99,9 @@ describe('announcements on the venue screens (e2e, SPEC-022)', () => {
   afterAll(async () => {
     sockets.forEach((s) => s.close());
     await db.announcement.deleteMany({
+      where: { title: { startsWith: 'E2E' } },
+    });
+    await db.announcementPreset.deleteMany({
       where: { title: { startsWith: 'E2E' } },
     });
     await db.competition.updateMany({ data: settingsBefore });
@@ -281,5 +285,78 @@ describe('announcements on the venue screens (e2e, SPEC-022)', () => {
       .post('/announcements')
       .send({ title: TITLE, seconds: 20 })
       .expect(401);
+  });
+
+  describe('saved messages', () => {
+    const presets = () => api(users.ORGANIZER).get('/announcements/presets');
+
+    it('starts with the default messages, once', async () => {
+      await db.announcementPreset.deleteMany();
+      await db.competition.updateMany({
+        data: { announcementPresetsAdded: false },
+      });
+      const [first, second] = await Promise.all([presets(), presets()]);
+      expect(first.status).toBe(200);
+      expect(second.status).toBe(200);
+      const res = await presets().expect(200);
+      expect(res.body.map((p: { title: string }) => p.title)).toEqual([
+        'Lunch break',
+        'Awards ceremony',
+        'Please return your scorecards',
+      ]);
+
+      // Deleted, they stay gone
+      for (const preset of res.body) {
+        await api(users.ORGANIZER)
+          .delete(`/announcements/presets/${preset.id}`)
+          .expect(204);
+      }
+      expect((await presets().expect(200)).body).toEqual([]);
+    });
+
+    it('saves a message, last in the list, and tells the panel', async () => {
+      const panel = await connect(users.ORGANIZER.token);
+      await joinRoom(gateway, panel, 'joinScreens', 'screens');
+      const updated = waitForEvent(panel, 'announcementPresetsUpdated');
+      const res = await api(users.DELEGATE)
+        .post('/announcements/presets')
+        .send({ title: '  E2E back at 13:00  ', subtitle: '  ' })
+        .expect(201);
+      expect(res.body).toEqual({
+        id: expect.any(String),
+        title: 'E2E back at 13:00',
+        subtitle: null,
+      });
+      await updated;
+      const list = (await presets().expect(200)).body;
+      expect(list[list.length - 1]).toEqual(res.body);
+
+      const removed = waitForEvent(panel, 'announcementPresetsUpdated');
+      await api(users.DELEGATE)
+        .delete(`/announcements/presets/${res.body.id}`)
+        .expect(204);
+      await removed;
+      await api(users.DELEGATE)
+        .delete(`/announcements/presets/${res.body.id}`)
+        .expect(404);
+    });
+
+    it('refuses an empty message', async () => {
+      await api(users.ORGANIZER)
+        .post('/announcements/presets')
+        .send({ title: '   ' })
+        .expect(400);
+    });
+
+    it('keeps the saved messages to organisers and delegates', async () => {
+      await request(app.getHttpServer())
+        .get('/announcements/presets')
+        .expect(401);
+      await api(users.STAFF).get('/announcements/presets').expect(403);
+      await api(users.STAFF)
+        .post('/announcements/presets')
+        .send({ title: 'E2E not allowed' })
+        .expect(403);
+    });
   });
 });

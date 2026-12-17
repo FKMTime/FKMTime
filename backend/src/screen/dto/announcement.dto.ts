@@ -50,6 +50,19 @@ export class CreateAnnouncementDto {
   seconds: number | null;
 }
 
+export class AnnouncementPresetDto {
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(120)
+  title: string;
+
+  @IsOptional()
+  @ValidateIf((_, value) => value !== null)
+  @IsString()
+  @MaxLength(200)
+  subtitle?: string | null;
+}
+
 export class CallNextGroupDto {
   @IsString()
   @IsNotEmpty()

@@ -193,6 +193,40 @@ export const createAnnouncement = (announcement: NewAnnouncement) =>
         "Couldn't put the announcement up"
     );
 
+/** A message saved to put up on every screen in one click */
+export interface AnnouncementPreset {
+    id: string;
+    title: string;
+    subtitle: string | null;
+}
+
+export const announcementPresetsQuery = backendQuery<AnnouncementPreset[]>(
+    "announcements/presets"
+);
+
+export const addAnnouncementPreset = (
+    preset: Pick<AnnouncementPreset, "title" | "subtitle">
+) => send("announcements/presets", "POST", preset, "Couldn't save the message");
+
+export const removeAnnouncementPreset = (id: string) =>
+    send(
+        `announcements/presets/${id}`,
+        "DELETE",
+        undefined,
+        "Couldn't remove the message"
+    );
+
+/** A saved message on every screen, with the chime, until someone clears it */
+export const announcePreset = (preset: AnnouncementPreset) =>
+    createAnnouncement({
+        title: preset.title,
+        subtitle: preset.subtitle,
+        roomId: null,
+        screenIds: [],
+        chime: true,
+        seconds: null,
+    });
+
 export const clearAnnouncement = (id: string) =>
     send(
         `announcements/${id}/clear`,
