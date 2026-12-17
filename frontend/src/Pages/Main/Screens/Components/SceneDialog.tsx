@@ -5,22 +5,15 @@ import { FormEvent, ReactNode, useState } from "react";
 import SegmentedControl from "@/Components/shared/SegmentedControl";
 import { Alert, AlertDescription } from "@/Components/ui/alert";
 import { Button } from "@/Components/ui/button";
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogHeader,
+    DialogTitle,
+} from "@/Components/ui/dialog";
 import { Input } from "@/Components/ui/input";
 import { Label } from "@/Components/ui/label";
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from "@/Components/ui/select";
-import {
-    Sheet,
-    SheetContent,
-    SheetDescription,
-    SheetHeader,
-    SheetTitle,
-} from "@/Components/ui/sheet";
 import { useConfirm } from "@/hooks/useConfirm";
 import { competitionAtom } from "@/lib/atoms";
 import {
@@ -32,7 +25,6 @@ import {
     scheduleActivityOptions,
     updateScene,
 } from "@/lib/scenes";
-import { formatTimeRange } from "@/lib/schedule";
 import {
     defaultProgram,
     describeProgram,
@@ -41,10 +33,9 @@ import {
 } from "@/lib/screens";
 
 import ProgramFields from "./ProgramFields";
+import SceneActivityPicker from "./SceneActivityPicker";
 
-const BY_HAND = "by-hand";
-
-interface SceneSheetProps {
+interface SceneDialogProps {
     isOpen: boolean;
     onClose: () => void;
     screens: ScreenView[];
@@ -59,13 +50,13 @@ interface SceneSheetProps {
  * optional schedule activity whose start asks to apply it (SPEC-022).
  * Only one program is open for editing at a time.
  */
-const SceneSheet = ({
+const SceneDialog = ({
     isOpen,
     onClose,
     screens,
     scene,
     canDelete,
-}: SceneSheetProps) => {
+}: SceneDialogProps) => {
     const competition = useAtomValue(competitionAtom);
     const confirm = useConfirm();
     const activities = competition?.wcif
@@ -145,18 +136,17 @@ const SceneSheet = ({
         : "Keep as is";
 
     return (
-        <Sheet open={isOpen} onOpenChange={(value) => !value && onClose()}>
-            <SheetContent
-                side="right"
-                className="flex w-full flex-col gap-4 overflow-y-auto sm:max-w-xl"
-            >
-                <SheetHeader className="pr-10">
-                    <SheetTitle>{scene ? scene.name : "New scene"}</SheetTitle>
-                    <SheetDescription>
+        <Dialog open={isOpen} onOpenChange={(value) => !value && onClose()}>
+            <DialogContent className="max-w-xl">
+                <DialogHeader className="pr-8">
+                    <DialogTitle>
+                        {scene ? scene.name : "New scene"}
+                    </DialogTitle>
+                    <DialogDescription>
                         What each screen shows when the scene is applied.
                         Announcements still show over it.
-                    </SheetDescription>
-                </SheetHeader>
+                    </DialogDescription>
+                </DialogHeader>
                 <form onSubmit={onSubmit} className="flex flex-col gap-5">
                     {error && (
                         <Alert variant="destructive">
@@ -290,47 +280,12 @@ const SceneSheet = ({
                             <Label htmlFor="scene-activity">
                                 Ask to apply it when
                             </Label>
-                            <Select
-                                value={
-                                    activityId === null
-                                        ? BY_HAND
-                                        : String(activityId)
-                                }
-                                onValueChange={(value) =>
-                                    setActivityId(
-                                        value === BY_HAND ? null : Number(value)
-                                    )
-                                }
-                            >
-                                <SelectTrigger id="scene-activity">
-                                    <SelectValue />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem value={BY_HAND}>
-                                        Never: I apply it myself
-                                    </SelectItem>
-                                    {activities.map((activity) => (
-                                        <SelectItem
-                                            key={activity.id}
-                                            value={String(activity.id)}
-                                        >
-                                            {activity.name} starts ·{" "}
-                                            {activity.roomName} ·{" "}
-                                            {new Date(
-                                                activity.startTime
-                                            ).toLocaleDateString("en-GB", {
-                                                weekday: "short",
-                                                timeZone: activity.timezone,
-                                            })}{" "}
-                                            {formatTimeRange(
-                                                activity.startTime,
-                                                activity.endTime,
-                                                activity.timezone
-                                            )}
-                                        </SelectItem>
-                                    ))}
-                                </SelectContent>
-                            </Select>
+                            <SceneActivityPicker
+                                id="scene-activity"
+                                activities={activities}
+                                value={activityId}
+                                onChange={setActivityId}
+                            />
                             <p className="text-[13px] text-muted-foreground">
                                 When it starts, the Screens and Home pages ask
                                 before switching anything.
@@ -364,8 +319,8 @@ const SceneSheet = ({
                         </div>
                     </div>
                 </form>
-            </SheetContent>
-        </Sheet>
+            </DialogContent>
+        </Dialog>
     );
 };
 
@@ -410,4 +365,4 @@ const SceneRow = ({
     </div>
 );
 
-export default SceneSheet;
+export default SceneDialog;

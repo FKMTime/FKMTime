@@ -21,7 +21,7 @@ import {
 import { ScreenView } from "@/lib/screens";
 import { cn } from "@/lib/utils";
 
-import SceneSheet from "./SceneSheet";
+import SceneDialog from "./SceneDialog";
 
 interface SceneBarProps {
     list: ScenesList;
@@ -112,7 +112,7 @@ const SceneBar = ({ list, screens }: SceneBarProps) => {
             </div>
 
             {editing && (
-                <SceneSheet
+                <SceneDialog
                     key={editing === "new" ? "new" : editing.id}
                     isOpen
                     onClose={() => setEditing(null)}
