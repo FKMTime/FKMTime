@@ -13,11 +13,13 @@ export interface RotationSlide {
   type: SlideType;
   enabled: boolean;
   seconds: number;
+  /** Results only: the first page of the ranking, never the others */
+  topOnly?: boolean;
 }
 
 export type PinnedSlide =
   | { type: 'live' }
-  | { type: 'results'; roundId: string }
+  | { type: 'results'; roundId: string; topOnly?: boolean }
   | { type: 'h2h'; roundId: string };
 
 /** What a screen shows when no announcement is up */
@@ -66,10 +68,22 @@ const slideType = (value: unknown): SlideType =>
     ? (value as SlideType)
     : fail('Unknown slide');
 
+/** Top only is kept on a results slide that has it, and nowhere else */
+const topOnly = (
+  type: SlideType,
+  slide: Record<string, unknown> | undefined,
+) => (type === 'results' && slide?.topOnly === true ? { topOnly: true } : {});
+
 const pinnedSlide = (value: unknown): PinnedSlide => {
   if (!isRecord(value)) return fail('Pick a slide to pin');
   const type = slideType(value.type);
-  return type === 'live' ? { type } : { type, roundId: roundId(value.roundId) };
+  if (type === 'live') return { type };
+  if (type === 'h2h') return { type, roundId: roundId(value.roundId) };
+  return {
+    type,
+    roundId: roundId(value.roundId),
+    ...topOnly(type, value),
+  };
 };
 
 /**
@@ -95,7 +109,12 @@ export const parseProgram = (input: unknown): Program => {
             `A slide stays up between ${MIN_SLIDE_SECONDS} and ${MAX_SLIDE_SECONDS} seconds`,
           );
         }
-        return { type, enabled: slide?.enabled === true, seconds };
+        return {
+          type,
+          enabled: slide?.enabled === true,
+          seconds,
+          ...topOnly(type, slide),
+        };
       });
       if (!slides.some((slide) => slide.enabled)) {
         return fail('Switch on at least one slide');

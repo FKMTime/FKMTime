@@ -25,11 +25,13 @@ export interface RotationSlide {
     type: SlideType;
     enabled: boolean;
     seconds: number;
+    /** Results only: the first page of the ranking, never the others */
+    topOnly?: boolean;
 }
 
 export type PinnedSlide =
     | { type: "live" }
-    | { type: "results"; roundId: string }
+    | { type: "results"; roundId: string; topOnly?: boolean }
     | { type: "h2h"; roundId: string };
 
 export type Program =
@@ -212,6 +214,20 @@ export const slideDuration = (program: Program, slide: TvSlide) => {
         (s) => s.type === slideType(slide)
     )?.seconds;
     return seconds ? seconds * 1000 : TV_SLIDE_MS;
+};
+
+/** Whether the program keeps the results slide to its first page */
+export const resultsTopOnly = (program: Program) => {
+    if (program.kind === "rotation") {
+        return (
+            program.slides.find((s) => s.type === "results")?.topOnly === true
+        );
+    }
+    return (
+        program.kind === "pinned" &&
+        program.slide.type === "results" &&
+        program.slide.topOnly === true
+    );
 };
 
 /** The head-to-head round a pinned program follows, if any */

@@ -187,17 +187,23 @@ close to what WCA Live shows on a laptop, but sized for a TV:
   in a green square (`[1]` above), while the row itself stays plain, as on WCA Live. The cut
   comes from the round's advancement condition in the WCIF. The green squares already show
   it, so the header doesn't repeat it as text. A final has
-  no cut, and its top 3 get the green square instead.
+  no cut, and its top 3 get the green square instead. The cut is capped at three quarters of
+  the competitors so far (regulation 9p1). A round whose cut is shared with linked rounds gets
+  no squares, since its own ranking can't tell who is through.
 - **Records.** The record and PR tags from SPEC-017 are small solid badges set
   as a superscript to the right of the average or the single they belong to. They sit outside
   the text flow, so the times still line up on the right.
   A PR badge uses the primary colour, and the record tags (NR, CR, WR) keep their usual colours.
+  The round's results carry no personal bests yet, so the slide shows record tags only; PR
+  tags follow once the results endpoint includes them.
 - **No pictures.** The rows have no avatars. At TV distance a 32 px photo adds little, and
   it takes room from the names and times.
 - **Many competitors.** 13 rows fit on the 1280×720 stage. A longer round pages through the
   ranking on the slide timer, 13 rows a page, with dots for the page. A screen can instead be
   set to **Top only** (the first page, always), which is the better choice for a rotation
-  with other slides.
+  with other slides. Top only is an optional `topOnly: true` on the results slide of a rotation
+  or on a pinned results slide; the server drops it anywhere else. A paging slide stays up for
+  its duration once per page.
 - **Which round.** In a rotation, one results slide for each round live in the screen's room.
   Pinned, the panel asks which round, so the final's results can stay up during the awards.
   A pinned round that has finished stays pinned. It doesn't fall back to another round.
