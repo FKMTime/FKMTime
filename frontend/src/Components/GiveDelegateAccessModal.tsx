@@ -63,7 +63,7 @@ const GiveDelegateAccessModal = ({
     const [isSaving, setIsSaving] = useState(false);
 
     const candidates = grantableUsers(
-        fixedUser ? [fixedUser] : users ?? []
+        fixedUser ? [fixedUser] : (users ?? [])
     ).sort((a, b) => userLabel(a).localeCompare(userLabel(b)));
 
     const toggle = (permission: DelegateGrantPermission, on: boolean) =>

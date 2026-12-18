@@ -43,6 +43,7 @@ import {
 import { getStartLabel, sortRoomsBySchedule } from "@/lib/schedule";
 import { useNoShow } from "@/Pages/Main/Attendance/useNoShow";
 import { invalidateIncidentLists } from "@/Pages/Main/Incidents/incidentsContext";
+import ScenePrompt from "@/Pages/Main/Screens/Components/ScenePrompt";
 
 import IntegratedLiveConnectionAlert from "./Components/IntegratedLiveConnectionAlert";
 import IntegratedLiveProblemsAlert from "./Components/IntegratedLiveProblemsAlert";
@@ -183,7 +184,7 @@ const Home = () => {
             ),
     });
     const nextGroups = useQueries({
-        queries: (canStartGroups ? rooms ?? [] : []).map((room) =>
+        queries: (canStartGroups ? (rooms ?? []) : []).map((room) =>
             toQueryOptions(nextGroupsQuery(room.id))
         ),
         combine: (results): Record<string, string[]> =>
@@ -357,6 +358,7 @@ const Home = () => {
         <>
             {competition && isOrganizerOrDelegate() && (
                 <>
+                    <ScenePrompt />
                     <IntegratedLiveConnectionAlert competition={competition} />
                     <IntegratedLiveProblemsAlert />
                 </>

@@ -154,6 +154,16 @@ model Competition {
   soundEnabled                    Boolean                 @default(true) @map("sound_enabled")
   // Null leaves each V4 station on the volume set in its own menu
   buzzerVolume                    Int?                    @map("buzzer_volume")
+  // Venue screens (SPEC-022): how long a group's card stays up, whether the
+  // next group gets a "starting soon" card, and where that card sends people
+  // (null: the default sentence)
+  announcementSeconds             Int                     @default(20) @map("announcement_seconds")
+  announceNextGroup               Boolean                 @default(true) @map("announce_next_group")
+  waitingAreaText                 String?                 @map("waiting_area_text")
+  /// The scene applied last; null before any or once it's deleted
+  activeSceneId                   String?                 @map("active_scene_id")
+  /// The default saved messages were added, so deleting them all keeps them gone
+  announcementPresetsAdded        Boolean                 @default(false) @map("announcement_presets_added")
 
   @@map("competition")
 }
@@ -181,8 +191,84 @@ model Room {
   devices           Device[]
   scramblingDevices ScramblingDevice[]
   stageLeads        StageLeadRoom[]
+  screens           Screen[]
 
   @@map("room")
+}
+
+/// A TV or projector at the venue, added from the panel (SPEC-022). It opens
+/// /screen, shows a pairing code, and keeps the token it gets in localStorage
+model Screen {
+  id            String    @id @default(uuid())
+  name          String
+  /// Null: all rooms
+  roomId        String?   @map("room_id")
+  room          Room?     @relation(fields: [roomId], references: [id], onDelete: SetNull)
+  /// SHA-256 of the token the screen keeps; null once revoked
+  tokenHash     String?   @unique @map("token_hash")
+  /// What it shows: { kind: "rotation" | "pinned" | "message" | "blank", ... }
+  program       Json
+  theme         String    @default("light")
+  soundEnabled  Boolean   @default(false) @map("sound_enabled")
+  volume        Int       @default(70)
+  /// Whether group announcements show over its program
+  announcements Boolean   @default(true)
+  /// Changed by hand after the active scene was applied
+  sceneOverride Boolean   @default(false) @map("scene_override")
+  /// When it was last connected; for "Offline for 3 min"
+  lastSeenAt    DateTime? @map("last_seen_at")
+  createdAt     DateTime  @default(now()) @map("created_at")
+
+  @@map("screen")
+}
+
+/// A message an organiser put over the venue screens (SPEC-022). Group
+/// cards aren't stored: they last seconds and are rebuilt from the rooms.
+model Announcement {
+  id        String    @id @default(uuid())
+  kind      String    @default("manual")
+  /// Null: every room
+  roomId    String?   @map("room_id")
+  title     String
+  subtitle  String?
+  chime     Boolean   @default(true)
+  /// Empty: every screen that matches roomId
+  screenIds String[]  @map("screen_ids")
+  /// Null: until someone clears it
+  showUntil DateTime? @map("show_until")
+  clearedAt DateTime? @map("cleared_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  @@map("announcement")
+}
+
+/// A message saved to put up on every screen in one click
+model AnnouncementPreset {
+  id        String   @id @default(uuid())
+  title     String
+  subtitle  String?
+  sortOrder Int      @default(0) @map("sort_order")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@map("announcement_preset")
+}
+
+/// A saved program for every screen, applied with one click (SPEC-022)
+model Scene {
+  id               String    @id @default(uuid())
+  name             String
+  /// { [screenId]: Program }; a screen left out gets `otherScreens`
+  programs         Json      @default("{}")
+  /// What every screen not in `programs` shows; null: keep it as is
+  otherScreens     Json?     @map("other_screens")
+  /// WCIF schedule activity whose start asks to apply it
+  activityId       Int?      @map("activity_id")
+  /// When someone applied it or said "Not now" to that question
+  promptAnsweredAt DateTime? @map("prompt_answered_at")
+  sortOrder        Int       @default(0) @map("sort_order")
+  createdAt        DateTime  @default(now()) @map("created_at")
+
+  @@map("scene")
 }
 
 /// A room a stage lead takes attendance in (SPEC-016). A stage lead with no

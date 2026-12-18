@@ -34,18 +34,16 @@ describe("scan sounds", () => {
     afterEach(() => vi.unstubAllGlobals());
 
     it("is off by default and stays silent", async () => {
-        const { isScanSoundEnabled, playScanSound } = await import(
-            "@/lib/scanSound"
-        );
+        const { isScanSoundEnabled, playScanSound } =
+            await import("@/lib/scanSound");
         expect(isScanSoundEnabled()).toBe(false);
         playScanSound("success");
         expect(started).toEqual([]);
     });
 
     it("beeps once for a good scan and twice for a problem when on", async () => {
-        const { playScanSound, setScanSoundEnabled } = await import(
-            "@/lib/scanSound"
-        );
+        const { playScanSound, setScanSoundEnabled } =
+            await import("@/lib/scanSound");
         setScanSoundEnabled(true);
         playScanSound("success");
         expect(started).toHaveLength(1);

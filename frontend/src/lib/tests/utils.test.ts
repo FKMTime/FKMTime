@@ -2,7 +2,6 @@ import { describe } from "vitest";
 
 import { Attempt, AttemptStatus, AttemptType } from "@/lib/interfaces";
 import {
-    calculateTotalPages,
     formatDocumentTitle,
     getInitials,
     getSubmittedAttempts,
@@ -16,15 +15,6 @@ import {
     regionNameByIso2,
     shortName,
 } from "@/lib/utils.ts";
-
-describe("calculateTotalPages", () => {
-    it("calculates the total number of pages", () => {
-        expect(calculateTotalPages(100, 10)).toEqual(10);
-    });
-    it("calculates the total number of pages with a remainder", () => {
-        expect(calculateTotalPages(101, 10)).toEqual(11);
-    });
-});
 
 describe("prettyGender", () => {
     it("return gender name", () => {

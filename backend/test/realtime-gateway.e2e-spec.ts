@@ -304,7 +304,11 @@ describe('socket.io gateways (e2e)', () => {
       const res = await enterAttempt();
 
       expect(res.data.status).toBe(200);
-      await resultEntered;
+      // A results slide lights up the attempt just entered (SPEC-022)
+      expect(await resultEntered).toEqual({
+        resultId: expect.any(String),
+        attemptNumber: expect.any(Number),
+      });
       await statistics;
       await competitorPresent;
       await judgePresent;
@@ -502,7 +506,10 @@ describe('socket.io gateways (e2e)', () => {
         })
         .expect(201);
 
-      await resultEntered;
+      expect(await resultEntered).toEqual({
+        resultId: expect.any(String),
+        attemptNumber: 3,
+      });
     });
 
     it('announces an updated attempt to incidents and statistics viewers', async () => {
@@ -578,6 +585,37 @@ describe('socket.io gateways (e2e)', () => {
         .set('Authorization', `Bearer ${adminToken}`)
         .expect(204);
       await deleted;
+    });
+
+    it('announces a group a room starts to the public screens (SPEC-022)', async () => {
+      const screen = await connect();
+      await joinRoom(gateway, screen, 'joinLiveSolving', 'live-solving');
+      const roomsUpdated = waitForEvent(screen, 'roomsUpdated');
+      const announcement = waitForEvent(
+        screen,
+        'announcement',
+        (a: any) => a.kind === 'groupStarted',
+      );
+
+      await request(app.getHttpServer())
+        .put('/competition/rooms')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ rooms: [{ id: roomId, currentGroupIds: ['333-r1-g1'] }] })
+        .expect(200);
+
+      await roomsUpdated;
+      expect(await announcement).toMatchObject({
+        roomId,
+        groupId: '333-r1-g1',
+        competitors: expect.any(Array),
+      });
+
+      // Back to the group the station tests use
+      await request(app.getHttpServer())
+        .put('/competition/rooms')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ rooms: [{ id: roomId, currentGroupIds: [GROUP] }] })
+        .expect(200);
     });
   });
 

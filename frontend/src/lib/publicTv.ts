@@ -16,7 +16,9 @@ export type TvSlide =
     /** A head-to-head round between matches */
     | { type: "h2hBracket"; roundId: string }
     /** A head-to-head match being played */
-    | { type: "h2hMatch"; roundId: string; matchNumber: number };
+    | { type: "h2hMatch"; roundId: string; matchNumber: number }
+    /** Slides about the whole venue (SPEC-022), on managed screens only */
+    | { type: "nowNext" | "volunteers" | "schedule" | "startingSoon" };
 
 /** A head-to-head round in progress and the matches being played in it */
 export interface TvH2hRound {

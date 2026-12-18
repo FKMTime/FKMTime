@@ -36,6 +36,8 @@ async function bootstrap() {
       'Access-Control-Allow-Origin',
       'Access-Control-Allow-Credentials',
       'Origin',
+      // A paired venue screen's own token (SPEC-022)
+      'X-Screen-Token',
     ],
     // So the panel can name a downloaded device log file (SPEC-009)
     exposedHeaders: ['Content-Disposition'],

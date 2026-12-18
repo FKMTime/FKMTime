@@ -97,7 +97,7 @@ const GlobalSearch = () => {
         }
     );
     const persons: Person[] = useMemo(
-        () => (isSearchLongEnough ? personsPage?.data ?? [] : []),
+        () => (isSearchLongEnough ? (personsPage?.data ?? []) : []),
         [isSearchLongEnough, personsPage]
     );
     const isLoading = isSearchLongEnough && (search !== trimmed || isFetching);

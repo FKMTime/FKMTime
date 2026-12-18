@@ -55,8 +55,8 @@ const COMMON_PENALTIES = [0, 2, 4, DNF_VALUE, DNS_VALUE];
 const penaltyLabel = (value: number) =>
     value === 0
         ? "None"
-        : AVAILABLE_PENALTIES.find((p) => p.value === value)?.label ??
-          `+${value}`;
+        : (AVAILABLE_PENALTIES.find((p) => p.value === value)?.label ??
+          `+${value}`);
 
 const OUTCOME_LABELS: Record<AttemptOutcome, string> = {
     counts: "Counts",
@@ -167,8 +167,8 @@ const AttemptForm = ({
                   type: attempt?.type ?? AttemptType.STANDARD_ATTEMPT,
                   attemptNumber: attempt?.attemptNumber ?? 1,
               }
-            : attemptOptions.find((o) => o.value === attemptValue) ??
-              attemptOptions[0];
+            : (attemptOptions.find((o) => o.value === attemptValue) ??
+              attemptOptions[0]);
         const data: AttemptData = {
             roundId,
             competitorId,

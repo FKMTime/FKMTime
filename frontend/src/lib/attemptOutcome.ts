@@ -6,11 +6,7 @@ import { AttemptStatus } from "./interfaces";
  * that state.
  */
 export type AttemptOutcome =
-    | "counts"
-    | "extra"
-    | "open"
-    | "scrambled"
-    | "voided";
+    "counts" | "extra" | "open" | "scrambled" | "voided";
 
 export const outcomeFromStatus = (status: AttemptStatus): AttemptOutcome => {
     switch (status) {

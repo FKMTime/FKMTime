@@ -72,7 +72,7 @@ const RoundCard = ({ round, noShows }: RoundCardProps) => {
                     `Too few competitors for this round (regulation 9m)${round.competitorCountNeeded ? `: needs ${round.competitorCountNeeded}` : ""}`,
                 ]
               : state === "ready"
-                ? blockers ?? []
+                ? (blockers ?? [])
                 : [];
     const noShowIds = (noShows?.competitors ?? []).flatMap((c) =>
         c.registrantId === null ? [] : [c.registrantId]

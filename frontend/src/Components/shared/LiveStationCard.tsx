@@ -74,7 +74,7 @@ const LiveStationCard = ({
 
     // An offline station's last packet describes a solve that is long over
     const isOffline = phase === "offline";
-    const round = !isOffline ? station.round ?? null : null;
+    const round = !isOffline ? (station.round ?? null) : null;
     const penalty =
         phase === "finished"
             ? describePendingPenalty(station.pendingPenalty)
@@ -97,7 +97,7 @@ const LiveStationCard = ({
         !isOffline && limit != null && remaining != null
             ? remaining -
               (phase === "solving" || phase === "finished"
-                  ? displayTime ?? 0
+                  ? (displayTime ?? 0)
                   : 0)
             : null;
 

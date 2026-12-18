@@ -36,7 +36,7 @@ export const rankResults = (
     const rows = results.map((result) => {
         const submitted = getSubmittedAttempts(result.attempts);
         const isComplete = submitted.length === maxAttempts;
-        const resultAverage = isComplete ? average(submitted) ?? null : null;
+        const resultAverage = isComplete ? (average(submitted) ?? null) : null;
         const bestKey = Math.min(Infinity, ...submitted.map(attemptValue));
         let averageKey = INCOMPLETE;
         if (resultAverage !== null)

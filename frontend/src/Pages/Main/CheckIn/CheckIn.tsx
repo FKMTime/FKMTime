@@ -66,7 +66,7 @@ const CheckIn = () => {
         personsPageQuery({ page: 1, pageSize: SEARCH_RESULTS, search }),
         { keepPreviousData: true, enabled: search.length >= 2 }
     );
-    const results: Person[] = isSearching ? searchData?.data ?? [] : [];
+    const results: Person[] = isSearching ? (searchData?.data ?? []) : [];
 
     const select = (person: Person | null) => {
         setSelected(person);

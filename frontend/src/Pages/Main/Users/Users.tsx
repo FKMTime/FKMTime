@@ -37,7 +37,7 @@ const Users = () => {
     const rooms =
         roomsData && competition
             ? sortRoomsBySchedule(roomsData, competition.wcif)
-            : roomsData ?? [];
+            : (roomsData ?? []);
     // Delegates can give a user delegate access for a group from here too
     // (SPEC-013); organizers manage users but can't give it
     const accessGroupIds = useDelegateAccessGroupIds(isDelegate());

@@ -50,6 +50,7 @@ describe("getNavItems", () => {
             "results",
             "live",
             "devices",
+            "screens",
             "setup",
             "scrambles",
             "statistics",

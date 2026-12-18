@@ -130,7 +130,7 @@ const TvStationCard = ({ station, width, height, recordFor }: CardProps) => {
         station.cumulativeRemainingCentiseconds != null
             ? station.cumulativeRemainingCentiseconds -
               (phase === "solving" || phase === "finished"
-                  ? displayTime ?? 0
+                  ? (displayTime ?? 0)
                   : 0)
             : null;
 

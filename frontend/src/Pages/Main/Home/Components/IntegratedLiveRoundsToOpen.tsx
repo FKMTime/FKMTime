@@ -58,7 +58,7 @@ export const RoundToOpen = ({ round }: { round: IntegratedLiveRound }) => {
               ? [
                     `Too few competitors for this round (regulation 9m)${round.competitorCountNeeded ? `: needs ${round.competitorCountNeeded}` : ""}`,
                 ]
-              : blockers ?? [];
+              : (blockers ?? []);
 
     return (
         <Alert variant="warning">
