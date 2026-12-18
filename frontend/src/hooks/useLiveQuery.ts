@@ -21,7 +21,7 @@ interface LiveQueryOptions {
 /** When the key's data was stored, if it's too old to show */
 const hiddenSince = (key: string, maxAge: number | undefined) =>
     maxAge !== undefined && !isQueryFresh(key, maxAge)
-        ? queryClient.getQueryState([key])?.dataUpdatedAt ?? 0
+        ? (queryClient.getQueryState([key])?.dataUpdatedAt ?? 0)
         : null;
 
 /**

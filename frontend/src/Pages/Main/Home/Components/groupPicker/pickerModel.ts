@@ -359,7 +359,7 @@ export const handlePickerKeys = (
 
     const scope = columns
         ? target.closest("[data-picker-column]")
-        : target.closest("[data-picker-grid]") ?? event.currentTarget;
+        : (target.closest("[data-picker-grid]") ?? event.currentTarget);
     const chips = chipsIn(scope);
     if (chips.length === 0) return;
     const index = chips.indexOf(target as HTMLButtonElement);

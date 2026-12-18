@@ -25,15 +25,7 @@ export const publicRecordsQuery = backendQuery<PublicRecords>(
 );
 
 export type RecordTag =
-    | "WR"
-    | "ER"
-    | "AsR"
-    | "NAR"
-    | "SAR"
-    | "AfR"
-    | "OcR"
-    | "NR"
-    | "PR";
+    "WR" | "ER" | "AsR" | "NAR" | "SAR" | "AfR" | "OcR" | "NR" | "PR";
 
 const CONTINENT_TAGS: Record<string, RecordTag> = {
     _Europe: "ER",

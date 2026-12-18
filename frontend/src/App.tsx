@@ -32,19 +32,16 @@ const AssignCards = lazy(() => import("./Pages/Main/AssignCards/AssignCards"));
 const Attendance = lazy(() => import("./Pages/Main/Attendance/Attendance"));
 const AttendanceStatistics = lazy(
     () =>
-        import(
-            "./Pages/Main/Attendance/AttendanceStatistics/AttendanceStatistics"
-        )
+        import("./Pages/Main/Attendance/AttendanceStatistics/AttendanceStatistics")
 );
 const MostMissedAssignments = lazy(
     () =>
-        import(
-            "./Pages/Main/Attendance/MostMissedAssignments/MostMissedAssignments"
-        )
+        import("./Pages/Main/Attendance/MostMissedAssignments/MostMissedAssignments")
 );
 const CheckIn = lazy(() => import("./Pages/Main/CheckIn/CheckIn"));
 const Competition = lazy(() => import("./Pages/Main/Competition/Competition"));
 const Devices = lazy(() => import("./Pages/Main/Devices/Devices"));
+const Screens = lazy(() => import("./Pages/Main/Screens/Screens"));
 const DeviceSolves = lazy(
     () => import("./Pages/Main/Devices/DeviceSolves/DeviceSolves")
 );
@@ -113,6 +110,7 @@ const ManualIncidents = lazy(
     () => import("./Pages/Main/Incidents/ManualIncidents/ManualIncidents")
 );
 const PublicTv = lazy(() => import("./Pages/Public/Tv/PublicTv"));
+const ScreenPage = lazy(() => import("./Pages/Public/Screen/ScreenPage"));
 const PublicResults = lazy(() => import("./Pages/Public/PublicResults"));
 const PublicH2hBracket = lazy(
     () => import("./Pages/Public/H2h/PublicH2hBracket")
@@ -264,6 +262,10 @@ const App = () => {
                     element: <Devices />,
                 },
                 {
+                    path: "screens",
+                    element: <Screens />,
+                },
+                {
                     path: "devices/:id/solves",
                     element: <DeviceSolves />,
                 },
@@ -312,6 +314,11 @@ const App = () => {
                       ]
                     : []),
             ],
+        },
+        {
+            path: "/screen",
+            element: <ScreenPage />,
+            errorElement: <ErrorPage />,
         },
         {
             path: "/public/tv",

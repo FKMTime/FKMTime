@@ -153,7 +153,12 @@ export class AttemptService {
     if (data.status !== AttemptStatus.EXTRA_GIVEN) {
       await this.resultService.sendResult(result.id);
     }
-    this.appGateway.handleResultEntered(result.roundId);
+    this.appGateway.handleResultEntered(
+      result.roundId,
+      data.type === AttemptType.STANDARD_ATTEMPT
+        ? { resultId: result.id, attemptNumber: createdAttempt.attemptNumber }
+        : undefined,
+    );
     this.competitionService.requestGroupChangeCheck(result.roundId);
     return {
       message: 'Attempt created successfully',

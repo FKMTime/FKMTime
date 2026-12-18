@@ -13,7 +13,7 @@ import { roomsQuery } from "@/lib/rooms";
 export const useDelegateAccessGroupIds = (enabled = true) => {
     const { data: rooms } = useLiveQuery(roomsQuery, { enabled });
     const nextGroupIds = useQueries({
-        queries: (enabled ? rooms ?? [] : []).map((room) =>
+        queries: (enabled ? (rooms ?? []) : []).map((room) =>
             toQueryOptions(nextGroupsQuery(room.id))
         ),
         combine: (results) => results.flatMap((result) => result.data ?? []),

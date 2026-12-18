@@ -99,7 +99,7 @@ const AttemptsList = ({
         isThereADifferenceBetweenResults(result, submitted, competition.wcif);
     const liveValues: number[] | undefined = view
         ? view.differs
-            ? view.wcaAttempts ?? undefined
+            ? (view.wcaAttempts ?? undefined)
             : undefined
         : differs
           ? wcifAttemptsOf(result, competition)

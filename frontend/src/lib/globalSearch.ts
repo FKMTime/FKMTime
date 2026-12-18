@@ -5,12 +5,7 @@ import { Device, Incident, Person } from "./interfaces";
 import { NavId, NavItem } from "./navigation";
 
 export type SearchSection =
-    | "Pages"
-    | "Rounds"
-    | "Groups"
-    | "Competitors"
-    | "Devices"
-    | "Incidents";
+    "Pages" | "Rounds" | "Groups" | "Competitors" | "Devices" | "Incidents";
 
 /** Display order of the sections in the results */
 export const SEARCH_SECTIONS: SearchSection[] = [

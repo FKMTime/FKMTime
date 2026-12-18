@@ -76,7 +76,7 @@ const PublicResultsBoard = ({
         h2hError instanceof QueryError && h2hError.status === 404;
     // Neither loaded nor known to be missing: nothing to count yet
     const h2hPending = isH2h && !h2h && !h2hMissing;
-    const competitorCount = isH2h ? h2h?.entrants.length ?? 0 : rows.length;
+    const competitorCount = isH2h ? (h2h?.entrants.length ?? 0) : rows.length;
     const meta = roundId ? getRoundMeta(roundId, wcif) : null;
     const advancement = event ? getAdvancementText(roundId, event) : null;
     const status = liveRoundIds.includes(roundId)

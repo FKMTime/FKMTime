@@ -26,12 +26,7 @@ import {
 } from "./incidentsContext";
 
 type IncidentTab =
-    | "open"
-    | "resolved"
-    | "noteworthy"
-    | "warnings"
-    | "manual"
-    | "access";
+    "open" | "resolved" | "noteworthy" | "warnings" | "manual" | "access";
 
 const TAB_LABELS: Record<IncidentTab, string> = {
     open: "Open",

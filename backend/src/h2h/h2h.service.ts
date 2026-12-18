@@ -890,7 +890,14 @@ export class H2hService {
       const bracket = await tx.db.h2hBracket.findUnique({
         where: { roundId },
         include: {
-          matches: { include: { scrambleAssignments: true, sets: true } },
+          // In bracket order, so a refusal names the rows the way the plan lists them
+          matches: {
+            orderBy: { matchNumber: 'asc' },
+            include: {
+              scrambleAssignments: { orderBy: { setNumber: 'asc' } },
+              sets: true,
+            },
+          },
         },
       });
       if (!bracket) {

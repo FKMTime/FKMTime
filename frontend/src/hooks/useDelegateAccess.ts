@@ -31,7 +31,7 @@ export const useDelegateAccess = (): DelegateAccess => {
     const { data } = useLiveQuery(myDelegateGrantsQuery, {
         enabled: !delegate && !!getUserInfo(),
     });
-    const grants = delegate ? [] : data ?? [];
+    const grants = delegate ? [] : (data ?? []);
     const active = grants.filter((grant) => grant.active);
     return {
         isDelegate: delegate,

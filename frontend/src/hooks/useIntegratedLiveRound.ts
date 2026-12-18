@@ -47,7 +47,7 @@ export const useIntegratedLiveRound = (roundId: string | undefined) => {
             refetchInterval: enabled ? INTEGRATED_LIVE_REFRESH : undefined,
         }
     );
-    const details = enabled ? data ?? undefined : undefined;
+    const details = enabled ? (data ?? undefined) : undefined;
     const byResultId = useMemo(
         () =>
             new Map<string, IntegratedLiveResultView>(
