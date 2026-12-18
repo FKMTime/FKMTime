@@ -281,8 +281,8 @@ const Results = () => {
         : H2H_TABS;
     const h2hTab: H2hTab = onlyMatches
         ? "matches"
-        : H2H_TABS.find((t) => t.value === searchParams.get("tab"))?.value ??
-          "bracket";
+        : (H2H_TABS.find((t) => t.value === searchParams.get("tab"))?.value ??
+          "bracket");
     const showResults = !isH2h || h2hTab === "results";
     const h2hRanked = isH2h
         ? rankH2hResults(results, h2hView?.bracket?.entrants ?? [])

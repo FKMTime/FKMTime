@@ -84,7 +84,7 @@ const CreateDeviceModal = ({
         roomId:
             rooms.length === 1
                 ? rooms[0].id
-                : rooms.find((room) => room.id === preferredRoomId)?.id ?? "",
+                : (rooms.find((room) => room.id === preferredRoomId)?.id ?? ""),
         type: deviceToAdd
             ? deviceToAdd.type === AvailableDeviceType.STAFF_ATTENDANCE
                 ? DeviceType.ATTENDANCE_SCRAMBLER

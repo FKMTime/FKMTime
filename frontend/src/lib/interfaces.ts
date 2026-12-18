@@ -229,9 +229,7 @@ export interface IntegratedLiveAddableCompetitor {
 }
 
 export type IntegratedLiveConnectionState =
-    | "NOT_CONNECTED"
-    | "CONNECTED"
-    | "BROKEN";
+    "NOT_CONNECTED" | "CONNECTED" | "BROKEN";
 
 export interface IntegratedLiveConnectionStatus {
     state: IntegratedLiveConnectionState;
@@ -251,9 +249,7 @@ export interface ScoretakingSoftwareStatus {
 
 /** Where official results go, following the WCA setting (SPEC-006) */
 export type OfficialResultsDestination =
-    | "WCA_LIVE"
-    | "WCA_INTEGRATED_LIVE"
-    | "NONE";
+    "WCA_LIVE" | "WCA_INTEGRATED_LIVE" | "NONE";
 
 export enum SendingResultsFrequency {
     AFTER_SOLVE = "AFTER_SOLVE",
@@ -366,11 +362,7 @@ export interface RoundStatistics {
 
 /** Every staff role but competing, which isn't staffing */
 export type StaffingRole =
-    | "JUDGE"
-    | "SCRAMBLER"
-    | "RUNNER"
-    | "DELEGATE"
-    | "STAFF_OTHER";
+    "JUDGE" | "SCRAMBLER" | "RUNNER" | "DELEGATE" | "STAFF_OTHER";
 
 /** Counts over groups that happened; mirrors backend attendanceStatistics.ts */
 export interface AttendanceSummary {
@@ -536,10 +528,7 @@ export interface ResultToDoubleCheck extends Result {
  * `groupRunning` can have their remaining attempts filled with DNS.
  */
 export type UnfinishedReason =
-    | "missing"
-    | "groupRunning"
-    | "extraWaiting"
-    | "unresolved";
+    "missing" | "groupRunning" | "extraWaiting" | "unresolved";
 
 /** A scorecard with fewer attempts than the round expects, and why */
 export interface UnfinishedScorecard extends Result {
@@ -737,10 +726,7 @@ export interface Device extends DeviceData {
 
 /** Why a station can't be the card scanner on Assign cards */
 export type CardAssignUnavailableReason =
-    | "offline"
-    | "firmware"
-    | "solving"
-    | "inUse";
+    "offline" | "firmware" | "solving" | "inUse";
 
 export interface CardAssignAvailability {
     available: boolean;

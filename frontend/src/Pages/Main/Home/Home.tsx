@@ -184,7 +184,7 @@ const Home = () => {
             ),
     });
     const nextGroups = useQueries({
-        queries: (canStartGroups ? rooms ?? [] : []).map((room) =>
+        queries: (canStartGroups ? (rooms ?? []) : []).map((room) =>
             toQueryOptions(nextGroupsQuery(room.id))
         ),
         combine: (results): Record<string, string[]> =>

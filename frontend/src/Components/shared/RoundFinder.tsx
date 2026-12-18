@@ -50,7 +50,7 @@ const RoundFinder = ({
         ? compact
             ? shortRoundName(value)
             : roundName(value)
-        : clearLabel ?? "Choose a round";
+        : (clearLabel ?? "Choose a round");
 
     return (
         <Popover open={isOpen} onOpenChange={setIsOpen}>

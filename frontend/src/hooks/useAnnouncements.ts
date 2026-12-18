@@ -140,7 +140,7 @@ export const useAnnouncements = ({
     const message = currentMessage(messages, now);
     const announcement: Announcement | null = !enabled
         ? null
-        : groupCard ?? message;
+        : (groupCard ?? message);
 
     // A new volume applies from the next card, without replaying this one
     const volumeRef = useRef(volume);

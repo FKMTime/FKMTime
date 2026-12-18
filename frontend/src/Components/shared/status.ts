@@ -3,11 +3,7 @@
  * destructive = incidents/destructive, primary = live/in progress.
  */
 export type StatusTone =
-    | "success"
-    | "warning"
-    | "destructive"
-    | "primary"
-    | "neutral";
+    "success" | "warning" | "destructive" | "primary" | "neutral";
 
 export const STATUS_TEXT: Record<StatusTone, string> = {
     success: "text-success",
