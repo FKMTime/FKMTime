@@ -15,7 +15,6 @@
     "jsx": "react-jsx",
 
     /* Imports */
-    "baseUrl": ".",
     "paths": {
       "@/*": [
         "./src/*"

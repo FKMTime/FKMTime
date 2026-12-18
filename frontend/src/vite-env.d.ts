@@ -7,3 +7,7 @@ interface ImportMetaEnv {
     /** "true" puts the station tester in a production build (PR previews) */
     readonly VITE_STATION_TESTER?: string;
 }
+
+// The package's main export is a CSS file without a .css name, so vite/client's
+// "*.css" declaration doesn't match it and TypeScript 6 rejects the import.
+declare module "@cubing/icons";

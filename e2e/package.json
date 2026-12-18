@@ -19,6 +19,6 @@
     "crypto-js": "^4.2.0",
     "pg": "^8.23.1",
     "prettier": "^3.10.2",
-    "typescript": "^5.9.3"
+    "typescript": "^6.0.3"
   }
 }
