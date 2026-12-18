@@ -317,7 +317,8 @@ export const startStream = async (db: Db): Promise<string> => {
 
 /**
  * Answers a resend request on the current stream: writes a snapshot and
- * sends from it, keeping the stream id. Returns the seq of its `begin`.
+ * sends from it, keeping the stream id. Returns the seq of its `begin`. A
+ * request already answered gets the seq of its snapshot, and nothing changes.
  */
 export const resendSnapshot = async (
   db: Db,
@@ -327,6 +328,15 @@ export const resendSnapshot = async (
   if (!(await db.cloudUplink.findUnique({ where: { id: 1 } }))) {
     throw new Error('No change log stream to resend on');
   }
+  const answered = await db.changeLogEntry.findFirst({
+    where: {
+      entity: 'snapshot',
+      entityId: 'begin',
+      data: { path: ['resendId'], equals: resendId },
+    },
+    select: { seq: true },
+  });
+  if (answered) return answered.seq;
   const begin = await writeSnapshot(db, resendId);
   await db.cloudUplink.update({
     where: { id: 1 },

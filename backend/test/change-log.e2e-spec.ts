@@ -18,6 +18,8 @@ import { createTestApp } from './helpers/app.helper';
 const ROOM_NAME = 'e2e-change-log room';
 // Invented RFID card number, unique to this spec
 const CARD = '7840001';
+// Unique per run, as answered requests are remembered in the log
+const RESEND_ID = `e2e-resend-${Date.now()}`;
 
 describe('Change log (e2e)', () => {
   let app: INestApplication;
@@ -218,7 +220,7 @@ describe('Change log (e2e)', () => {
     const before = await db.cloudUplink.findUniqueOrThrow({ where: { id: 1 } });
     const begin = await runInTransaction(
       db,
-      ({ db: tx }) => resendSnapshot(tx, 'resend-1'),
+      ({ db: tx }) => resendSnapshot(tx, RESEND_ID),
       { timeout: 60_000 },
     );
     const after = await db.cloudUplink.findUniqueOrThrow({ where: { id: 1 } });
@@ -229,8 +231,15 @@ describe('Change log (e2e)', () => {
     });
     expect([entry.entityId, entry.data]).toEqual([
       'begin',
-      { resendId: 'resend-1' },
+      { resendId: RESEND_ID },
     ]);
+
+    const count = await db.changeLogEntry.count();
+    const again = await runInTransaction(db, ({ db: tx }) =>
+      resendSnapshot(tx, RESEND_ID),
+    );
+    expect(again).toBe(begin);
+    expect(await db.changeLogEntry.count()).toBe(count);
     expect(firstBrokenLink(await entries())).toBeNull();
   });
 
