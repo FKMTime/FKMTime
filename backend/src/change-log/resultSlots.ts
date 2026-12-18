@@ -110,15 +110,20 @@ export const bestOf = (slots: Slot[]): Slot => {
   return done.includes(DNF_VALUE) ? DNF_VALUE : DNS_VALUE;
 };
 
-/** Averages over 10 minutes are rounded to the second (Regulation 9f2) */
-const roundOverTenMinutes = (centiseconds: number) =>
-  centiseconds > 60000 ? Math.round(centiseconds / 100) * 100 : centiseconds;
+/**
+ * Rounds an exact average once: to the second over 10 minutes (Regulation
+ * 9f2), else to the centisecond (9f1), as the venue's own results do.
+ * Fewest moves means stay in hundredths of a move (9f3).
+ */
+const roundAverage = (mean: number, eventId: string) =>
+  eventId !== '333fm' && mean > 60000
+    ? Math.round(mean / 100) * 100
+    : Math.round(mean);
 
 /**
  * The mean of three or the average of five, as the WCA computes it: Ao5
  * drops the best and the worst and is DNF with two unsolved attempts, Mo3 is
- * DNF with one. Fewest moves is the mean of the move counts times 100
- * (Regulation 9f3); everything else is rounded to the centisecond (9f1).
+ * DNF with one. Fewest moves is the mean of the move counts times 100.
  */
 const averageOf = (results: number[], eventId: string): number => {
   const scaled =
@@ -131,21 +136,20 @@ const averageOf = (results: number[], eventId: string): number => {
     // Unsolved counts as the worst, so it is the one dropped
     const solved = scaled.filter(isSolved).sort((a, b) => a - b);
     const counting = unsolved === 1 ? solved.slice(1) : solved.slice(1, 4);
-    const mean = Math.round(counting.reduce((sum, r) => sum + r, 0) / 3);
-    return eventId === '333fm' ? mean : roundOverTenMinutes(mean);
+    return roundAverage(counting.reduce((sum, r) => sum + r, 0) / 3, eventId);
   }
   if (unsolved > 0) return DNF_VALUE;
-  const mean = Math.round(scaled.reduce((sum, r) => sum + r, 0) / 3);
-  return eventId === '333fm' ? mean : roundOverTenMinutes(mean);
+  return roundAverage(scaled.reduce((sum, r) => sum + r, 0) / 3, eventId);
 };
 
 /**
- * The average of a round of three or five attempts, multi-blind excepted.
- * Null until every slot is known; skipped (0) when the cutoff was missed.
+ * The average of a round of three or five attempts. Skipped (0) for a round
+ * that has none (one or two attempts, multi-blind) and when the cutoff was
+ * missed; otherwise null until every slot is known.
  */
 export const averageOf5Or3 = (slots: Slot[], eventId: string): Slot => {
-  if (eventId === '333mbf') return null;
-  if (slots.length !== 3 && slots.length !== 5) return null;
+  if (eventId === '333mbf') return SKIPPED_VALUE;
+  if (slots.length !== 3 && slots.length !== 5) return SKIPPED_VALUE;
   if (slots.some((slot) => slot === SKIPPED_VALUE)) return SKIPPED_VALUE;
   if (slots.some((slot) => slot === null)) return null;
   return averageOf(slots as number[], eventId);

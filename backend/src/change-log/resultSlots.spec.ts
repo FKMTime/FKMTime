@@ -350,6 +350,14 @@ describe('averageOf5Or3', () => {
     expect(averageOf5Or3([60010, 60020, 60030], '777')).toBe(60000);
   });
 
+  it('rounds the exact average once, not to the centisecond first', () => {
+    // 180149 / 3 = 60049.67: 600 s, where 60050 would round up to 601 s
+    expect(averageOf5Or3([59950, 59999, 60200], '666')).toBe(60000);
+    expect(averageOf5Or3([59950, 59999, 60200, 59000, 61000], '666')).toBe(
+      60000,
+    );
+  });
+
   it('computes the mean of a best-of-3 round, as for blindfolded', () => {
     expect(
       resultSlots(
@@ -360,9 +368,9 @@ describe('averageOf5Or3', () => {
     ).toBe(3300);
   });
 
-  it('has no average for one or two attempts', () => {
-    expect(averageOf5Or3([1000], '333bf')).toBeNull();
-    expect(averageOf5Or3([1000, 1100], '333bf')).toBeNull();
+  it('has no average for one or two attempts, encoded as skipped', () => {
+    expect(averageOf5Or3([1000], '333bf')).toBe(0);
+    expect(averageOf5Or3([null, null], '333bf')).toBe(0);
   });
 
   it('scales the fewest moves mean by 100, without rounding to the second', () => {
@@ -370,8 +378,8 @@ describe('averageOf5Or3', () => {
     expect(averageOf5Or3([28, -1, 31], '333fm')).toBe(-1);
   });
 
-  it('has no average for multi-blind', () => {
-    expect(averageOf5Or3([1000, 1100, 1200], '333mbf')).toBeNull();
+  it('has no average for multi-blind, encoded as skipped', () => {
+    expect(averageOf5Or3([1000, 1100, 1200], '333mbf')).toBe(0);
   });
 
   it('is skipped when the cutoff was missed', () => {
