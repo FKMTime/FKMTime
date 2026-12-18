@@ -206,7 +206,7 @@ export const SuggestedChip = ({
     >
         <Sparkles className="size-4 shrink-0 text-primary" />
         <span className="truncate">
-            <span className="text-muted-foreground">{label}: </span>
+            <span className="text-muted-foreground">{label}:</span>{" "}
             <b className="font-semibold">{shortGroupLabel(groupId)}</b>
             {startTime && (
                 <span className="text-muted-foreground">

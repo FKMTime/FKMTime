@@ -434,9 +434,10 @@ const AssignCards = () => {
                                             disabled={unavailable}
                                         >
                                             {station.name}
+                                            {unavailable && " "}
                                             {unavailable && (
                                                 <span className="text-faint">
-                                                    {` (${cardAssignUnavailableLabel(station.cardAssign)})`}
+                                                    {`(${cardAssignUnavailableLabel(station.cardAssign)})`}
                                                 </span>
                                             )}
                                         </SelectItem>
