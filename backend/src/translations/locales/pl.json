@@ -339,6 +339,10 @@
     {
       "key": "invalidCard",
       "translation": "Nieprawidlowa karta"
+    },
+    {
+      "key": "phoneNotCard",
+      "translation": "To telefon, nie karta"
     }
   ]
 }

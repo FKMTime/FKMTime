@@ -115,4 +115,25 @@ describe('PhoneTapService', () => {
     });
     expect(prisma.phoneKey.update).not.toHaveBeenCalled();
   });
+
+  it('takes the same proof again when the database failed the first time', async () => {
+    const proof = proofFor(phone, 7);
+    prisma.phoneKey.findUnique.mockRejectedValueOnce(new Error('db down'));
+
+    await expect(service.check(phone.cardId, 7, proof)).rejects.toThrow(
+      'db down',
+    );
+    expect(await service.check(phone.cardId, 7, proof)).toBeNull();
+  });
+
+  it('takes only one of two copies of a proof sent at the same time', async () => {
+    const proof = proofFor(phone, 7);
+
+    const replies = await Promise.all([
+      service.check(phone.cardId, 7, proof),
+      service.check(phone.cardId, 7, proof),
+    ]);
+
+    expect(replies.filter((reply) => reply === null)).toHaveLength(1);
+  });
 });

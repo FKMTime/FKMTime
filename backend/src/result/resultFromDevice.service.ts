@@ -882,6 +882,16 @@ export class ResultFromDeviceService {
     locale: string,
     tx?: Tx,
   ) {
+    const judge = await this.personService.getPersonByCardId(judgeCardId, tx);
+    if (!judge) {
+      return {
+        message: getTranslation('judgeNotFound', locale),
+        shouldResetTime: false,
+        status: 404,
+        error: true,
+        errorDetails: { key: 'judgeNotFound', cardId: judgeCardId },
+      };
+    }
     await (tx?.db ?? this.prisma).attempt.update({
       where: {
         id: attemptId,
@@ -889,7 +899,7 @@ export class ResultFromDeviceService {
       data: {
         judge: {
           connect: {
-            cardId: judgeCardId,
+            id: judge.id,
           },
         },
       },

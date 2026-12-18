@@ -73,7 +73,7 @@ export class PhoneTapService {
     if (!verifyTapSignature(publicKey, espId, nonce, signature)) {
       return this.reject('phoneTapFailed', id, espId, 'bad signature');
     }
-    if (!this.useNonce(publicKey, nonce)) {
+    if (this.nonceUsed(publicKey, nonce)) {
       return this.reject('phoneTapFailed', id, espId, 'nonce used before');
     }
     const phoneKey = await this.prisma.phoneKey.findUnique({
@@ -87,18 +87,35 @@ export class PhoneTapService {
       where: { id: phoneKey.id },
       data: { lastUsedAt: new Date() },
     });
+    // Used up only once the tap went through, so a failed lookup can be
+    // retried; checked again here because the same proof may have arrived
+    // while this one waited for the database
+    if (!this.useNonce(publicKey, nonce)) {
+      return this.reject('phoneTapFailed', id, espId, 'nonce used before');
+    }
     return null;
   }
 
-  /** False when the phone used this nonce within the window */
-  private useNonce(publicKey: Buffer, nonce: Buffer) {
+  private nonceKey(publicKey: Buffer, nonce: Buffer) {
+    return `${publicKey.toString('hex')}:${nonce.toString('hex')}`;
+  }
+
+  /** True when the phone used this nonce within the window */
+  private nonceUsed(publicKey: Buffer, nonce: Buffer) {
     const now = Date.now();
     for (const [key, until] of this.usedNonces) {
       if (until <= now) this.usedNonces.delete(key);
     }
-    const key = `${publicKey.toString('hex')}:${nonce.toString('hex')}`;
-    if (this.usedNonces.has(key)) return false;
-    this.usedNonces.set(key, now + NONCE_REUSE_WINDOW_MS);
+    return this.usedNonces.has(this.nonceKey(publicKey, nonce));
+  }
+
+  /** Records the nonce; false when it was recorded within the window */
+  private useNonce(publicKey: Buffer, nonce: Buffer) {
+    if (this.nonceUsed(publicKey, nonce)) return false;
+    this.usedNonces.set(
+      this.nonceKey(publicKey, nonce),
+      Date.now() + NONCE_REUSE_WINDOW_MS,
+    );
     return true;
   }
 

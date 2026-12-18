@@ -1,11 +1,13 @@
 import { INestApplication } from '@nestjs/common';
-import { KeyObject, randomBytes, sign } from 'crypto';
+import { KeyObject, randomBytes, randomUUID, sign } from 'crypto';
 import { DbService } from 'src/db/db.service';
 import { tapMessage } from 'src/phone-key/phoneKey';
 import { getTranslation } from 'src/translations/translations';
 import * as request from 'supertest';
 
 import {
+  AttemptStatus,
+  AttemptType,
   DeviceType,
   Person,
   StaffActivityStatus,
@@ -22,8 +24,8 @@ import {
 } from './helpers/station-socket.helper';
 
 // Invented hardware ids and RFID card numbers, unique to this spec
-const ESP = { station: 773001, other: 773002, attendance: 773003 };
-const CARD = { competitor: 7730010, runner: 7730011 };
+const ESP = { station: 784001, other: 784002, attendance: 784003 };
+const CARD = { competitor: 7840010, runner: 7840011 };
 
 type Phone = ReturnType<typeof newPhone>;
 
@@ -48,6 +50,7 @@ describe('Phone taps (e2e)', () => {
   let runner: Person;
   let phone: Phone;
   let runnerPhone: Phone;
+  let stationId: string;
   const phoneKeyIds: string[] = [];
 
   const linkPhone = async (person: Person, linked: Phone) => {
@@ -87,7 +90,8 @@ describe('Phone taps (e2e)', () => {
     defaultLocale = found(competition.defaultLocale, 'default locale');
 
     const room = await fixtures.createRoom('room', ['333-r1-g1']);
-    await fixtures.createDevice('station', ESP.station, room.id);
+    stationId = (await fixtures.createDevice('station', ESP.station, room.id))
+      .id;
     await fixtures.createDevice('other', ESP.other, room.id);
     await fixtures.createDevice(
       'attendance',
@@ -253,6 +257,54 @@ describe('Phone taps (e2e)', () => {
     });
 
     expect(res).toEqual(errorWith('phoneTapFailed', 401));
+  });
+
+  it("confirms a resolved incident with the judge's phone", async () => {
+    const result = await db.result.upsert({
+      where: {
+        personId_roundId: { personId: competitor.id, roundId: '333-r1' },
+      },
+      update: {},
+      create: { personId: competitor.id, roundId: '333-r1', eventId: '333' },
+    });
+    const sessionId = randomUUID();
+    const incident = await db.attempt.create({
+      data: {
+        resultId: result.id,
+        attemptNumber: 99,
+        value: 1234,
+        penalty: 2,
+        status: AttemptStatus.RESOLVED,
+        type: AttemptType.STANDARD_ATTEMPT,
+        sessionId,
+        deviceId: stationId,
+      },
+    });
+
+    const res = await station.request('EnterAttempt', {
+      value: 1234,
+      valueMs: 12345,
+      penalty: 0,
+      inspectionTime: 8000,
+      solvedAt: new Date().toISOString(),
+      espId: ESP.station,
+      competitorId: CARD.competitor.toString(),
+      judgeId: runnerPhone.key.phoneId,
+      isDelegate: false,
+      sessionId,
+    });
+
+    expect(res).toMatchObject({
+      type: 'EnterAttemptResp',
+      data: {
+        message: getTranslation('attemptEnteredAfterIncident', defaultLocale),
+        error: false,
+      },
+    });
+    const confirmed = await db.attempt.findUniqueOrThrow({
+      where: { id: incident.id },
+    });
+    expect(confirmed.judgeId).toBe(runner.id);
   });
 
   describe('station tester', () => {

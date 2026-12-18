@@ -307,6 +307,10 @@
     {
       "key": "tutorialAttemptEntered",
       "translation": "Uebungsversuch, nicht gespeichert"
+    },
+    {
+      "key": "phoneNotCard",
+      "translation": "Telefon, keine Karte"
     }
   ]
 }

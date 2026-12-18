@@ -339,6 +339,10 @@
     {
       "key": "invalidCard",
       "translation": "Invalid card"
+    },
+    {
+      "key": "phoneNotCard",
+      "translation": "Phone, not a card"
     }
   ]
 }

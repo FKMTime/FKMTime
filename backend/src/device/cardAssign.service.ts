@@ -12,6 +12,7 @@ import { AppGateway } from '../app.gateway';
 import { DbService } from '../db/db.service';
 import { DeviceType } from '../generated/prisma/client';
 import { PersonService } from '../person/person.service';
+import { isPhoneId } from '../phone-key/phoneKey';
 import { SocketController } from '../socket/socket.controller';
 import { getTranslation } from '../translations/translations';
 import {
@@ -471,6 +472,15 @@ export class CardAssignService implements OnModuleInit, OnModuleDestroy {
     const cardId = data.cardId == null ? '' : String(data.cardId).trim();
     if (!cardId) {
       return this.error(400, t('invalidCard'), '');
+    }
+    // Phone ids are looked up through the phone's key, never as a card
+    if (isPhoneId(cardId)) {
+      this.appGateway.handleCardAssignEvent(
+        session.deviceId,
+        'cardAssignFailed',
+        { deviceId: session.deviceId, reason: 'phone' },
+      );
+      return this.error(400, t('phoneNotCard'), '');
     }
     // The station sends a tap again after a reconnect when only the answer
     // was lost: the same answer again, and no second event for the panel
