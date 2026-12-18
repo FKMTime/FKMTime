@@ -10,11 +10,17 @@ interface SocketRoomOptions {
     invalidateOn?: Record<string, QueryKey>;
 }
 
+// How many mounted callers are in each room, by room and params: the room is
+// left only when the last of them unmounts, so two parts of a page (say,
+// two screen previews) can share one
+const members = new Map<string, number>();
+
 /**
  * Keeps the page in a socket.io room while it's mounted. `room` names the
  * `join…` and `leave…` events (`"Results"` sends `joinResults`); null joins
  * nothing. The room is joined again on every reconnect, because a new
  * connection starts outside it, and its listeners always come off on unmount.
+ * Callers in the same room share it: it is left when the last one unmounts.
  */
 export const useSocketRoom = (
     room: string | null,
@@ -42,7 +48,10 @@ export const useSocketRoom = (
                 : socket.emit(`join${room}`, roomParams);
         // Emits sent while disconnected are buffered and replayed, which
         // would join twice: wait for the connect handler instead
-        if (socket.connected) join();
+        const key = `${room}:${paramsJson}`;
+        const before = members.get(key) ?? 0;
+        members.set(key, before + 1);
+        if (socket.connected && before === 0) join();
         socket.on("connect", join);
         invalidations.forEach(({ event, handler }) =>
             socket.on(event, handler)
@@ -52,6 +61,12 @@ export const useSocketRoom = (
             invalidations.forEach(({ event, handler }) =>
                 socket.off(event, handler)
             );
+            const left = (members.get(key) ?? 1) - 1;
+            if (left > 0) {
+                members.set(key, left);
+                return;
+            }
+            members.delete(key);
             if (roomParams === undefined) socket.emit(`leave${room}`);
             else socket.emit(`leave${room}`, roomParams);
         };

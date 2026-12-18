@@ -48,6 +48,8 @@ const fakeRequest = vi.hoisted(
             // Copies, so a PUT doesn't change what the page already loaded
             if (path === "competition/rooms")
                 return json((backend.rooms as Room[]).map((r) => ({ ...r })));
+            if (path === "scenes")
+                return json({ scenes: [], activeSceneId: null });
             if (path === "competition/rooms/progress")
                 return json(backend.progress);
             if (path === "competition/settings")

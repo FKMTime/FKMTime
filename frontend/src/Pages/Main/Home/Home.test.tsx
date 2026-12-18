@@ -45,6 +45,8 @@ const fakeRequest = vi.hoisted(
             }
             if (path === "competition/rooms")
                 return json(backend.rooms.map((r) => ({ ...r })));
+            if (path === "scenes")
+                return json({ scenes: [], activeSceneId: null });
             if (path === "competition/rooms/progress") {
                 backend.progressReads++;
                 return json(backend.progress);

@@ -61,10 +61,13 @@ const personsPages = queryFamily((path) =>
 export const personsPageQuery = (params: PersonsPageParams) =>
     personsPages(personsPagePath(params));
 
-/** The Persons tab as it first opens: page 1 of 10, no filters */
+/** How many more persons the Persons list loads each time it scrolls to the end */
+export const PERSONS_PAGE_SIZE = 25;
+
+/** The Persons tab as it first opens: the first rows, no filters */
 export const firstPersonsPageQuery = personsPageQuery({
     page: 1,
-    pageSize: 10,
+    pageSize: PERSONS_PAGE_SIZE,
 });
 
 export const getAllPersons = async (

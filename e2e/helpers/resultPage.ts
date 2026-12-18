@@ -33,6 +33,10 @@ export const waitingForExtra = (page: Page) =>
 
 /** Picks an action from the ⋮ menu in the result's header */
 export const chooseResultAction = async (page: Page, action: string) => {
+    // A menu closed a moment ago stays in the page while it fades out, and
+    // until it's gone it takes a press on ⋮ for a click outside it and
+    // closes the menu that press opens
+    await expect(page.getByRole("menu")).toHaveCount(0);
     await page
         .getByRole("main")
         .locator("header")

@@ -319,6 +319,7 @@ const setup = ({
       announceUncoveredGroups: jest.fn().mockResolvedValue(undefined),
       useGroupEnteredAt: jest.fn(),
     } as unknown as DelegateGrantService,
+    { announce: jest.fn(), roomsUpdated: jest.fn() } as unknown as AppGateway,
   );
   const service = new CompetitionService(
     prisma as unknown as DbService,

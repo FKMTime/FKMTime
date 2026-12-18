@@ -4,7 +4,7 @@
 
 @custom-variant dark (&:is(.dark *));
 
-@theme {
+@theme inline {
     --font-sans: "Public Sans", system-ui, sans-serif;
     --font-mono: "JetBrains Mono", ui-monospace, monospace;
 
@@ -119,7 +119,9 @@ body,
  * accent = hover, destructive = bad, input = borderStrong.
  */
 @layer base {
-    :root {
+    /* .light: a light part of a dark page, like a screen's preview */
+    :root,
+    .light {
         /* Native UI (scrollbars, pickers, autofill) follows the active theme */
         color-scheme: light;
         --background: 220 17.6% 96.7%;

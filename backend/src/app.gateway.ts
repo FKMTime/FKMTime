@@ -16,6 +16,7 @@ import { OrganizerGuard } from './auth/guards/organizer.guard';
 import { SignedInGuard } from './auth/guards/signedIn.guard';
 import { StageLeaderGuard } from './auth/guards/stageLeader.guard';
 import { AUTO_SETUP_DURATION_MS } from './competition/autoSetup';
+import type { GroupAnnouncement } from './competition/groupAnnouncement';
 import type { UncoveredGroup } from './delegate-grant/delegateCoverage';
 import { DeviceRequest } from './device/dto/requestToConnect.dto';
 import type { DeviceErrorEvent } from './device/stationError.service';
@@ -101,6 +102,13 @@ export interface StationInfo {
   cumulativeRemainingCentiseconds: number | null;
   serverReceivedAt: number;
   lastSolve: LastSolve | null;
+}
+
+/** The attempt a resultEntered event is about, when it's a new one */
+export interface EnteredAttempt {
+  resultId: string;
+  /** The attempt's place in the round; an extra takes the one it replaces */
+  attemptNumber: number;
 }
 
 @WebSocketGateway({
@@ -192,10 +200,12 @@ export class AppGateway implements OnGatewayDisconnect {
       .emit('scoretakingSoftwareChanged', { officialResultsDestination });
   }
 
-  // Server-side only: called after a result is saved, never by clients
-  handleResultEntered(roundId: string) {
+  // Server-side only: called after a result is saved, never by clients.
+  // With the attempt just entered, a results slide lights up its cell
+  // (SPEC-022); older clients ignore the payload
+  handleResultEntered(roundId: string, entered?: EnteredAttempt) {
     this.handleStatisticsUpdated();
-    this.server.to(`results-${roundId}`).emit('resultEntered');
+    this.server.to(`results-${roundId}`).emit('resultEntered', entered ?? null);
   }
 
   /* ====================== */
@@ -432,6 +442,8 @@ export class AppGateway implements OnGatewayDisconnect {
     this.server.to(`attendance-${groupId}`).emit('newAttendance', {
       competitorId,
     });
+    // The missing volunteers slide on the venue screens (SPEC-022)
+    this.server.to('live-solving').emit('attendanceUpdated');
   }
 
   /* ====================== */
@@ -602,6 +614,19 @@ export class AppGateway implements OnGatewayDisconnect {
   hideStation(espId: number) {
     if (!this.stations.delete(espId)) return;
     this.server.to('live-solving').emit('stationRemoved', { espId });
+  }
+
+  /**
+   * A room starting a group, to every venue screen (SPEC-022). The public
+   * TV is in the live solving room, so it hears it without signing in.
+   */
+  announce(announcement: GroupAnnouncement) {
+    this.server.to('live-solving').emit('announcement', announcement);
+  }
+
+  /** The rooms' groups changed: screens refetch them instead of waiting for their poll */
+  roomsUpdated() {
+    this.server.to('live-solving').emit('roomsUpdated');
   }
 
   private emitStation(info: StationInfo) {

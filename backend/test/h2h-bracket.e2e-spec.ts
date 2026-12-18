@@ -653,6 +653,31 @@ describe('Head-to-head bracket setup (e2e)', () => {
       );
     });
 
+    it('names the rows of a set planned twice in bracket order', async () => {
+      await importSets(['A', 'B']);
+      const view = (await create({ size: 4 }).expect(201)).body as View;
+      const [first, second] = found(view.scramblePlan, 'plan').rows;
+      // Store the matches last to first, so a query without an order
+      // returns Semifinal 2 before Semifinal 1
+      await db.$executeRawUnsafe(
+        'CREATE INDEX h2h_match_backwards ON h2h_match (match_number DESC)',
+      );
+      try {
+        await db.$executeRawUnsafe(
+          'CLUSTER h2h_match USING h2h_match_backwards',
+        );
+      } finally {
+        await db.$executeRawUnsafe('DROP INDEX h2h_match_backwards');
+      }
+      const res = await putPlan([
+        { id: second.id, scrambleSetId: first.scrambleSetId },
+      ]).expect(400);
+
+      expect(res.body.message).toBe(
+        'Set A can only be in one place in the plan, and it is planned for Semifinal 1, set 1 and Semifinal 2, set 1',
+      );
+    });
+
     it("refuses another round's set", async () => {
       await create({ size: 4 }).expect(201);
       const other = await db.scrambleSet.create({

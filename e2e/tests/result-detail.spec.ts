@@ -13,7 +13,7 @@ import {
     chooseResultAction,
     openAttempt,
 } from "../helpers/resultPage";
-import { confirm, expectToast } from "../helpers/ui";
+import { confirm, dropFinished, expectToast } from "../helpers/ui";
 
 freshDatabase();
 signedInAs("delegate");
@@ -152,6 +152,7 @@ test.describe("a competitor's result", () => {
             reorder.getByRole("status", { name: "Time changes" })
         ).toHaveText("Attempt 1: 10.00 → 9.50");
         await page.mouse.up();
+        await dropFinished(page);
 
         await reorder.getByRole("button", { name: "Done" }).click();
         await expectToast(page, "Attempts saved");
