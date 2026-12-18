@@ -2,7 +2,6 @@ import { HttpException, HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { Interval } from '@nestjs/schedule';
 import { CloudAuthService } from 'src/cloud/cloud-auth.service';
 import { DbService } from 'src/db/db.service';
-import { PersonService } from 'src/person/person.service';
 
 import { isValidCompressedP256, phoneIdFromPublicKey } from './phoneKey';
 
@@ -54,7 +53,6 @@ export class PhoneKeyService {
   constructor(
     private readonly prisma: DbService,
     private readonly cloudAuth: CloudAuthService,
-    private readonly personService: PersonService,
   ) {}
 
   status() {
@@ -111,7 +109,16 @@ export class PhoneKeyService {
         HttpStatus.BAD_GATEWAY,
       );
     }
-    const summary = await this.store(keys);
+    let summary: Awaited<ReturnType<PhoneKeyService['store']>>;
+    try {
+      summary = await this.store(keys);
+    } catch (error) {
+      this.logger.error(`Couldn't save phones from the cloud: ${error}`);
+      throw new HttpException(
+        "Couldn't save the phones from the FKMTime cloud. The phones saved before are kept.",
+        HttpStatus.INTERNAL_SERVER_ERROR,
+      );
+    }
     this.fetchedAt = new Date();
     return summary;
   }
@@ -224,8 +231,6 @@ export class PhoneKeyService {
       });
       return { added, removed: toRemove.length, total };
     });
-    // Taps look phones up through the card cache
-    this.personService.invalidateCardCache();
     if (summary.added || summary.removed) {
       this.logger.log(
         `Phones from the cloud: ${summary.added} added, ${summary.removed} removed, ${summary.total} in all`,
