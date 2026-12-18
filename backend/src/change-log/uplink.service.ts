@@ -44,8 +44,9 @@ export const dbUplinkStore = (db: DbService): UplinkStore => ({
     ).map((row) => ({ entry: entryJson(row), chain: row.chain })),
   chainAt: async (seq) =>
     (
-      await db.changeLogEntry.findUnique({
-        where: { seq },
+      await db.changeLogEntry.findFirst({
+        where: { seq: { lte: seq } },
+        orderBy: { seq: 'desc' },
         select: { chain: true },
       })
     )?.chain ?? null,
@@ -135,12 +136,12 @@ export class UplinkService
   }
 
   async status(): Promise<UplinkStatus> {
-    const uplink = await this.prisma.cloudUplink.findUnique({
-      where: { id: 1 },
-    });
     if (!this.cloudAuth.isConfigured()) {
       return { state: 'off', lastSentAt: null, problem: null, rejected: 0 };
     }
+    const uplink = await this.prisma.cloudUplink.findUnique({
+      where: { id: 1 },
+    });
     const last = await this.prisma.changeLogEntry.findFirst({
       orderBy: { seq: 'desc' },
       select: { seq: true },

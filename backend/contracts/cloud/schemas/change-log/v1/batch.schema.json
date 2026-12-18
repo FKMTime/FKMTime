@@ -34,6 +34,10 @@
       "type": ["string", "null"],
       "description": "The venue's chain at toSeq; null when toSeq is 0"
     },
+    "fromChain": {
+      "type": ["string", "null"],
+      "pattern": "^[0-9a-f]{64}$"
+    },
     "entries": {
       "type": "array",
       "items": {

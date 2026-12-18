@@ -52,7 +52,7 @@ describe("CloudStatus", () => {
         expect(screen.getByText(/^Cloud: last sent \d\d:\d\d$/)).toBeTruthy();
     });
 
-    it("says why sending stopped, and how many entries were rejected", () => {
+    it("says why sending stopped, and how many changes the cloud refused", () => {
         state.data = status({
             problem: "this panel is registered for another competition",
             rejected: 2,
@@ -61,7 +61,7 @@ describe("CloudStatus", () => {
 
         expect(
             screen.getByText(
-                "Cloud: not sent yet, this panel is registered for another competition, 2 entries rejected"
+                "Cloud: not sent yet, this panel is registered for another competition, 2 changes refused by the cloud"
             )
         ).toBeTruthy();
     });

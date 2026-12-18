@@ -133,10 +133,12 @@ describe('Change log uplink (e2e)', () => {
       // Recomputes the chain from the entries' text as sent
       const texts = batch.body.entries.map(canonicalJson);
       expect(batch.raw).toContain(`"entries":[${texts.join(',')}]}`);
-      const before = await db.changeLogEntry.findUnique({
-        where: { seq: batch.body.fromSeq - 1 },
+      const before = await db.changeLogEntry.findFirst({
+        where: { seq: { lt: batch.body.fromSeq } },
+        orderBy: { seq: 'desc' },
       });
-      let chain = before?.chain ?? FIRST_PREVIOUS_CHAIN;
+      expect(batch.body.fromChain).toBe(before?.chain ?? FIRST_PREVIOUS_CHAIN);
+      let chain = batch.body.fromChain;
       for (const [i, text] of texts.entries()) {
         chain = sha256(`${chain}:${batch.body.entries[i].seq}:${sha256(text)}`);
       }

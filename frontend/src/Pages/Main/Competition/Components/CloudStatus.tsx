@@ -1,13 +1,8 @@
 import { useLiveQuery } from "@/hooks/useLiveQuery";
 import { CloudStatus as Status, cloudStatusQuery } from "@/lib/cloud";
+import { formatClockTime } from "@/lib/time";
 
 const REFRESH_MS = 30_000;
-
-const formatTime = (iso: string) =>
-    new Date(iso).toLocaleTimeString("en-GB", {
-        hour: "2-digit",
-        minute: "2-digit",
-    });
 
 const cloudStatusText = (status: Status) => {
     const parts = [
@@ -16,14 +11,14 @@ const cloudStatusText = (status: Status) => {
             : status.state === "upToDate"
               ? "Cloud: up to date"
               : status.lastSentAt
-                ? `Cloud: last sent ${formatTime(status.lastSentAt)}`
+                ? `Cloud: last sent ${formatClockTime(status.lastSentAt)}`
                 : "Cloud: not sent yet",
     ];
     if (status.state !== "off") {
         if (status.problem) parts.push(status.problem);
         if (status.rejected > 0) {
             parts.push(
-                `${status.rejected} ${status.rejected === 1 ? "entry" : "entries"} rejected`
+                `${status.rejected} ${status.rejected === 1 ? "change" : "changes"} refused by the cloud`
             );
         }
     }

@@ -50,6 +50,7 @@ interface Sent {
     fromSeq: number;
     toSeq: number;
     toChain: string | null;
+    fromChain: string;
     streamId: string;
     entries: EntryJson[];
   };
@@ -71,6 +72,12 @@ const setUp = (count = 3) => {
     tokenError: null as Error | null,
     snapshots: [] as Array<string | null>,
   };
+  /** Appends a two-entry snapshot, sent from its first entry */
+  const writeSnapshot = () => {
+    const last = state.rows.at(-1)?.entry.seq ?? 0;
+    state.ackedSeq = BigInt(last);
+    state.rows.push(...chainedRows(last + 2).slice(last));
+  };
   const store: UplinkStore = {
     stream: async () => ({
       streamId: state.streamId,
@@ -80,7 +87,8 @@ const setUp = (count = 3) => {
     entriesAfter: async (seq, take) =>
       state.rows.filter((row) => BigInt(row.entry.seq) > seq).slice(0, take),
     chainAt: async (seq) =>
-      state.rows.find((row) => BigInt(row.entry.seq) === seq)?.chain ?? null,
+      state.rows.filter((row) => BigInt(row.entry.seq) <= seq).at(-1)?.chain ??
+      null,
     acknowledge: async (streamId, ack) => {
       if (streamId === state.streamId) state.ackedSeq = ack;
     },
@@ -90,11 +98,11 @@ const setUp = (count = 3) => {
     startStream: async () => {
       state.snapshots.push(null);
       state.streamId = `stream-${state.snapshots.length + 1}`;
-      state.ackedSeq = BigInt(state.rows.length);
+      writeSnapshot();
     },
     resend: async (id) => {
       state.snapshots.push(id);
-      state.ackedSeq = BigInt(state.rows.length);
+      writeSnapshot();
     },
   };
   const sent: Sent[] = [];
@@ -138,6 +146,7 @@ const setUp = (count = 3) => {
   });
   return {
     uplink,
+    store,
     state,
     sent,
     answers,
@@ -201,6 +210,7 @@ describe('buildBatch', () => {
       fromSeq: 8,
       toSeq: 7,
       toChain: 'ab',
+      fromChain: 'ab',
       entries: [],
     });
     const first = buildBatch('C', stream, [], null, 500);
@@ -208,6 +218,7 @@ describe('buildBatch', () => {
       fromSeq: 1,
       toSeq: 0,
       toChain: null,
+      fromChain: FIRST_PREVIOUS_CHAIN,
     });
   });
 });
@@ -270,7 +281,7 @@ describe('Uplink', () => {
       MAX_BACKOFF_MS,
       MAX_BACKOFF_MS,
     ]);
-    expect(state.error).toMatch(/503/);
+    expect(state.error).toBe('the FKMTime cloud is having problems');
     expect(await uplink.step()).toBe(0);
     expect(state.error).toBeNull();
   });
@@ -279,6 +290,43 @@ describe('Uplink', () => {
     const { uplink, answers } = setUp();
     answers.push({ status: 429, headers: { 'Retry-After': '7' } });
     expect(await uplink.step()).toBe(7_000);
+  });
+
+  it('waits at least 1 s when Retry-After is 0', async () => {
+    const { uplink, answers } = setUp();
+    answers.push({ status: 503, headers: { 'Retry-After': '0' } });
+    expect(await uplink.step()).toBe(1_000);
+  });
+
+  it('sends the chain before the batch, past gaps in seq', async () => {
+    const { uplink, state, sent } = setUp(4);
+    const chainAt1 = state.rows[0].chain;
+    state.rows.splice(1, 1);
+    state.ackedSeq = 2n;
+    await uplink.step();
+    expect(sent[0].batch).toMatchObject({
+      fromSeq: 3,
+      toSeq: 4,
+      fromChain: chainAt1,
+    });
+  });
+
+  it('reads again when a stream starts while it reads the log', async () => {
+    const { uplink, store, state, sent } = setUp(3);
+    const entriesAfter = store.entriesAfter;
+    store.entriesAfter = async (seq, take) => {
+      state.streamId = 'stream-9';
+      return entriesAfter(seq, take);
+    };
+    expect(await uplink.step()).toBe(0);
+    expect(sent).toHaveLength(0);
+  });
+
+  it("backs off when the cloud doesn't take any of the batch", async () => {
+    const { uplink, state, answers } = setUp(3);
+    answers.push({ status: 200, body: { ack: null, resend: null } });
+    expect(await uplink.step()).toBe(1_000);
+    expect(state.error).toBe("the FKMTime cloud didn't take the changes");
   });
 
   it('gets a new token once on 401, then backs off', async () => {
@@ -337,6 +385,47 @@ describe('Uplink', () => {
     await uplink.step();
     expect(state.snapshots).toEqual([null]);
     expect(state.streamId).toBe('stream-2');
+  });
+
+  it('stops for an hour when the chain differs again on the new stream', async () => {
+    const { uplink, state, sent, answers } = setUp(3);
+    const differ = (s: Sent): Answer => ({
+      status: 200,
+      body: { ack: s.batch.toSeq, ackChain: 'f'.repeat(64), resend: null },
+    });
+    answers.push(differ, differ);
+    expect(await uplink.step()).toBe(0);
+    expect(await uplink.step()).toBe(BLOCKED_RETRY_MS);
+    expect(state.snapshots).toEqual([null]);
+    expect(sent[1].batch).toMatchObject({ streamId: 'stream-2', fromSeq: 4 });
+    expect(state.error).toContain('differs from this one');
+  });
+
+  it('starts a new stream on 422 CHAIN_MISMATCH', async () => {
+    const { uplink, state, answers } = setUp(3);
+    answers.push({
+      status: 422,
+      body: {
+        statusCode: 422,
+        code: 'CHAIN_MISMATCH',
+        message: '',
+        ack: 1,
+        ackChain: 'f'.repeat(64),
+      },
+    });
+    expect(await uplink.step()).toBe(0);
+    expect(state.snapshots).toEqual([null]);
+  });
+
+  it('starts a new stream when the cloud acknowledges less than before', async () => {
+    const { uplink, state, answers } = setUp(3);
+    state.ackedSeq = 2n;
+    answers.push({
+      status: 200,
+      body: { ack: 1, ackChain: state.rows[0].chain, resend: null },
+    });
+    await uplink.step();
+    expect(state.snapshots).toEqual([null]);
   });
 
   it('starts a new stream when the cloud acknowledges more than was sent', async () => {

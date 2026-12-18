@@ -12,6 +12,7 @@ export interface ReceivedBatch {
     fromSeq: number;
     toSeq: number;
     toChain: string | null;
+    fromChain: string;
     entries: Array<{
       seq: number;
       entity: string;

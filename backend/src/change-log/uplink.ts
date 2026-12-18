@@ -1,5 +1,5 @@
 import type { ChangeAck } from '../cloud-contract/types';
-import { canonicalJson, EntryJson } from './changeLog';
+import { canonicalJson, EntryJson, FIRST_PREVIOUS_CHAIN } from './changeLog';
 
 /** At most this many entries per batch */
 export const MAX_BATCH_ENTRIES = 500;
@@ -33,7 +33,7 @@ export interface UplinkStore {
   competitionId(): Promise<string | null>;
   /** Entries after `seq`, in order */
   entriesAfter(seq: bigint, take: number): Promise<UplinkRow[]>;
-  /** The chain of the entry at `seq`; null if there is none */
+  /** The chain of the last entry at or before `seq`; null if there is none */
   chainAt(seq: bigint): Promise<string | null>;
   /** Moves the stream's acknowledged seq, unless the stream has changed */
   acknowledge(streamId: string, ack: bigint, at: Date): Promise<void>;
@@ -61,6 +61,7 @@ export interface UplinkDeps {
 
 export interface BuiltBatch {
   body: string;
+  fromChain: string;
   fromSeq: number;
   toSeq: number;
   toChain: string | null;
@@ -78,6 +79,7 @@ export const batchBody = (
     fromSeq: number;
     toSeq: number;
     toChain: string | null;
+    fromChain: string;
   },
   entryTexts: string[],
 ): string =>
@@ -86,7 +88,8 @@ export const batchBody = (
 /**
  * The batch after `ackedSeq`: up to `maxEntries` entries and `maxBytes`,
  * always at least one entry when there is any; an empty batch when there is
- * none
+ * none. `chainAtAcked` is the chain of the last entry at or before
+ * `ackedSeq`.
  */
 export const buildBatch = (
   competitionId: string,
@@ -97,27 +100,35 @@ export const buildBatch = (
   maxBytes = MAX_BATCH_BYTES,
 ): BuiltBatch => {
   const fromSeq = Number(stream.ackedSeq) + 1;
+  const fromChain = chainAtAcked ?? FIRST_PREVIOUS_CHAIN;
   const header = (toSeq: number, toChain: string | null) => ({
     competitionId,
     streamId: stream.streamId,
     fromSeq,
     toSeq,
     toChain,
+    fromChain,
   });
   const texts: string[] = [];
+  let entryBytes = 0;
   let toSeq = Number(stream.ackedSeq);
   let toChain = toSeq === 0 ? null : chainAtAcked;
-  let body = batchBody(header(toSeq, toChain), texts);
   for (const row of rows.slice(0, maxEntries)) {
     const text = canonicalJson(row.entry);
-    const next = batchBody(header(row.entry.seq, row.chain), [...texts, text]);
-    if (texts.length > 0 && Buffer.byteLength(next) > maxBytes) break;
+    const bytes = Buffer.byteLength(text) + (texts.length > 0 ? 1 : 0);
+    const headerBytes = Buffer.byteLength(
+      batchBody(header(row.entry.seq, row.chain), []),
+    );
+    if (texts.length > 0 && headerBytes + entryBytes + bytes > maxBytes) {
+      break;
+    }
     texts.push(text);
+    entryBytes += bytes;
     toSeq = row.entry.seq;
     toChain = row.chain;
-    body = next;
   }
-  return { body, fromSeq, toSeq, toChain, entries: texts.length };
+  const body = batchBody(header(toSeq, toChain), texts);
+  return { body, fromSeq, fromChain, toSeq, toChain, entries: texts.length };
 };
 
 /** 1 s, doubling to 60 s */
@@ -144,12 +155,17 @@ const BLOCKED_MESSAGES: Record<string, string> = {
 };
 
 const CREDENTIALS_REFUSED = 'credentials refused or panel revoked';
+const UNREACHABLE = "can't reach the FKMTime cloud";
+const CLOUD_PROBLEMS = 'the FKMTime cloud is having problems';
+const REFUSED = 'the FKMTime cloud refused the changes';
+const CHAINS_DIFFER =
+  "the FKMTime cloud's copy differs from this one, even after sending it again";
 
 const isAck = (value: unknown): value is ChangeAck => {
   if (!value || typeof value !== 'object') return false;
   const { ack, ackChain, resend, rejected } = value as Record<string, unknown>;
   return (
-    (ack === null || Number.isSafeInteger(ack)) &&
+    (ack === null || (Number.isSafeInteger(ack) && (ack as number) >= 0)) &&
     (ackChain === undefined ||
       ackChain === null ||
       typeof ackChain === 'string') &&
@@ -171,6 +187,8 @@ export class Uplink {
   rejected = 0;
   private failures = 0;
   private retriedAuth = false;
+  /** New streams started in a row because the cloud's chain differed */
+  private divergences = 0;
   private maxEntries = MAX_BATCH_ENTRIES;
   private lastPostAt: number | null = null;
   private blockedUntil = 0;
@@ -200,6 +218,14 @@ export class Uplink {
     if (!stream || !competitionId) return POLL_MS;
 
     const rows = await store.entriesAfter(stream.ackedSeq, this.maxEntries);
+    // A stream started while the entries were read: they may belong to it
+    const after = await store.stream();
+    if (
+      after?.streamId !== stream.streamId ||
+      after.ackedSeq !== stream.ackedSeq
+    ) {
+      return 0;
+    }
     if (
       rows.length === 0 &&
       this.lastPostAt !== null &&
@@ -208,9 +234,7 @@ export class Uplink {
       return Math.min(HEARTBEAT_MS - (now() - this.lastPostAt), POLL_MS);
     }
     const chainAtAcked =
-      rows.length === 0 && stream.ackedSeq > 0n
-        ? await store.chainAt(stream.ackedSeq)
-        : null;
+      stream.ackedSeq > 0n ? await store.chainAt(stream.ackedSeq) : null;
     const batch = buildBatch(
       competitionId,
       stream,
@@ -231,7 +255,11 @@ export class Uplink {
       if (/status 40[01]\b/.test(String(e))) {
         return this.block(CREDENTIALS_REFUSED);
       }
-      return this.fail(`could not get a token: ${String(e)}`, null);
+      return this.fail(
+        UNREACHABLE,
+        null,
+        `could not get a token: ${String(e)}`,
+      );
     }
 
     let response: Response;
@@ -251,7 +279,7 @@ export class Uplink {
       });
       text = await response.text();
     } catch (e) {
-      return this.fail(`could not reach the cloud: ${String(e)}`, null);
+      return this.fail(UNREACHABLE, null, String(e));
     } finally {
       clearTimeout(timeout);
       this.inFlight = null;
@@ -271,12 +299,17 @@ export class Uplink {
         this.maxEntries = Math.max(Math.floor(batch.entries / 2), 1);
         return 0;
       }
-      return this.fail('an entry is too large for the cloud', null);
+      return this.fail('a change is too large for the FKMTime cloud', null);
     }
     if (response.status === 429 || response.status >= 500) {
+      const retryAfter = retryAfterMs(
+        response.headers.get('retry-after'),
+        now(),
+      );
       return this.fail(
+        CLOUD_PROBLEMS,
+        retryAfter === null ? null : Math.max(retryAfter, FIRST_BACKOFF_MS),
         `the cloud answered ${response.status}`,
-        retryAfterMs(response.headers.get('retry-after'), now()),
       );
     }
     if (
@@ -285,23 +318,36 @@ export class Uplink {
       response.status === 422
     ) {
       const code = errorCode(text);
+      if (response.status === 422 && code === 'CHAIN_MISMATCH') {
+        const { ack } = (parseJson(text) ?? {}) as { ack?: unknown };
+        return this.diverged(
+          `the cloud refused the chain after ${String(ack)}`,
+        );
+      }
       if (response.status === 422 && code === 'FORMAT_UNSUPPORTED') {
         return this.block('needs a newer cloud or FKMTime release');
       }
       if (response.status !== 422 || code === 'GENERATION_UNSUPPORTED') {
         return this.block(
-          (code && BLOCKED_MESSAGES[code]) ??
-            `the cloud refused the data (${code ?? response.status})`,
+          (code && BLOCKED_MESSAGES[code]) ?? REFUSED,
+          `the cloud answered ${response.status} ${code ?? ''}`,
         );
       }
     }
     if (response.status !== 200) {
-      return this.fail(`the cloud answered ${response.status}`, null);
+      return this.fail(
+        REFUSED,
+        null,
+        `the cloud answered ${response.status}: ${text.slice(0, 200)}`,
+      );
     }
 
     const answer = parseJson(text);
     if (!isAck(answer)) {
-      return this.fail("the cloud gave an answer it can't read", null);
+      return this.fail(
+        "the FKMTime cloud answered in a way this FKMTime can't read",
+        null,
+      );
     }
     return this.handleAck(stream, batch, answer);
   }
@@ -313,7 +359,6 @@ export class Uplink {
   ): Promise<number> {
     const { store, now } = this.deps;
     this.lastPostAt = now();
-    this.failures = 0;
     this.retriedAuth = false;
     this.maxEntries = MAX_BATCH_ENTRIES;
 
@@ -324,40 +369,68 @@ export class Uplink {
       );
     }
 
+    let progressed = false;
     if (answer.ack !== null) {
       const ack = BigInt(answer.ack);
-      // The cloud holds history this log doesn't: the database was
-      // restored or replaced
-      const diverged =
+      // The cloud holds history this log doesn't (the database was restored
+      // or replaced), or lost some of what it acknowledged
+      if (
         answer.ack > batch.toSeq ||
+        ack < stream.ackedSeq ||
         (typeof answer.ackChain === 'string' &&
-          (ack === 0n ? null : await store.chainAt(ack)) !== answer.ackChain);
-      if (diverged) {
-        this.deps.log?.(
-          `The cloud's chain at ${answer.ack} differs from this log's; starting a new stream`,
-        );
-        await store.startStream();
-        await this.setError(null);
-        return 0;
+          (ack === 0n ? null : await store.chainAt(ack)) !== answer.ackChain)
+      ) {
+        return this.diverged(`the cloud's chain at ${answer.ack} differs`);
       }
+      progressed = ack > stream.ackedSeq;
       await store.acknowledge(stream.streamId, ack, new Date(now()));
     }
+    this.divergences = 0;
     if (answer.resend) {
       await store.resend(answer.resend.id);
+      progressed = true;
     }
+    if (batch.entries > 0 && !progressed) {
+      return this.fail("the FKMTime cloud didn't take the changes", null);
+    }
+    this.failures = 0;
+    await this.setError(null);
+    return 0;
+  }
+
+  /**
+   * Starts a new stream from a snapshot. When the cloud's chain differs again
+   * right after one, waits an hour instead, so a cloud that never agrees
+   * doesn't get a snapshot on every request.
+   */
+  private async diverged(why: string) {
+    this.failures = 0;
+    if (this.divergences > 0) {
+      this.divergences = 0;
+      return this.block(CHAINS_DIFFER, `${why} again`);
+    }
+    this.divergences++;
+    this.deps.log?.(`Cloud uplink: ${why}; starting a new stream`);
+    await this.deps.store.startStream();
     await this.setError(null);
     return 0;
   }
 
   /** Retries after a backoff, or after `retryAfter` */
-  private async fail(error: string, retryAfter: number | null) {
+  private async fail(
+    error: string,
+    retryAfter: number | null,
+    detail?: string,
+  ) {
     this.failures++;
+    if (detail) this.deps.log?.(`Cloud uplink: ${detail}`);
     await this.setError(error);
     return retryAfter ?? backoffMs(this.failures);
   }
 
   /** Stops until an hour has passed */
-  private async block(error: string) {
+  private async block(error: string, detail?: string) {
+    if (detail) this.deps.log?.(`Cloud uplink: ${detail}`);
     this.blockedUntil = this.deps.now() + BLOCKED_RETRY_MS;
     await this.setError(error);
     return BLOCKED_RETRY_MS;
