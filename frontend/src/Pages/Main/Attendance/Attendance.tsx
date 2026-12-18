@@ -44,7 +44,7 @@ const ROLE_KEYS = ROLES.map(({ role }) => role);
 const listRoomNames = (rooms: { name: string }[]) => {
     const names = rooms.map((room) => room.name);
     return names.length <= 1
-        ? names[0] ?? ""
+        ? (names[0] ?? "")
         : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
 };
 

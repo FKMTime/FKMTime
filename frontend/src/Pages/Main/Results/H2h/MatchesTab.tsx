@@ -730,7 +730,7 @@ const MatchesTab = ({ roundId, canManage = true }: MatchesTabProps) => {
     };
 
     const timeLimit = competition
-        ? getLimitByRoundId(roundId, competition.wcif) ?? undefined
+        ? (getLimitByRoundId(roundId, competition.wcif) ?? undefined)
         : undefined;
     const matches = [...bracket.matches].sort(
         (x, y) => x.matchNumber - y.matchNumber

@@ -115,7 +115,7 @@ const RoomCard = ({
     const areGroupsDone =
         groups.length === 0 ||
         groups.every((id) => isGroupDone(progressOf(id)));
-    const recent = roundId ? recentAttempts[roundId] ?? [] : [];
+    const recent = roundId ? (recentAttempts[roundId] ?? []) : [];
     const startLabel = nextGroupIds
         ? getStartLabel(room.currentGroupIds, nextGroupIds)
         : null;

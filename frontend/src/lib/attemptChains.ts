@@ -86,8 +86,7 @@ export interface AttemptRowInfo {
 }
 
 export type AttemptListRow =
-    | AttemptRowInfo
-    | { attempt: null; position: number };
+    AttemptRowInfo | { attempt: null; position: number };
 
 /**
  * Every attempt and extra in the order the table lists them: each attempt of

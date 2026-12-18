@@ -112,8 +112,8 @@ const QuitCompetitorsModal = ({
     // One competitor leaving a later round may free a place (9p3)
     const singlePersonId =
         !isFirstRound && picked.length === 1 && canQuit
-            ? roster?.find((e) => e.registrantId === picked[0])?.personId ??
-              null
+            ? (roster?.find((e) => e.registrantId === picked[0])?.personId ??
+              null)
             : null;
     useEffect(() => {
         if (!singlePersonId) return;
@@ -126,7 +126,7 @@ const QuitCompetitorsModal = ({
             setPreview(null);
         };
     }, [roundId, singlePersonId]);
-    const next = singlePersonId && preview?.ok ? preview.next ?? [] : [];
+    const next = singlePersonId && preview?.ok ? (preview.next ?? []) : [];
 
     const finish = (message: string) => {
         void invalidateIntegratedLiveRounds();

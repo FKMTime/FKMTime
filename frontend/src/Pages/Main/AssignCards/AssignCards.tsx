@@ -116,7 +116,7 @@ const AssignCards = () => {
         refetchInterval: scannerId ? SCANNER_REFRESH_MS : STATIONS_REFRESH_MS,
     });
     const scanner = scannerId
-        ? stations?.find((station) => station.id === scannerId) ?? null
+        ? (stations?.find((station) => station.id === scannerId) ?? null)
         : null;
     const scannerName = scanner?.name ?? "The station";
     const isScannerOffline = scanner?.cardAssign.reason === "offline";
