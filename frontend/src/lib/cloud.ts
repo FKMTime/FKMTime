@@ -1,0 +1,14 @@
+import { backendQuery } from "./request";
+
+export interface CloudStatus {
+    state: "off" | "upToDate" | "behind";
+    /** When the cloud last acknowledged the venue's changes */
+    lastSentAt: string | null;
+    /** Why sending stopped or fails, if it does */
+    problem: string | null;
+    /** Changes the cloud refused since the server started */
+    rejected: number;
+}
+
+/** Whether the venue's changes reach the FKMTime cloud */
+export const cloudStatusQuery = backendQuery<CloudStatus>("cloud/status");
