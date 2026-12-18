@@ -204,8 +204,8 @@ const ScreenStage = ({
     );
     const h2hRoundId = liveOnly
         ? null
-        : pinnedH2hRoundId(program) ??
-          getFollowedH2hRoundId(liveRoundIds, h2hRoundIds);
+        : (pinnedH2hRoundId(program) ??
+          getFollowedH2hRoundId(liveRoundIds, h2hRoundIds));
     const h2hQuery = publicH2hQuery(h2hRoundId ?? "");
     const {
         data: h2hView,

@@ -158,7 +158,7 @@ const DoubleCheck = () => {
         { enabled: !!result }
     );
     const cumulativeLimit: RemainingAndUsedCumulativeLimit | null = result
-        ? selectedResult?.remainingAndUsedCumulativeLimit ?? null
+        ? (selectedResult?.remainingAndUsedCumulativeLimit ?? null)
         : null;
 
     // An attempt entered while a scorecard is open: show the scorecard as it

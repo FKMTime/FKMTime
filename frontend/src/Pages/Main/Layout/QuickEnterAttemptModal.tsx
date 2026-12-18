@@ -172,7 +172,7 @@ const QuickEnterAttemptModal = ({
         (option) => option.value === attempt
     )
         ? attempt
-        : freeAttempt ?? "";
+        : (freeAttempt ?? "");
 
     const reset = () => {
         setQuery("");

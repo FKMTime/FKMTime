@@ -65,7 +65,7 @@ const ScrambleSets = () => {
         enabled: !!roundId,
     });
     const scrambleSets: ScrambleSet[] = useMemo(
-        () => (roundId ? setsData ?? [] : []),
+        () => (roundId ? (setsData ?? []) : []),
         [roundId, setsData]
     );
     const { data: countsData, refetch: refetchCounts } = useLiveQuery(

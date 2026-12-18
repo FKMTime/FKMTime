@@ -106,11 +106,7 @@ export const formatLastSolveAttempt = ({ attemptNumber, isExtra }: LastSolve) =>
     `${isExtra ? "Extra" : "Solve"} ${attemptNumber}`;
 
 export type StationPhase =
-    | "offline"
-    | "idle"
-    | "inspection"
-    | "solving"
-    | "finished";
+    "offline" | "idle" | "inspection" | "solving" | "finished";
 
 export interface StationTimer {
     phase: StationPhase;

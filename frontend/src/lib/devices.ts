@@ -150,7 +150,7 @@ export const setStationsGroup = async (
 export const joinNames = (names: string[]) =>
     names.length > 1
         ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`
-        : names[0] ?? "";
+        : (names[0] ?? "");
 
 /** What pointing stations at a group does, in the delegate's words */
 export const runDifferentGroupSummary = (

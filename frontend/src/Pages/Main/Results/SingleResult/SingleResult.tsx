@@ -237,7 +237,7 @@ export const ResultDetail = ({ resultId, onClose }: ResultDetailProps) => {
         });
         return status === 200
             ? undefined
-            : message ?? "An error occurred while updating the incident";
+            : (message ?? "An error occurred while updating the incident");
     };
 
     return (

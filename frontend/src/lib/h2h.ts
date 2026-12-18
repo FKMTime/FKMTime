@@ -311,7 +311,7 @@ export const downloadH2hCsv = async (
         ok: false,
         message: Array.isArray(message)
             ? message.join(". ")
-            : message ?? "Something went wrong",
+            : (message ?? "Something went wrong"),
     };
 };
 
@@ -420,7 +420,7 @@ const send = async (
             ok: false,
             message: Array.isArray(message)
                 ? message.join(". ")
-                : message ?? "Something went wrong",
+                : (message ?? "Something went wrong"),
         };
     }
     if (response.status === 204) {

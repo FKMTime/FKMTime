@@ -116,7 +116,7 @@ const Layout = () => {
     };
 
     const userKey: string | undefined = userInfo
-        ? userInfo.id ?? userInfo.username ?? "signed-in"
+        ? (userInfo.id ?? userInfo.username ?? "signed-in")
         : undefined;
 
     useEffect(() => {
@@ -304,7 +304,7 @@ const AppShell = ({ competition, unresolvedIncidentsCount }: AppShellProps) => {
             ? competition.name
             : pathname === MORE_PATH
               ? "More"
-              : getDetailLabel(pathname) ?? activeItem?.label ?? "FKMTime");
+              : (getDetailLabel(pathname) ?? activeItem?.label ?? "FKMTime"));
     const mobileSubtitle =
         pageHeader?.subtitle ??
         (isHome

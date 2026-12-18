@@ -253,8 +253,8 @@ const SceneDialog = ({
                                             setScreenProgram(
                                                 screen.id,
                                                 value === "own"
-                                                    ? otherScreens ??
-                                                          screen.program
+                                                    ? (otherScreens ??
+                                                          screen.program)
                                                     : null
                                             )
                                         }

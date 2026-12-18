@@ -292,7 +292,7 @@ const ReorderView = ({
                     if (event.over) {
                         setRows(
                             event.over.id === event.active.id
-                                ? preview ?? rows
+                                ? (preview ?? rows)
                                 : moveReorderRow(
                                       attempts,
                                       rows,
