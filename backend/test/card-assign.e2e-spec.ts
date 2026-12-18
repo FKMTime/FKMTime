@@ -185,7 +185,8 @@ describe('card assign mode (e2e)', () => {
     const reply = await connector.request('AssignCard', {
       espId: ESP.station,
       cardId: newPhone(1).key.phoneId,
-      signed: true,
+      // A phone has nothing the station can sign
+      signed: false,
     });
 
     expect(reply).toMatchObject({

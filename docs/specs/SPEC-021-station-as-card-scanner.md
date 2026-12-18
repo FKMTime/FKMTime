@@ -78,11 +78,15 @@ timing.
   card held by someone else is refused, and a card already held by this person is a success.
   It emits `cardAssignedOnDevice { deviceId, personId, personName }` or
   `cardAssignFailed { deviceId, reason, otherPersonName? }` to the session's room.
+- A phone id (64 bits with the top bit set) is refused with "Phone, not a card" and
+  `cardAssignFailed` reason `phone`, whatever `signed` says: phones are found through their
+  linked key, never as a person's card.
 - A repeated tap is a success. The station resends its request after a reconnect, so the same
   card within 60 s of the station's last assignment, still held by that person, gets the same
   answer and no second event.
 - The station's lines are translated into the competition's default locale: "Assign card to",
-  "Card mode", "Pick in panel", "Card assigned", "Card taken by", "Card not signed".
+  "Card mode", "Pick in panel", "Card assigned", "Card taken by", "Card not signed",
+  "Phone, not a card".
 
 ### Packets
 

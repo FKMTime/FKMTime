@@ -461,6 +461,17 @@ export class CardAssignService implements OnModuleInit, OnModuleDestroy {
       }
       return this.error(404, t('cardModeOff'), '');
     }
+    const cardId = data.cardId == null ? '' : String(data.cardId).trim();
+    // Phone ids are looked up through the phone's key, never as a card,
+    // whether or not the station could sign it
+    if (isPhoneId(cardId)) {
+      this.appGateway.handleCardAssignEvent(
+        session.deviceId,
+        'cardAssignFailed',
+        { deviceId: session.deviceId, reason: 'phone' },
+      );
+      return this.error(400, t('phoneNotCard'), '');
+    }
     if (data.signed === false) {
       this.appGateway.handleCardAssignEvent(
         session.deviceId,
@@ -469,18 +480,8 @@ export class CardAssignService implements OnModuleInit, OnModuleDestroy {
       );
       return this.error(400, t('cardNotSigned'), '');
     }
-    const cardId = data.cardId == null ? '' : String(data.cardId).trim();
     if (!cardId) {
       return this.error(400, t('invalidCard'), '');
-    }
-    // Phone ids are looked up through the phone's key, never as a card
-    if (isPhoneId(cardId)) {
-      this.appGateway.handleCardAssignEvent(
-        session.deviceId,
-        'cardAssignFailed',
-        { deviceId: session.deviceId, reason: 'phone' },
-      );
-      return this.error(400, t('phoneNotCard'), '');
     }
     // The station sends a tap again after a reconnect when only the answer
     // was lost: the same answer again, and no second event for the panel

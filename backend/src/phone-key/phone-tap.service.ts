@@ -87,9 +87,9 @@ export class PhoneTapService {
       where: { id: phoneKey.id },
       data: { lastUsedAt: new Date() },
     });
-    // Used up only once the tap went through, so a failed lookup can be
-    // retried; checked again here because the same proof may have arrived
-    // while this one waited for the database
+    // Used up only once the proof and the key checked out, so a failed
+    // lookup can be retried; checked again here because the same proof may
+    // have arrived while this one waited for the database
     if (!this.useNonce(publicKey, nonce)) {
       return this.reject('phoneTapFailed', id, espId, 'nonce used before');
     }
