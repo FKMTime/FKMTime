@@ -17,7 +17,7 @@ let ajv: Ajv2020 | null = null;
 
 const loadAjv = () => {
   if (ajv) return ajv;
-  const instance = new Ajv2020({ allErrors: true, strict: false });
+  const instance = new Ajv2020({ allErrors: true, allowUnionTypes: true });
   addFormats(instance);
   for (const file of changeLogSchemaFiles()) {
     const schema = JSON.parse(

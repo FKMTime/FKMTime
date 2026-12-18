@@ -31,7 +31,12 @@
     "test:schema-history": "node --experimental-vm-modules node_modules/jest/bin/jest.js --config ./test/jest-e2e.json --runInBand --testRegex \"history-spec\\.ts$\"",
     "prisma-seed": "ts-node prisma/seed/seed.ts",
     "prisma:seed-test": "ts-node prisma/seed/seed-test.ts --env-file .env.test",
-    "prisma:reset": "npx prisma db push --force-reset"
+    "prisma:reset": "npx prisma db push --force-reset",
+    "pretest:watch": "npm run contract:types",
+    "pretest:cov": "npm run contract:types",
+    "pretest:debug": "npm run contract:types",
+    "prestart": "npm run contract:types",
+    "prestart:debug": "npm run contract:types"
   },
   "dependencies": {
     "@nestjs/common": "^12.6.3",

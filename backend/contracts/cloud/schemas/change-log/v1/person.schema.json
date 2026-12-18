@@ -78,7 +78,8 @@
               "competitor",
               "staff-judge",
               "staff-runner",
-              "staff-scrambler"
+              "staff-scrambler",
+              "staff-delegate"
             ]
           }
         }

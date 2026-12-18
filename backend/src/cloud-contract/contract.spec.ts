@@ -69,6 +69,20 @@ describe('cloud contract', () => {
     expect(changeLogErrors('batch.schema.json', batch)).not.toEqual([]);
   });
 
+  it.each([
+    'competitor',
+    'staff-judge',
+    'staff-runner',
+    'staff-scrambler',
+    'staff-delegate',
+  ])('accepts a person assigned as %s', (assignmentCode) => {
+    const person = example('batch.json').entries.find(
+      (entry: { entity: string }) => entry.entity === 'person',
+    );
+    person.data.groups = [{ groupId: '333-r1-g1', assignmentCode }];
+    expect(changeLogErrors('entry.schema.json', person)).toEqual([]);
+  });
+
   it('refuses an unknown entity and a format it does not know', () => {
     const entry = example('batch.json').entries[1];
     expect(
