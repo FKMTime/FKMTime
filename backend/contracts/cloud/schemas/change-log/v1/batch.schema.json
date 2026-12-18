@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ChangeBatch",
+  "description": "POST /api/venue/v1/changes",
+  "type": "object",
+  "required": [
+    "competitionId",
+    "generation",
+    "streamId",
+    "fromSeq",
+    "toSeq",
+    "toChain",
+    "entries"
+  ],
+  "properties": {
+    "competitionId": {
+      "type": "string"
+    },
+    "generation": {
+      "const": 1
+    },
+    "streamId": {
+      "type": "string"
+    },
+    "fromSeq": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "toSeq": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "toChain": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "The venue's chain at toSeq; null when toSeq is 0"
+    },
+    "entries": {
+      "type": "array",
+      "items": {
+        "$ref": "entry.schema.json"
+      }
+    }
+  }
+}

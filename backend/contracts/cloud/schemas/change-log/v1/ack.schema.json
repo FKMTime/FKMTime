@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ChangeAck",
+  "description": "The answer to a batch, on 200",
+  "type": "object",
+  "required": [
+    "ack",
+    "resend"
+  ],
+  "properties": {
+    "ack": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "ackChain": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "resend": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "required": [
+            "id"
+          ],
+          "properties": {
+            "id": {
+              "type": "string"
+            }
+          }
+        }
+      ]
+    },
+    "rejected": {
+      "type": "array",
+      "items": {
+        "type": "integer"
+      }
+    }
+  }
+}

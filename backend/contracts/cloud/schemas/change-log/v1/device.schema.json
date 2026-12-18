@@ -1,0 +1,97 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Device",
+  "description": "A station or attendance device. id: the venue's device id.",
+  "type": "object",
+  "required": [
+    "name",
+    "type",
+    "roomId",
+    "espId",
+    "hwVersion",
+    "firmwareVersion",
+    "retiredAt",
+    "customGroupId",
+    "customGroupSetAt",
+    "customGroupSetById",
+    "tutorialEndsAt",
+    "createdAt"
+  ],
+  "properties": {
+    "name": {
+      "type": "string"
+    },
+    "type": {
+      "type": "string",
+      "enum": [
+        "station",
+        "attendance_scrambler",
+        "attendance_runner"
+      ]
+    },
+    "roomId": {
+      "type": "string"
+    },
+    "espId": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "hwVersion": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "enum": [
+        "v3",
+        "v4",
+        "v5",
+        null
+      ]
+    },
+    "firmwareVersion": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "retiredAt": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time"
+    },
+    "customGroupId": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "customGroupSetAt": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time"
+    },
+    "customGroupSetById": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "tutorialEndsAt": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time"
+    },
+    "createdAt": {
+      "type": "string",
+      "format": "date-time"
+    }
+  }
+}

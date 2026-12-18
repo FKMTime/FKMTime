@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "NoteworthyIncident",
+  "description": "An incident kept for the delegates. id: the venue's id.",
+  "type": "object",
+  "required": [
+    "title",
+    "description",
+    "attemptId",
+    "resultId",
+    "createdById",
+    "createdAt",
+    "updatedAt"
+  ],
+  "properties": {
+    "title": {
+      "type": "string"
+    },
+    "description": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "attemptId": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "resultId": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "createdById": {
+      "type": "string"
+    },
+    "createdAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "updatedAt": {
+      "type": "string",
+      "format": "date-time"
+    }
+  }
+}

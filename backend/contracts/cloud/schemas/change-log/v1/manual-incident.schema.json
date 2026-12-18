@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ManualIncident",
+  "description": "An incident written down by hand. id: the venue's id.",
+  "type": "object",
+  "required": [
+    "personId",
+    "roundId",
+    "attempt",
+    "description",
+    "isNoteworthy",
+    "createdById",
+    "createdAt",
+    "updatedAt"
+  ],
+  "properties": {
+    "personId": {
+      "type": "string"
+    },
+    "roundId": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "attempt": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "description": {
+      "type": "string"
+    },
+    "isNoteworthy": {
+      "type": "boolean"
+    },
+    "createdById": {
+      "type": "string"
+    },
+    "createdAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "updatedAt": {
+      "type": "string",
+      "format": "date-time"
+    }
+  }
+}

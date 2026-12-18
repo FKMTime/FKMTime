@@ -1,0 +1,304 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ChangeLogEntry",
+  "description": "One change: the whole record as it now stands, or data null when it is gone",
+  "type": "object",
+  "required": [
+    "seq",
+    "format",
+    "at",
+    "entity",
+    "id",
+    "data"
+  ],
+  "properties": {
+    "seq": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "format": {
+      "const": 1
+    },
+    "at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "id": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "oneOf": [
+    {
+      "$ref": "#/$defs/CompetitionEntry"
+    },
+    {
+      "$ref": "#/$defs/RoomEntry"
+    },
+    {
+      "$ref": "#/$defs/PersonEntry"
+    },
+    {
+      "$ref": "#/$defs/ResultEntry"
+    },
+    {
+      "$ref": "#/$defs/StaffActivityEntry"
+    },
+    {
+      "$ref": "#/$defs/DeviceEntry"
+    },
+    {
+      "$ref": "#/$defs/NoteworthyIncidentEntry"
+    },
+    {
+      "$ref": "#/$defs/WarningEntry"
+    },
+    {
+      "$ref": "#/$defs/ManualIncidentEntry"
+    },
+    {
+      "$ref": "#/$defs/SnapshotBeginEntry"
+    },
+    {
+      "$ref": "#/$defs/SnapshotEndEntry"
+    }
+  ],
+  "$defs": {
+    "CompetitionEntry": {
+      "type": "object",
+      "required": [
+        "entity",
+        "data"
+      ],
+      "properties": {
+        "entity": {
+          "const": "competition"
+        },
+        "data": {
+          "oneOf": [
+            {
+              "$ref": "competition.schema.json"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "RoomEntry": {
+      "type": "object",
+      "required": [
+        "entity",
+        "data"
+      ],
+      "properties": {
+        "entity": {
+          "const": "room"
+        },
+        "data": {
+          "oneOf": [
+            {
+              "$ref": "room.schema.json"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "PersonEntry": {
+      "type": "object",
+      "required": [
+        "entity",
+        "data"
+      ],
+      "properties": {
+        "entity": {
+          "const": "person"
+        },
+        "data": {
+          "oneOf": [
+            {
+              "$ref": "person.schema.json"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "ResultEntry": {
+      "type": "object",
+      "required": [
+        "entity",
+        "data"
+      ],
+      "properties": {
+        "entity": {
+          "const": "result"
+        },
+        "data": {
+          "oneOf": [
+            {
+              "$ref": "result.schema.json"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "StaffActivityEntry": {
+      "type": "object",
+      "required": [
+        "entity",
+        "data"
+      ],
+      "properties": {
+        "entity": {
+          "const": "staffActivity"
+        },
+        "data": {
+          "oneOf": [
+            {
+              "$ref": "staff-activity.schema.json"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "DeviceEntry": {
+      "type": "object",
+      "required": [
+        "entity",
+        "data"
+      ],
+      "properties": {
+        "entity": {
+          "const": "device"
+        },
+        "data": {
+          "oneOf": [
+            {
+              "$ref": "device.schema.json"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "NoteworthyIncidentEntry": {
+      "type": "object",
+      "required": [
+        "entity",
+        "data"
+      ],
+      "properties": {
+        "entity": {
+          "const": "noteworthyIncident"
+        },
+        "data": {
+          "oneOf": [
+            {
+              "$ref": "noteworthy-incident.schema.json"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "WarningEntry": {
+      "type": "object",
+      "required": [
+        "entity",
+        "data"
+      ],
+      "properties": {
+        "entity": {
+          "const": "warning"
+        },
+        "data": {
+          "oneOf": [
+            {
+              "$ref": "warning.schema.json"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "ManualIncidentEntry": {
+      "type": "object",
+      "required": [
+        "entity",
+        "data"
+      ],
+      "properties": {
+        "entity": {
+          "const": "manualIncident"
+        },
+        "data": {
+          "oneOf": [
+            {
+              "$ref": "manual-incident.schema.json"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "SnapshotBeginEntry": {
+      "type": "object",
+      "required": [
+        "entity",
+        "id",
+        "data"
+      ],
+      "properties": {
+        "entity": {
+          "const": "snapshot"
+        },
+        "id": {
+          "const": "begin"
+        },
+        "data": {
+          "$ref": "snapshot.schema.json"
+        }
+      }
+    },
+    "SnapshotEndEntry": {
+      "type": "object",
+      "required": [
+        "entity",
+        "id",
+        "data"
+      ],
+      "properties": {
+        "entity": {
+          "const": "snapshot"
+        },
+        "id": {
+          "const": "end"
+        },
+        "data": {
+          "type": "null"
+        }
+      }
+    }
+  }
+}

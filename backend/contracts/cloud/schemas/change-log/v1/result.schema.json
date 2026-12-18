@@ -1,0 +1,412 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Result",
+  "description": "A person's result in a round, with its attempts. id: the venue's result id.",
+  "type": "object",
+  "required": [
+    "personId",
+    "eventId",
+    "roundId",
+    "removed",
+    "removedAt",
+    "removedById",
+    "removedReason",
+    "removedByRulingOfId",
+    "doubleChecked",
+    "doubleCheckedAt",
+    "doubleCheckedById",
+    "attempts",
+    "extraGrants",
+    "slots",
+    "best",
+    "average"
+  ],
+  "properties": {
+    "personId": {
+      "type": "string"
+    },
+    "eventId": {
+      "type": "string"
+    },
+    "roundId": {
+      "type": "string"
+    },
+    "removed": {
+      "type": "boolean"
+    },
+    "removedAt": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time"
+    },
+    "removedById": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "removedReason": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "removedByRulingOfId": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "doubleChecked": {
+      "type": "boolean"
+    },
+    "doubleCheckedAt": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time"
+    },
+    "doubleCheckedById": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "attempts": {
+      "type": "array",
+      "description": "Every attempt except those still scrambled",
+      "items": {
+        "title": "Attempt",
+        "type": "object",
+        "required": [
+          "id",
+          "number",
+          "type",
+          "status",
+          "value",
+          "penalty",
+          "replacedBy",
+          "solvedAt",
+          "judgeId",
+          "scramblerId",
+          "deviceId",
+          "updatedById",
+          "comment",
+          "inspectionTime",
+          "originalTime",
+          "scrambledAt",
+          "createdAt",
+          "updatedAt",
+          "extraGrantId",
+          "statusBeforeGrant",
+          "statusInGrant",
+          "replacedByInGrant",
+          "edits"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "number": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "standard",
+              "extra"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "standard",
+              "unresolved",
+              "resolved",
+              "extra_given",
+              "voided"
+            ]
+          },
+          "value": {
+            "type": "integer",
+            "description": "Centiseconds"
+          },
+          "penalty": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Seconds; -1 DNF, -2 DNS"
+          },
+          "replacedBy": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "solvedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "judgeId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "scramblerId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "deviceId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "updatedById": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "comment": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "inspectionTime": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "originalTime": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "scrambledAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "extraGrantId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "statusBeforeGrant": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "statusInGrant": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "replacedByInGrant": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "edits": {
+            "type": "array",
+            "items": {
+              "title": "AttemptEdit",
+              "type": "object",
+              "description": "The attempt as it was before an edit",
+              "required": [
+                "id",
+                "editedAt",
+                "editedById",
+                "comment",
+                "value",
+                "penalty",
+                "status",
+                "type",
+                "number",
+                "replacedBy",
+                "judgeId",
+                "scramblerId",
+                "deviceId",
+                "attemptComment"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "editedAt": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "editedById": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "comment": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "value": {
+                  "type": "integer"
+                },
+                "penalty": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "scrambled",
+                    "standard",
+                    "unresolved",
+                    "resolved",
+                    "extra_given",
+                    "voided"
+                  ]
+                },
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "standard",
+                    "extra"
+                  ]
+                },
+                "number": {
+                  "type": "integer"
+                },
+                "replacedBy": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "judgeId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "scramblerId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "deviceId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "attemptComment": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "extraGrants": {
+      "type": "array",
+      "items": {
+        "title": "ExtraGrant",
+        "type": "object",
+        "required": [
+          "id",
+          "useFreshSet",
+          "createdById",
+          "createdAt",
+          "restoredAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "useFreshSet": {
+            "type": "boolean"
+          },
+          "createdById": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "restoredAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
+        }
+      }
+    },
+    "slots": {
+      "type": "array",
+      "description": "One per attempt of the round's format; empty for head-to-head rounds",
+      "items": {
+        "type": [
+          "integer",
+          "null"
+        ],
+        "description": "WCA-encoded attempt result: centiseconds, -1 DNF, -2 DNS, 0 skipped; null not known yet"
+      }
+    },
+    "best": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "description": "WCA-encoded attempt result: centiseconds, -1 DNF, -2 DNS, 0 skipped; null not known yet"
+    },
+    "average": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "description": "WCA-encoded attempt result: centiseconds, -1 DNF, -2 DNS, 0 skipped; null not known yet"
+    }
+  }
+}

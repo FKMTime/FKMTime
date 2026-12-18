@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "SnapshotBegin",
+  "description": "data of a snapshot begin entry; an end entry has data null",
+  "type": "object",
+  "required": [
+    "resendId"
+  ],
+  "properties": {
+    "resendId": {
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  }
+}

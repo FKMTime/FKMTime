@@ -1,0 +1,238 @@
+{
+  "competitionId": "MockvilleOpen2026",
+  "generation": 1,
+  "streamId": "c3f2d8b4-1b2e-4f7c-8f0a-6a2b9d1e7c55",
+  "fromSeq": 1,
+  "toSeq": 12,
+  "toChain": "9b1f6c0d2e4a8b7c3d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4",
+  "entries": [
+    {
+      "seq": 1,
+      "format": 1,
+      "at": "2026-03-14T08:00:00.000+01:00",
+      "entity": "snapshot",
+      "id": "begin",
+      "data": { "resendId": null }
+    },
+    {
+      "seq": 2,
+      "format": 1,
+      "at": "2026-03-14T08:00:00.000+01:00",
+      "entity": "competition",
+      "id": "MockvilleOpen2026",
+      "data": {
+        "wcaId": "MockvilleOpen2026",
+        "name": "Mockville Open 2026",
+        "wcifFetchedAt": "2026-03-14T07:58:12.000+01:00",
+        "unofficialEvents": [{ "id": "fto", "rounds": [] }]
+      }
+    },
+    {
+      "seq": 3,
+      "format": 1,
+      "at": "2026-03-14T08:00:00.000+01:00",
+      "entity": "room",
+      "id": "9a1e0c52-3f1b-4c1e-9d8e-2b7a5f0c4d11",
+      "data": {
+        "name": "Main room",
+        "color": "#ff0000",
+        "currentGroupIds": ["333-r1-g4"],
+        "startedGroupIds": ["333-r1-g1", "333-r1-g2", "333-r1-g3", "333-r1-g4"]
+      }
+    },
+    {
+      "seq": 4,
+      "format": 1,
+      "at": "2026-03-14T08:00:00.000+01:00",
+      "entity": "person",
+      "id": "2f0c3c4e-7a51-4d0b-8f6e-1c2d3e4f5a6b",
+      "data": {
+        "registrantId": 17,
+        "wcaId": "2019MOCK01",
+        "wcaUserId": 990017,
+        "name": "Ola Mockowska",
+        "countryIso2": "PL",
+        "avatarUrl": null,
+        "canCompete": true,
+        "checkedInAt": "2026-03-14T08:55:12.000+01:00",
+        "groups": [
+          { "groupId": "333-r1-g4", "assignmentCode": "competitor" },
+          { "groupId": "333-r1-g5", "assignmentCode": "staff-judge" }
+        ]
+      }
+    },
+    {
+      "seq": 5,
+      "format": 1,
+      "at": "2026-03-14T08:00:00.000+01:00",
+      "entity": "device",
+      "id": "5e8c1d2a-0b3f-4a6e-9c7d-8e9f0a1b2c3d",
+      "data": {
+        "name": "Station 1",
+        "type": "station",
+        "roomId": "9a1e0c52-3f1b-4c1e-9d8e-2b7a5f0c4d11",
+        "espId": 12345678,
+        "hwVersion": "v4",
+        "firmwareVersion": "1.2.3",
+        "retiredAt": null,
+        "customGroupId": null,
+        "customGroupSetAt": null,
+        "customGroupSetById": null,
+        "tutorialEndsAt": null,
+        "createdAt": "2026-03-13T18:00:00.000+01:00"
+      }
+    },
+    {
+      "seq": 6,
+      "format": 1,
+      "at": "2026-03-14T08:00:00.000+01:00",
+      "entity": "staffActivity",
+      "id": "7b2d4f6a-8c0e-4a1b-9d3c-5e7f9a1b3c5d",
+      "data": {
+        "personId": "2f0c3c4e-7a51-4d0b-8f6e-1c2d3e4f5a6b",
+        "groupId": "333-r1-g5",
+        "role": "judge",
+        "isAssigned": true,
+        "status": "present",
+        "leftEarly": false,
+        "noShow": false,
+        "replacedById": null,
+        "deviceId": "5e8c1d2a-0b3f-4a6e-9c7d-8e9f0a1b2c3d",
+        "comment": null,
+        "createdAt": "2026-03-13T18:00:00.000+01:00",
+        "updatedAt": "2026-03-14T11:00:03.000+01:00"
+      }
+    },
+    {
+      "seq": 7,
+      "format": 1,
+      "at": "2026-03-14T11:42:07.120+01:00",
+      "entity": "result",
+      "id": "5d1b6f0e-6a1f-4c55-9a4e-0b8f6f1d2c3a",
+      "data": {
+        "personId": "2f0c3c4e-7a51-4d0b-8f6e-1c2d3e4f5a6b",
+        "eventId": "333",
+        "roundId": "333-r1",
+        "removed": false,
+        "removedAt": null,
+        "removedById": null,
+        "removedReason": null,
+        "removedByRulingOfId": null,
+        "doubleChecked": false,
+        "doubleCheckedAt": null,
+        "doubleCheckedById": null,
+        "attempts": [
+          {
+            "id": "0a6e1f2b-3c4d-4e5f-8a6b-7c8d9e0f1a2b",
+            "number": 1,
+            "type": "standard",
+            "status": "standard",
+            "value": 1123,
+            "penalty": 0,
+            "replacedBy": null,
+            "solvedAt": "2026-03-14T11:31:40.000+01:00",
+            "judgeId": "8d3e5f7a-9b1c-4d2e-8f4a-6b8c0d2e4f6a",
+            "scramblerId": null,
+            "deviceId": "5e8c1d2a-0b3f-4a6e-9c7d-8e9f0a1b2c3d",
+            "updatedById": "1f2e3d4c-5b6a-4978-8a6b-5c4d3e2f1a0b",
+            "comment": "Timer reset once",
+            "inspectionTime": 9120,
+            "originalTime": 1123,
+            "scrambledAt": null,
+            "createdAt": "2026-03-14T11:31:40.000+01:00",
+            "updatedAt": "2026-03-14T11:33:00.000+01:00",
+            "extraGrantId": null,
+            "statusBeforeGrant": null,
+            "statusInGrant": null,
+            "replacedByInGrant": null,
+            "edits": [
+              {
+                "id": "6c7d8e9f-0a1b-4c2d-8e3f-4a5b6c7d8e9f",
+                "editedAt": "2026-03-14T11:33:00.000+01:00",
+                "editedById": "1f2e3d4c-5b6a-4978-8a6b-5c4d3e2f1a0b",
+                "comment": "Typo",
+                "value": 1132,
+                "penalty": 0,
+                "status": "standard",
+                "type": "standard",
+                "number": 1,
+                "replacedBy": null,
+                "judgeId": "8d3e5f7a-9b1c-4d2e-8f4a-6b8c0d2e4f6a",
+                "scramblerId": null,
+                "deviceId": "5e8c1d2a-0b3f-4a6e-9c7d-8e9f0a1b2c3d",
+                "attemptComment": null
+              }
+            ]
+          }
+        ],
+        "extraGrants": [],
+        "slots": [1123, null, null, null, null],
+        "best": 1123,
+        "average": null
+      }
+    },
+    {
+      "seq": 8,
+      "format": 1,
+      "at": "2026-03-14T11:45:00.000+01:00",
+      "entity": "noteworthyIncident",
+      "id": "3a4b5c6d-7e8f-4a0b-9c1d-2e3f4a5b6c7d",
+      "data": {
+        "title": "Puzzle popped",
+        "description": null,
+        "attemptId": "0a6e1f2b-3c4d-4e5f-8a6b-7c8d9e0f1a2b",
+        "resultId": "5d1b6f0e-6a1f-4c55-9a4e-0b8f6f1d2c3a",
+        "createdById": "1f2e3d4c-5b6a-4978-8a6b-5c4d3e2f1a0b",
+        "createdAt": "2026-03-14T11:45:00.000+01:00",
+        "updatedAt": "2026-03-14T11:45:00.000+01:00"
+      }
+    },
+    {
+      "seq": 9,
+      "format": 1,
+      "at": "2026-03-14T11:46:00.000+01:00",
+      "entity": "warning",
+      "id": "4b5c6d7e-8f9a-4b1c-8d2e-3f4a5b6c7d8e",
+      "data": {
+        "personId": "2f0c3c4e-7a51-4d0b-8f6e-1c2d3e4f5a6b",
+        "description": "Touched the puzzle during inspection",
+        "createdById": "1f2e3d4c-5b6a-4978-8a6b-5c4d3e2f1a0b",
+        "createdAt": "2026-03-14T11:46:00.000+01:00",
+        "updatedAt": "2026-03-14T11:46:00.000+01:00"
+      }
+    },
+    {
+      "seq": 10,
+      "format": 1,
+      "at": "2026-03-14T11:47:00.000+01:00",
+      "entity": "manualIncident",
+      "id": "5c6d7e8f-9a0b-4c2d-9e3f-4a5b6c7d8e9f",
+      "data": {
+        "personId": "2f0c3c4e-7a51-4d0b-8f6e-1c2d3e4f5a6b",
+        "roundId": "333-r1",
+        "attempt": "2",
+        "description": "Stackmat display off",
+        "isNoteworthy": false,
+        "createdById": "1f2e3d4c-5b6a-4978-8a6b-5c4d3e2f1a0b",
+        "createdAt": "2026-03-14T11:47:00.000+01:00",
+        "updatedAt": "2026-03-14T11:47:00.000+01:00"
+      }
+    },
+    {
+      "seq": 11,
+      "format": 1,
+      "at": "2026-03-14T11:50:00.000+01:00",
+      "entity": "person",
+      "id": "6d7e8f9a-0b1c-4d3e-8f4a-5b6c7d8e9f0a",
+      "data": null
+    },
+    {
+      "seq": 12,
+      "format": 1,
+      "at": "2026-03-14T11:50:00.000+01:00",
+      "entity": "snapshot",
+      "id": "end",
+      "data": null
+    }
+  ]
+}
