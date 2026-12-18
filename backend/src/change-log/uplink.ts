@@ -14,6 +14,8 @@ export const MAX_BACKOFF_MS = 60_000;
 /** After an answer that needs a person or a new release */
 export const BLOCKED_RETRY_MS = 60 * 60 * 1000;
 const REQUEST_TIMEOUT_MS = 30_000;
+/** At most one snapshot for a resend request this often */
+export const RESEND_GAP_MS = 5 * 60 * 1000;
 
 export const CHANGES_PATH = '/api/venue/v1/changes';
 
@@ -40,8 +42,11 @@ export interface UplinkStore {
   setError(error: string | null): Promise<void>;
   /** Starts a new stream from a snapshot */
   startStream(): Promise<void>;
-  /** Writes a snapshot answering a resend request */
-  resend(resendId: string): Promise<void>;
+  /**
+   * Writes a snapshot answering a resend request; false if the request was
+   * already answered
+   */
+  resend(resendId: string): Promise<boolean>;
 }
 
 export interface UplinkAuth {
@@ -187,8 +192,9 @@ export class Uplink {
   rejected = 0;
   private failures = 0;
   private retriedAuth = false;
-  /** New streams started in a row because the cloud's chain differed */
-  private divergences = 0;
+  /** When a new stream last started because the cloud's chain differed */
+  private divergedAt: number | null = null;
+  private resentAt: number | null = null;
   private maxEntries = MAX_BATCH_ENTRIES;
   private lastPostAt: number | null = null;
   private blockedUntil = 0;
@@ -330,7 +336,7 @@ export class Uplink {
       if (response.status !== 422 || code === 'GENERATION_UNSUPPORTED') {
         return this.block(
           (code && BLOCKED_MESSAGES[code]) ?? REFUSED,
-          `the cloud answered ${response.status} ${code ?? ''}`,
+          `the cloud answered ${response.status} ${code ?? ''}`.trim(),
         );
       }
     }
@@ -345,7 +351,7 @@ export class Uplink {
     const answer = parseJson(text);
     if (!isAck(answer)) {
       return this.fail(
-        "the FKMTime cloud answered in a way this FKMTime can't read",
+        "the FKMTime cloud sent an answer this version of FKMTime can't read",
         null,
       );
     }
@@ -385,10 +391,15 @@ export class Uplink {
       progressed = ack > stream.ackedSeq;
       await store.acknowledge(stream.streamId, ack, new Date(now()));
     }
-    this.divergences = 0;
     if (answer.resend) {
-      await store.resend(answer.resend.id);
-      progressed = true;
+      if (this.resentAt !== null && now() - this.resentAt < RESEND_GAP_MS) {
+        this.deps.log?.(
+          'Cloud uplink: the cloud asked for a resend again too soon',
+        );
+      } else if (await store.resend(answer.resend.id)) {
+        this.resentAt = now();
+        progressed = true;
+      }
     }
     if (batch.entries > 0 && !progressed) {
       return this.fail("the FKMTime cloud didn't take the changes", null);
@@ -399,17 +410,20 @@ export class Uplink {
   }
 
   /**
-   * Starts a new stream from a snapshot. When the cloud's chain differs again
-   * right after one, waits an hour instead, so a cloud that never agrees
-   * doesn't get a snapshot on every request.
+   * Starts a new stream from a snapshot. When the cloud's chain differed
+   * within the last hour already, waits an hour instead, so a cloud that
+   * never agrees doesn't get a snapshot on every request.
    */
   private async diverged(why: string) {
+    const { now } = this.deps;
     this.failures = 0;
-    if (this.divergences > 0) {
-      this.divergences = 0;
+    if (
+      this.divergedAt !== null &&
+      now() - this.divergedAt < BLOCKED_RETRY_MS
+    ) {
       return this.block(CHAINS_DIFFER, `${why} again`);
     }
-    this.divergences++;
+    this.divergedAt = now();
     this.deps.log?.(`Cloud uplink: ${why}; starting a new stream`);
     await this.deps.store.startStream();
     await this.setError(null);

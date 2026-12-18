@@ -12,6 +12,7 @@ import {
   buildBatch,
   HEARTBEAT_MS,
   MAX_BACKOFF_MS,
+  RESEND_GAP_MS,
   Uplink,
   UplinkRow,
   UplinkStore,
@@ -101,8 +102,10 @@ const setUp = (count = 3) => {
       writeSnapshot();
     },
     resend: async (id) => {
+      if (state.snapshots.includes(id)) return false;
       state.snapshots.push(id);
       writeSnapshot();
+      return true;
     },
   };
   const sent: Sent[] = [];
@@ -146,6 +149,7 @@ const setUp = (count = 3) => {
   });
   return {
     uplink,
+    ackAll,
     store,
     state,
     sent,
@@ -399,6 +403,43 @@ describe('Uplink', () => {
     expect(state.snapshots).toEqual([null]);
     expect(sent[1].batch).toMatchObject({ streamId: 'stream-2', fromSeq: 4 });
     expect(state.error).toContain('differs from this one');
+  });
+
+  it('stops for an hour when the chain differs again within the hour', async () => {
+    const { uplink, ackAll, state, answers, advance } = setUp(3);
+    const mismatch = {
+      status: 422,
+      body: { statusCode: 422, code: 'CHAIN_MISMATCH', message: '', ack: 0 },
+    };
+    answers.push(mismatch, ackAll, mismatch);
+    expect(await uplink.step()).toBe(0);
+    expect(await uplink.step()).toBe(0);
+    state.rows.push(...chainedRows(6).slice(5));
+    expect(await uplink.step()).toBe(BLOCKED_RETRY_MS);
+    expect(state.snapshots).toEqual([null]);
+
+    advance(BLOCKED_RETRY_MS);
+    answers.push(mismatch);
+    expect(await uplink.step()).toBe(0);
+    expect(state.snapshots).toEqual([null, null]);
+  });
+
+  it('writes at most one snapshot for resend requests every 5 minutes', async () => {
+    const { uplink, state, sent, answers, advance } = setUp(3);
+    const resend = (id: string) => ({
+      status: 200,
+      body: { ack: null, resend: { id } },
+    });
+    answers.push(resend('r-1'), resend('r-2'));
+    expect(await uplink.step()).toBe(0);
+    expect(await uplink.step()).toBe(1_000);
+    expect(state.snapshots).toEqual(['r-1']);
+
+    advance(RESEND_GAP_MS);
+    answers.push(resend('r-1'));
+    expect(await uplink.step()).toBe(2_000);
+    expect(state.snapshots).toEqual(['r-1']);
+    expect(sent).toHaveLength(3);
   });
 
   it('starts a new stream on 422 CHAIN_MISMATCH', async () => {

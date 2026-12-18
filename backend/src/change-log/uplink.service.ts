@@ -68,9 +68,17 @@ export const dbUplinkStore = (db: DbService): UplinkStore => ({
     });
   },
   resend: async (resendId) => {
-    await runInTransaction(db, ({ db: tx }) => resendSnapshot(tx, resendId), {
-      timeout: SNAPSHOT_TIMEOUT_MS,
+    const last = await db.changeLogEntry.findFirst({
+      orderBy: { seq: 'desc' },
+      select: { seq: true },
     });
+    const begin = await runInTransaction(
+      db,
+      ({ db: tx }) => resendSnapshot(tx, resendId),
+      { timeout: SNAPSHOT_TIMEOUT_MS },
+    );
+    // A snapshot written now starts after every entry there was before
+    return begin > (last?.seq ?? 0n);
   },
 });
 
