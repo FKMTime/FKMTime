@@ -53,6 +53,7 @@ const UseForMenu = ({ name, options, onSelect }: UseForMenuProps) => (
                     className="justify-between gap-6"
                 >
                     Attempt {position}
+                    {countingTime && " "}
                     {countingTime && (
                         <span className="text-xs text-muted-foreground">
                             instead of {countingTime}

@@ -127,8 +127,8 @@ describe("IncidentsLayout", () => {
             await screen.findByRole("tab", { name: "Manual 1" })
         ).toBeTruthy();
         expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual([
-            "Warnings2",
-            "Manual1",
+            "Warnings 2",
+            "Manual 1",
         ]);
     });
 

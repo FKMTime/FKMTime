@@ -49,6 +49,7 @@ const PageTabs = <T extends string>({
                 const content = (
                     <>
                         {tab.label}
+                        {tab.count !== undefined && " "}
                         {tab.count !== undefined && (
                             <span className="text-xs font-semibold text-faint">
                                 {tab.count}
