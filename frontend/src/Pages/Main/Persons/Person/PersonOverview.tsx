@@ -10,6 +10,7 @@ import {
     AttemptStatus,
     Incident,
     PersonIncidents,
+    PersonPhone,
     Result,
     Warning,
 } from "@/lib/interfaces";
@@ -17,6 +18,8 @@ import { PersonScheduleEntry, venueDay } from "@/lib/personSchedule";
 import { resultToString } from "@/lib/resultFormatters";
 import { formatCompetitionDay, formatTimeRange } from "@/lib/schedule";
 import { cn, getSubmittedAttempts, shortRoundName } from "@/lib/utils";
+
+import PersonPhones from "./PersonPhones";
 
 interface PersonOverviewProps {
     personId: string;
@@ -30,6 +33,8 @@ interface PersonOverviewProps {
     /** Null while loading or for people who can't see them */
     incidents: PersonIncidents | null;
     warnings: Warning[] | null;
+    /** Phones linked to the person; none or left out shows nothing */
+    phones?: PersonPhone[];
     now: Date;
 }
 
@@ -62,6 +67,7 @@ const PersonOverview = ({
     results,
     incidents,
     warnings,
+    phones,
     now,
 }: PersonOverviewProps) => (
     <div className="flex flex-col gap-5">
@@ -84,6 +90,7 @@ const PersonOverview = ({
                 now={now}
             />
         )}
+        {!!phones?.length && <PersonPhones phones={phones} />}
     </div>
 );
 

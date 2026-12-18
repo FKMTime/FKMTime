@@ -3,6 +3,7 @@ import { AvatarCacheService } from 'src/avatar/avatarCache.service';
 import { DbService } from 'src/db/db.service';
 import { isUnofficialEvent } from 'src/events';
 import { PersonService } from 'src/person/person.service';
+import { PhoneKeyService } from 'src/phone-key/phone-key.service';
 import { assertWcaCompetitionFound, WcaService } from 'src/wca/wca.service';
 import { avatarUrlFromWcif, wcifRoleToAttendanceRole } from 'src/wcif-helpers';
 import { Assignment, Person } from 'wcif-helpers';
@@ -15,6 +16,7 @@ type PersonSyncData = {
   registrantId: number;
   // Needed to send results to WCA Integrated Live Results (SPEC-006)
   wcaRegistrationId?: number | null;
+  wcaUserId?: number | null;
   name: string;
   wcaId: string | null;
   gender: string;
@@ -49,6 +51,7 @@ export class SyncService {
     @Inject(forwardRef(() => PersonService))
     private readonly personService: PersonService,
     private readonly avatarCacheService: AvatarCacheService,
+    private readonly phoneKeyService: PhoneKeyService,
   ) {}
 
   async updateWcif(wcaId: string, userId: string) {
@@ -83,6 +86,7 @@ export class SyncService {
         .map((person: Person) => ({
           registrantId: person.registrantId,
           wcaRegistrationId: person.registration?.wcaRegistrationId,
+          wcaUserId: person.wcaUserId,
           name: person.name,
           wcaId: person.wcaId,
           gender: person.gender,
@@ -108,6 +112,7 @@ export class SyncService {
         .map((person: Person) => ({
           registrantId: person.registrantId,
           wcaRegistrationId: person.registration?.wcaRegistrationId,
+          wcaUserId: person.wcaUserId,
           name: person.name,
           wcaId: person.wcaId,
           gender: person.gender,
@@ -275,6 +280,9 @@ export class SyncService {
     await this.competitionService
       .refreshWcaScoretakingSoftware()
       .catch(() => undefined);
+    // Not awaited: phones of people the sync added are linked in the
+    // background
+    void this.phoneKeyService.refreshQuietly();
   }
 
   async addUnofficialEventsToWcif() {

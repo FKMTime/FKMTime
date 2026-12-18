@@ -50,6 +50,8 @@ model Person {
   // The WCA registration's database id, which WCA Integrated Live Results
   // calls registration_id (SPEC-006); null for people created on site
   wcaRegistrationId Int?             @map("wca_registration_id")
+  /// The person's WCA account id from the WCIF; null for people created on site
+  wcaUserId         Int?             @map("wca_user_id")
   name              String
   wcaId             String?          @map("wca_id")
   countryIso2       String?          @map("country_iso_2")
@@ -72,8 +74,26 @@ model Person {
   scrambledEditLogs AttemptEditLog[] @relation(name: "edit_log_scrambler")
   h2hEntrants       H2hEntrant[]
   cachedAvatar      PersonAvatar?
+  phoneKeys         PhoneKey[]
 
   @@map("person")
+}
+
+/// A phone that is tapped on a station like a card, by its public key
+model PhoneKey {
+  id         String    @id @default(uuid())
+  personId   String    @map("person_id")
+  person     Person    @relation(fields: [personId], references: [id], onDelete: Cascade)
+  /// The phone id derived from the public key, in decimal like a card id
+  cardId     String    @unique @map("card_id")
+  /// Compressed P-256 public key, 33 bytes
+  publicKey  Bytes     @unique @map("public_key")
+  /// Where the key came from; "cloud" keys are replaced on every fetch
+  source     String    @default("cloud")
+  createdAt  DateTime  @default(now()) @map("created_at")
+  lastUsedAt DateTime? @map("last_used_at")
+
+  @@map("phone_key")
 }
 
 /// A copy of a person's WCA avatar thumbnail, so the live boards show it at

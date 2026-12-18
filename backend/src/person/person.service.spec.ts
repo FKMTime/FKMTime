@@ -126,6 +126,10 @@ describe('PersonService', () => {
   describe('getPersons', () => {
     const whereOf = (method: 'findMany' | 'count') =>
       (dbService.person[method] as jest.Mock).mock.calls[0][0].where;
+
+    beforeEach(() => {
+      (dbService.person.findMany as jest.Mock).mockResolvedValue([]);
+    });
     const searchCondition = {
       OR: [
         { name: { contains: 'Example', mode: 'insensitive' } },
@@ -207,6 +211,20 @@ describe('PersonService', () => {
       await service.getPersons(1, 10);
 
       expect(whereOf('findMany')).toEqual({ AND: [] });
+    });
+
+    it('says who has a phone linked', async () => {
+      (dbService.person.findMany as jest.Mock).mockResolvedValue([
+        { id: 'p1', name: 'Alex Doe', _count: { phoneKeys: 1 } },
+        { id: 'p2', name: 'Sam Roe', _count: { phoneKeys: 0 } },
+      ]);
+
+      const { data } = await service.getPersons(1, 10);
+
+      expect(data).toEqual([
+        { id: 'p1', name: 'Alex Doe', hasPhone: true },
+        { id: 'p2', name: 'Sam Roe', hasPhone: false },
+      ]);
     });
   });
 

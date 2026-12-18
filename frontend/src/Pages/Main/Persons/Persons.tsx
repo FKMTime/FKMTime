@@ -21,7 +21,7 @@ import { useLiveQuery } from "@/hooks/useLiveQuery";
 import { useIsMobile } from "@/hooks/useMobile";
 import { competitionAtom } from "@/lib/atoms";
 import { Person } from "@/lib/interfaces";
-import { isOrganizerOrDelegate } from "@/lib/permissions";
+import { isAdmin, isOrganizerOrDelegate } from "@/lib/permissions";
 import { PERSONS_PAGE_SIZE, personsPageQuery } from "@/lib/persons";
 import { LIVE_MAX_AGE } from "@/lib/queryCache";
 
@@ -32,6 +32,7 @@ import DisplayWarningsModal from "./Components/DisplayWarningsModal";
 import IssueWarningModal from "./Components/IssueWarningModal";
 import PersonsList, { PersonDialog } from "./Components/PersonsList";
 import PersonsTabs from "./Components/PersonsTabs";
+import RefreshPhonesButton from "./Components/RefreshPhonesButton";
 
 const SEARCH_DEBOUNCE_MS = 250;
 
@@ -203,6 +204,9 @@ const Persons = () => {
                         <span className="text-sm text-muted-foreground">
                             {count} {count === 1 ? "person" : "persons"}
                         </span>
+                    )}
+                    {isAdmin() && competition.useFkmTimeDevices && (
+                        <RefreshPhonesButton onRefreshed={refresh} />
                     )}
                     {isOrganizerOrDelegate() &&
                         competition.useFkmTimeDevices && (

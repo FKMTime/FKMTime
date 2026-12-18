@@ -45,6 +45,19 @@ class EnvironmentVariables {
   @IsOptional()
   @IsIn(['true', 'false'])
   STATION_TESTER_ENABLED?: string;
+
+  /** The FKMTime cloud's origin; without the three cloud settings it's off */
+  @IsOptional()
+  @IsString()
+  FKMTIME_AUTH_URL?: string;
+
+  @IsOptional()
+  @IsString()
+  FKMTIME_AUTH_CLIENT_ID?: string;
+
+  @IsOptional()
+  @IsString()
+  FKMTIME_AUTH_CLIENT_SECRET?: string;
 }
 
 export function validate(config: Record<string, unknown>) {
