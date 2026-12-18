@@ -371,6 +371,22 @@ describe("AssignCards", () => {
             expect(screen.getByText("Tap another card.")).toBeTruthy();
         });
 
+        it("asks for a card when a phone is tapped", async () => {
+            renderPage();
+            await pickStation1();
+            await pickAlex();
+
+            serverSends("cardAssignFailed", {
+                deviceId: "s1",
+                reason: "phone",
+            });
+
+            expect(
+                await screen.findByText("That was a phone, not a card.")
+            ).toBeTruthy();
+            expect(screen.getByText("Tap a card.")).toBeTruthy();
+        });
+
         it("puts the station back to timing on leaving the page", async () => {
             const { unmount } = renderPage();
             await pickStation1();
