@@ -43,7 +43,7 @@ export const resultsOfAttempts = async (
 /**
  * What deleting the people changes, read before deleting them: the people,
  * their results, staff activities and manual incidents (deleted with them),
- * the staff activities they replaced someone in, and the results with an
+ * what deleting their results changes, the staff activities they replaced someone in, and the results with an
  * attempt or edit they judged or scrambled
  */
 export const personDeletionChanges = async (
@@ -83,12 +83,19 @@ export const personDeletionChanges = async (
     where: { personId: inIds },
     select: { id: true },
   });
-  return {
-    person: personIds,
-    result: ids(results),
-    staffActivity: ids(staffActivities),
-    manualIncident: ids(manualIncidents),
-  };
+  const ownResults = await db.result.findMany({
+    where: { ...INCLUDING_REMOVED, personId: inIds },
+    select: { id: true },
+  });
+  return mergeChanges(
+    {
+      person: personIds,
+      result: ids(results),
+      staffActivity: ids(staffActivities),
+      manualIncident: ids(manualIncidents),
+    },
+    await resultDeletionChanges(db, ids(ownResults)),
+  );
 };
 
 /**
@@ -169,4 +176,53 @@ export const resultDeletionChanges = async (
     result: [...resultIds, ...ids(rulings)],
     noteworthyIncident: ids(incidents),
   };
+};
+
+type WcifRounds = {
+  events?: {
+    id: string;
+    rounds?: { id: string; format?: unknown; cutoff?: unknown }[];
+  }[];
+} | null;
+
+/** Each round's format and cutoff, which its results are read with */
+const roundRules = (
+  wcif: unknown,
+  ofEvent: (eventId: string) => boolean | undefined,
+) => {
+  const rules = new Map<string, string>();
+  for (const event of (wcif as WcifRounds)?.events ?? []) {
+    if (!ofEvent(event.id)) continue;
+    for (const round of event.rounds ?? []) {
+      rules.set(
+        round.id,
+        JSON.stringify([round.format ?? null, round.cutoff ?? null]),
+      );
+    }
+  }
+  return rules;
+};
+
+/**
+ * What replacing the WCIF changes beyond the competition: the results of
+ * each round of the given events whose format or cutoff changed, or that was
+ * added or removed, since a result's attempts and average are read with them
+ */
+export const wcifChanges = async (
+  db: Db,
+  before: unknown,
+  after: unknown,
+  ofEvent: (eventId: string) => boolean | undefined,
+): Promise<Changes> => {
+  const old = roundRules(before, ofEvent);
+  const now = roundRules(after, ofEvent);
+  const changed = [...new Set([...old.keys(), ...now.keys()])].filter(
+    (roundId) => old.get(roundId) !== now.get(roundId),
+  );
+  if (changed.length === 0) return {};
+  const results = await db.result.findMany({
+    where: { ...INCLUDING_REMOVED, roundId: { in: changed } },
+    select: { id: true },
+  });
+  return { result: ids(results) };
 };

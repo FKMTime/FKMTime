@@ -1,6 +1,10 @@
 import { forwardRef, HttpException, Inject } from '@nestjs/common';
 import { AvatarCacheService } from 'src/avatar/avatarCache.service';
-import { mergeChanges, personDeletionChanges } from 'src/change-log/cascades';
+import {
+  mergeChanges,
+  personDeletionChanges,
+  wcifChanges,
+} from 'src/change-log/cascades';
 import { Changes, logChanges } from 'src/change-log/changeLog';
 import { DbService, runInTransaction } from 'src/db/db.service';
 import { isUnofficialEvent } from 'src/events';
@@ -324,7 +328,11 @@ export class SyncService {
       },
       { timeout: 60_000 },
     );
-    await runInTransaction(this.prisma, async ({ db }) => {
+    const previousWcif = await runInTransaction(this.prisma, async ({ db }) => {
+      const previous = await db.competition.findFirst({
+        where: { wcaId },
+        select: { wcif: true },
+      });
       const competitions = await db.competition.updateManyAndReturn({
         where: { wcaId },
         data: {
@@ -335,11 +343,23 @@ export class SyncService {
         },
         select: { wcaId: true },
       });
-      await logChanges(db, {
-        competition: competitions.map((competition) => competition.wcaId),
-      });
+      await logChanges(
+        db,
+        mergeChanges(
+          {
+            competition: competitions.map((competition) => competition.wcaId),
+          },
+          await wcifChanges(
+            db,
+            previous?.wcif,
+            wcifPublic,
+            (eventId) => !isUnofficialEvent(eventId),
+          ),
+        ),
+      );
+      return previous?.wcif;
     });
-    await this.addUnofficialEventsToWcif();
+    await this.addUnofficialEventsToWcif(previousWcif);
     // A failed read keeps the last value; the sync itself has succeeded
     await this.competitionService
       .refreshWcaScoretakingSoftware()
@@ -349,24 +369,40 @@ export class SyncService {
     void this.phoneKeyService.refreshQuietly();
   }
 
-  async addUnofficialEventsToWcif() {
-    const unofficialEvents = await this.prisma.unofficialEvent.findMany();
-    const competition = await this.prisma.competition.findFirst();
-    if (!competition) {
-      throw new HttpException('Competition not found', 404);
-    }
-    const wcifPublic = JSON.parse(JSON.stringify(competition.wcif));
-    wcifPublic.events = wcifPublic.events.filter(
-      (event) => !isUnofficialEvent(event.id),
-    );
-    unofficialEvents
-      .filter((event) => isUnofficialEvent(event.eventId))
-      .forEach((event) => {
-        wcifPublic.events.push(event.wcif);
+  /**
+   * Puts the unofficial events into the stored WCIF. `previousWcif` is the
+   * WCIF before a sync replaced it, so rounds the sync only dropped and this
+   * puts back don't count as changed.
+   */
+  async addUnofficialEventsToWcif(previousWcif?: unknown) {
+    await runInTransaction(this.prisma, async ({ db }) => {
+      const unofficialEvents = await db.unofficialEvent.findMany();
+      const competition = await db.competition.findFirst();
+      if (!competition) {
+        throw new HttpException('Competition not found', 404);
+      }
+      const wcifPublic = JSON.parse(JSON.stringify(competition.wcif));
+      wcifPublic.events = wcifPublic.events.filter(
+        (event) => !isUnofficialEvent(event.id),
+      );
+      unofficialEvents
+        .filter((event) => isUnofficialEvent(event.eventId))
+        .forEach((event) => {
+          wcifPublic.events.push(event.wcif);
+        });
+      await db.competition.update({
+        where: { id: competition.id },
+        data: { wcif: wcifPublic },
       });
-    await this.prisma.competition.update({
-      where: { id: competition.id },
-      data: { wcif: wcifPublic },
+      await logChanges(
+        db,
+        await wcifChanges(
+          db,
+          previousWcif ?? competition.wcif,
+          wcifPublic,
+          isUnofficialEvent,
+        ),
+      );
     });
     this.competitionService.invalidateWcifCache();
   }

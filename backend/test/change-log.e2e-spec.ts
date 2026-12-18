@@ -274,7 +274,8 @@ describe('Change log (e2e)', () => {
     await db.cloudUplink.deleteMany();
     const last = await db.changeLogEntry.aggregate({ _max: { seq: true } });
     const service = new ChangeLogService(db);
-    await service.onApplicationBootstrap();
+    service.onApplicationBootstrap();
+    await service.started;
     service.onApplicationShutdown();
 
     const uplink = await db.cloudUplink.findUniqueOrThrow({ where: { id: 1 } });

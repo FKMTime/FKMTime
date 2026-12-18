@@ -90,6 +90,7 @@ describe('SyncService', () => {
           deleteMany: jest.fn(),
         },
         competition: {
+          findFirst: jest.fn().mockResolvedValue({ wcif }),
           updateManyAndReturn: jest
             .fn()
             .mockResolvedValue([{ wcaId: 'TestOpen2026' }]),
@@ -157,7 +158,7 @@ describe('SyncService', () => {
         person: ['person-1', 'person-2'],
       });
       expect(logChanges).toHaveBeenCalledWith(prisma, {
-        competition: ['TestOpen2026'],
+        competition: new Set(['TestOpen2026']),
       });
     });
 
@@ -200,6 +201,7 @@ describe('SyncService', () => {
           }),
           update: jest.fn().mockResolvedValue({}),
         },
+        $transaction: jest.fn(async (work) => work(prisma)),
       };
       const competitionService = { invalidateWcifCache: jest.fn() };
       const service = new SyncService(
