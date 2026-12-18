@@ -1,7 +1,8 @@
 import { forwardRef, HttpException, Inject } from '@nestjs/common';
 import { AvatarCacheService } from 'src/avatar/avatarCache.service';
+import { startStream } from 'src/change-log/changeLog';
 import { ADMIN_WCA_USER_IDS } from 'src/constants';
-import { DbService } from 'src/db/db.service';
+import { DbService, runInTransaction } from 'src/db/db.service';
 import { RecordsService } from 'src/records/records.service';
 import { SocketController } from 'src/socket/socket.controller';
 import { assertWcaCompetitionFound, WcaService } from 'src/wca/wca.service';
@@ -193,6 +194,11 @@ export class ImportService {
     });
     await this.prisma.room.createMany({
       data: rooms,
+    });
+    // The import replaces the whole competition, so the change log starts a
+    // new stream from a snapshot of it rather than logging each write
+    await runInTransaction(this.prisma, ({ db }) => startStream(db), {
+      timeout: 120_000,
     });
     await this.socketController.sendServerStatus();
     // Not awaited: the import is done, and a WCA that's slow or down only

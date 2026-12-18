@@ -9,6 +9,11 @@ import { unusedDependency } from '../test-utils/unused-dependency';
 import { LIVE_LOOKUP_TTL_MS } from '../ttl-cache';
 import { SocketService } from './socket.service';
 
+jest.mock('../change-log/changeLog', () => ({
+  ...jest.requireActual('../change-log/changeLog'),
+  logChanges: jest.fn(),
+}));
+
 describe('SocketService', () => {
   describe('handleCurrentTimeInfo', () => {
     const now = new Date('2026-03-14T10:00:00Z').getTime();
@@ -58,6 +63,7 @@ describe('SocketService', () => {
       attemptEditLog: Record<string, jest.Mock>;
       person: Record<string, jest.Mock>;
       competition: Record<string, jest.Mock>;
+      $transaction: jest.Mock;
     };
     let resultService: {
       getCumulativeSumForMultipleRounds: jest.Mock;
@@ -95,6 +101,7 @@ describe('SocketService', () => {
           update: jest.fn().mockResolvedValue({}),
         },
         competition: { findFirst: jest.fn().mockResolvedValue({ wcif }) },
+        $transaction: jest.fn((work) => work(prisma)),
       };
       resultService = {
         getCumulativeSumForMultipleRounds: jest.fn().mockResolvedValue(15000),

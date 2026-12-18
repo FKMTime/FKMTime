@@ -11,6 +11,7 @@ import {
   AttemptEditLogService,
   AttemptSnapshot,
 } from 'src/attempt-edit-log/attempt-edit-log.service';
+import { logChanges } from 'src/change-log/changeLog';
 import { CompetitionService } from 'src/competition/competition.service';
 import { DbService, runInTransaction, Tx } from 'src/db/db.service';
 import { SocketController } from 'src/socket/socket.controller';
@@ -79,7 +80,8 @@ export class H2hMatchActionsService {
    * given, between waiting for it (Extra granted) and called off (Voided),
    * with an edit log line saying why: called off when the match ends
    * before the re-race or the point no longer counts, waiting again when
-   * a reopened match plays it after all
+   * a reopened match plays it after all. Returns the results of the
+   * attempts it moved.
    */
   private async moveWaitingExtras(
     tx: Tx,
@@ -87,7 +89,7 @@ export class H2hMatchActionsService {
     change: { from: AttemptStatus; to: AttemptStatus },
     userId: string,
     why: string,
-  ) {
+  ): Promise<string[]> {
     const attempts = await tx.db.attempt.findMany({
       where: {
         status: change.from,
@@ -112,6 +114,7 @@ export class H2hMatchActionsService {
         tx,
       );
     }
+    return attempts.map((attempt) => attempt.resultId);
   }
 
   /**
@@ -301,6 +304,9 @@ export class H2hMatchActionsService {
         // The point may have decided its set: the set is open again, and
         // a next set not raced yet closes
         await this.h2hMatchService.settle(db, match.id);
+        await logChanges(db, {
+          result: [attemptA.resultId, attemptB.resultId],
+        });
         return {
           roundId: match.bracket.roundId,
           matchId: match.id,
@@ -429,7 +435,7 @@ export class H2hMatchActionsService {
       // An extra granted but not raced yet won't be: the attempts it
       // replaced stop waiting for it, so double check and the group
       // change don't wait on them
-      await this.moveWaitingExtras(
+      const voided = await this.moveWaitingExtras(
         tx,
         { set: { matchId } },
         { from: AttemptStatus.EXTRA_GIVEN, to: AttemptStatus.VOIDED },
@@ -456,6 +462,7 @@ export class H2hMatchActionsService {
         },
       });
       await resolveWalkovers(db, match.bracketId);
+      await logChanges(db, { result: voided });
       return match.bracket.roundId;
     });
     this.announce(roundId, matchId);
@@ -526,7 +533,7 @@ export class H2hMatchActionsService {
       // An extra a retirement called off is raced after all, unless its
       // point turned out to come after the end: then it stays called off.
       // (Only a retirement leaves a finished match with an extra not raced.)
-      await this.moveWaitingExtras(
+      const waiting = await this.moveWaitingExtras(
         tx,
         { set: { matchId }, afterEnd: false },
         { from: AttemptStatus.VOIDED, to: AttemptStatus.EXTRA_GIVEN },
@@ -534,6 +541,7 @@ export class H2hMatchActionsService {
         `Waiting for its extra again: ${label} was reopened`,
       );
       await resolveWalkovers(db, match.bracketId);
+      await logChanges(db, { result: waiting });
       return match.bracket.roundId;
     });
     this.announce(roundId, matchId);

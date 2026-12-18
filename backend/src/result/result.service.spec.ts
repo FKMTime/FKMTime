@@ -6,6 +6,7 @@ import { H2hMatchService } from 'src/h2h/h2hMatch.service';
 import { PersonService } from 'src/person/person.service';
 import { WcaService } from 'src/wca/wca.service';
 
+import { logChanges } from '../change-log/changeLog';
 import {
   AttemptStatus,
   AttemptType,
@@ -17,6 +18,17 @@ import { storedWcifFrom, storedWcifOf } from '../test-utils/stored-wcif';
 import { unusedDependency } from '../test-utils/unused-dependency';
 import { getFinalExtraAttempt } from './helpers';
 import { ResultService } from './result.service';
+
+jest.mock('../change-log/changeLog', () => ({
+  ...jest.requireActual('../change-log/changeLog'),
+  logChanges: jest.fn(),
+}));
+jest.mock('../change-log/cascades', () => ({
+  ...jest.requireActual('../change-log/cascades'),
+  resultDeletionChanges: jest.fn(async (_db, ids: string[]) => ({
+    result: ids,
+  })),
+}));
 
 const competitionStub = {
   requestGroupChangeCheck: jest.fn(),
@@ -363,6 +375,7 @@ describe('ResultService settling waiting extras', () => {
         }),
       },
       attempt: { update },
+      $transaction: jest.fn(async (work) => work(prisma)),
     };
     const service = new ResultService(
       prisma as unknown as DbService,
@@ -400,15 +413,20 @@ describe('ResultService settling waiting extras', () => {
       expect.any(Date),
       null,
       'No longer needed: cutoff not met',
-      undefined,
+      expect.objectContaining({ db: expect.anything() }),
     );
+    expect(logChanges).toHaveBeenCalledWith(expect.anything(), {
+      result: ['result-1'],
+    });
   });
 
   it('leaves attempts alone in a round without a cutoff', async () => {
+    (logChanges as jest.Mock).mockClear();
     const { voided, update } = await settle(null);
 
     expect(voided).toBe(0);
     expect(update).not.toHaveBeenCalled();
+    expect(logChanges).not.toHaveBeenCalled();
   });
 });
 
@@ -835,6 +853,7 @@ describe('ResultService removing a result (Regulation 9t)', () => {
           sendingResultsFrequency: 'AFTER_SOLVE',
         })),
       },
+      $transaction: jest.fn(async (work) => work(prisma)),
     };
     appGateway = { handleResultEntered: jest.fn() };
     service = new ResultService(
@@ -859,6 +878,9 @@ describe('ResultService removing a result (Regulation 9t)', () => {
 
     expect(stored.removedAt).toBeInstanceOf(Date);
     expect(stored.removedReason).toBe('Score-taking mistake');
+    expect(logChanges).toHaveBeenCalledWith(expect.anything(), {
+      result: ['result-2'],
+    });
     expect(sent).toHaveBeenCalledWith('result-2');
     expect(appGateway.handleResultEntered).toHaveBeenCalledWith('333-r2');
   });
@@ -934,6 +956,7 @@ describe('ResultService deleting a result', () => {
       delete: jest.Mock;
     };
     competition: { findFirstOrThrow: jest.Mock };
+    $transaction: jest.Mock;
   };
   let service: ResultService;
 
@@ -993,6 +1016,7 @@ describe('ResultService deleting a result', () => {
           scoretakingToken: null,
         })),
       },
+      $transaction: jest.fn(async (work) => work(prisma)),
     };
     service = new ResultService(
       prisma as unknown as DbService,
@@ -1023,6 +1047,12 @@ describe('ResultService deleting a result', () => {
     });
     expect(prisma.result.delete).toHaveBeenCalledWith({
       where: { id: 'result-1' },
+    });
+    expect(logChanges).toHaveBeenCalledWith(expect.anything(), {
+      staffActivity: ['r1-assigned', 'r1-walk-in'],
+    });
+    expect(logChanges).toHaveBeenCalledWith(expect.anything(), {
+      result: ['result-1'],
     });
   });
 });
@@ -1359,6 +1389,9 @@ describe('ResultService assigning DNS to the remaining attempts', () => {
         { resultId: 'result-2', attemptNumber: 5 },
       ]);
       expect(sendResult.mock.calls).toEqual([['result-1'], ['result-2']]);
+      expect(logChanges).toHaveBeenCalledWith(expect.anything(), {
+        result: ['result-1', 'result-2'],
+      });
       expect(results.every((r) => !r.isDoubleChecked)).toBe(true);
       expect(appGateway.handleResultEntered).toHaveBeenCalledTimes(1);
     });

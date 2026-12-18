@@ -2,9 +2,15 @@ import { HttpException, HttpStatus } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 
 import { AppGateway } from '../app.gateway';
+import { logChanges } from '../change-log/changeLog';
 import { DbService } from '../db/db.service';
 import { StaffActivityStatus, StaffRole } from '../generated/prisma/client';
 import { AttendanceService, tagsClearedBy } from './attendance.service';
+
+jest.mock('../change-log/changeLog', () => ({
+  ...jest.requireActual('../change-log/changeLog'),
+  logChanges: jest.fn(),
+}));
 
 describe('AttendanceService', () => {
   let service: AttendanceService;
@@ -12,34 +18,38 @@ describe('AttendanceService', () => {
   let appGateway: AppGateway;
 
   beforeEach(async () => {
+    jest.mocked(logChanges).mockReset();
+    const db = {
+      // Runs the work against the same mocks, as one transaction would
+      $transaction: jest.fn((work: (tx: unknown) => unknown) => work(db)),
+      staffActivity: {
+        findMany: jest.fn(),
+        findFirst: jest.fn(),
+        update: jest.fn(),
+        upsert: jest.fn(),
+        updateManyAndReturn: jest.fn(),
+      },
+      person: {
+        findMany: jest.fn(),
+        findUnique: jest.fn(),
+        findFirst: jest.fn(),
+      },
+      device: {
+        findFirst: jest.fn(),
+      },
+      room: {
+        findMany: jest.fn(),
+      },
+      competition: {
+        findFirst: jest.fn().mockResolvedValue({ defaultLocale: 'en' }),
+      },
+    };
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         AttendanceService,
         {
           provide: DbService,
-          useValue: {
-            staffActivity: {
-              findMany: jest.fn(),
-              findFirst: jest.fn(),
-              update: jest.fn(),
-              upsert: jest.fn(),
-              updateMany: jest.fn(),
-            },
-            person: {
-              findMany: jest.fn(),
-              findUnique: jest.fn(),
-              findFirst: jest.fn(),
-            },
-            device: {
-              findFirst: jest.fn(),
-            },
-            room: {
-              findMany: jest.fn(),
-            },
-            competition: {
-              findFirst: jest.fn().mockResolvedValue({ defaultLocale: 'en' }),
-            },
-          },
+          useValue: db,
         },
         {
           provide: AppGateway,
@@ -400,7 +410,7 @@ describe('AttendanceService', () => {
       } as any);
       const upsert = jest
         .spyOn(dbService.staffActivity, 'upsert')
-        .mockResolvedValue({} as any);
+        .mockResolvedValue({ id: 'activity1' } as any);
       const announce = jest
         .spyOn(appGateway, 'handleNewAttendance')
         .mockImplementation();
@@ -411,6 +421,9 @@ describe('AttendanceService', () => {
       expect(upsert.mock.invocationCallOrder[0]).toBeLessThan(
         announce.mock.invocationCallOrder[0],
       );
+      expect(logChanges).toHaveBeenCalledWith(expect.anything(), {
+        staffActivity: ['activity1'],
+      });
     });
 
     it('replies with an error for a device it does not know', async () => {
@@ -524,8 +537,8 @@ describe('AttendanceService', () => {
   describe('setNoShow', () => {
     beforeEach(() => {
       jest
-        .spyOn(dbService.staffActivity, 'updateMany')
-        .mockResolvedValue({ count: 1 });
+        .spyOn(dbService.staffActivity, 'updateManyAndReturn')
+        .mockResolvedValue([{ id: 'activity1' }] as any);
     });
 
     it("tags only staffing by default, never a competitor's row", async () => {
@@ -535,7 +548,7 @@ describe('AttendanceService', () => {
         noShow: true,
       });
 
-      expect(dbService.staffActivity.updateMany).toHaveBeenCalledWith({
+      expect(dbService.staffActivity.updateManyAndReturn).toHaveBeenCalledWith({
         where: {
           personId: 'person1',
           groupId: { in: ['333-r1-g1', '333-r1-g2'] },
@@ -543,6 +556,10 @@ describe('AttendanceService', () => {
           status: StaffActivityStatus.ABSENT,
         },
         data: { noShow: true },
+        select: { id: true },
+      });
+      expect(logChanges).toHaveBeenCalledWith(expect.anything(), {
+        staffActivity: ['activity1'],
       });
     });
 
@@ -554,7 +571,7 @@ describe('AttendanceService', () => {
         role: StaffRole.COMPETITOR,
       });
 
-      expect(dbService.staffActivity.updateMany).toHaveBeenCalledWith({
+      expect(dbService.staffActivity.updateManyAndReturn).toHaveBeenCalledWith({
         where: {
           personId: 'person1',
           groupId: { in: ['333-r1-g1'] },
@@ -562,6 +579,7 @@ describe('AttendanceService', () => {
           status: StaffActivityStatus.ABSENT,
         },
         data: { noShow: true },
+        select: { id: true },
       });
       expect(appGateway.handleNewAttendance).toHaveBeenCalledWith(
         '333-r1-g1',

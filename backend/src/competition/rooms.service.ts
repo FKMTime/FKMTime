@@ -6,7 +6,8 @@ import {
   OnModuleInit,
 } from '@nestjs/common';
 import { AppGateway } from 'src/app.gateway';
-import { DbService } from 'src/db/db.service';
+import { logChanges } from 'src/change-log/changeLog';
+import { DbService, runInTransaction } from 'src/db/db.service';
 import { DelegateGrantService } from 'src/delegate-grant/delegateGrant.service';
 import { DeviceService } from 'src/device/device.service';
 import { isFirstGroupOfDay } from 'src/device/tutorial';
@@ -56,17 +57,19 @@ export class RoomsService implements OnModuleInit {
       where: { id: { in: data.rooms.map((room) => room.id) } },
       select: { id: true, startedGroupIds: true, currentGroupIds: true },
     });
-    const transactions = data.rooms.map((room) => {
-      const startedBefore =
-        existing.find((r) => r.id === room.id)?.startedGroupIds ?? [];
-      return this.prisma.room.update({
-        where: {
-          id: room.id,
-        },
-        data: this.groupsData(room.currentGroupIds, startedBefore),
-      });
+    await runInTransaction(this.prisma, async ({ db }) => {
+      for (const room of data.rooms) {
+        const startedBefore =
+          existing.find((r) => r.id === room.id)?.startedGroupIds ?? [];
+        await db.room.update({
+          where: {
+            id: room.id,
+          },
+          data: this.groupsData(room.currentGroupIds, startedBefore),
+        });
+      }
+      await logChanges(db, { room: data.rooms.map((room) => room.id) });
     });
-    await this.prisma.$transaction(transactions);
     await this.afterGroupsChanged(data.rooms, existing);
     this.endTutorialsOnGroupStart(data.rooms, existing);
     return {
@@ -91,9 +94,13 @@ export class RoomsService implements OnModuleInit {
       select: { startedGroupIds: true },
     });
     if (!room) return false;
-    const { count } = await this.prisma.room.updateMany({
-      where: { id: roomId, currentGroupIds: { equals: fromGroupIds } },
-      data: this.groupsData(toGroupIds, room.startedGroupIds),
+    const { count } = await runInTransaction(this.prisma, async ({ db }) => {
+      const updated = await db.room.updateMany({
+        where: { id: roomId, currentGroupIds: { equals: fromGroupIds } },
+        data: this.groupsData(toGroupIds, room.startedGroupIds),
+      });
+      if (updated.count > 0) await logChanges(db, { room: [roomId] });
+      return updated;
     });
     if (count === 0) return false;
     const after = [{ id: roomId, currentGroupIds: toGroupIds }];

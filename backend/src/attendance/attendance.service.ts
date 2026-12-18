@@ -2,7 +2,8 @@ import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
 import { AppGateway } from 'src/app.gateway';
 import { personWhereCardId } from 'src/phone-key/phoneKey';
 
-import { DbService, Tx } from '../db/db.service';
+import { logChanges } from '../change-log/changeLog';
+import { DbService, runInTransaction, Tx } from '../db/db.service';
 import {
   Prisma,
   StaffActivityStatus,
@@ -160,30 +161,32 @@ export class AttendanceService {
       );
     }
 
-    const attendance = await this.prisma.staffActivity.upsert({
-      where: {
-        personId_groupId_role: {
-          groupId: groupId,
-          personId: person.id,
-          role: data.role,
-        },
-      },
-      update: {
-        status: StaffActivityStatus.PRESENT,
-        ...tagsClearedBy(StaffActivityStatus.PRESENT),
-      },
-      create: {
-        groupId: groupId,
-        person: {
-          connect: {
-            id: person.id,
+    const attendance = await this.updateLogged((db) =>
+      db.staffActivity.upsert({
+        where: {
+          personId_groupId_role: {
+            groupId: groupId,
+            personId: person.id,
+            role: data.role,
           },
         },
-        role: data.role,
-        status: StaffActivityStatus.PRESENT,
-        isAssigned: false,
-      },
-    });
+        update: {
+          status: StaffActivityStatus.PRESENT,
+          ...tagsClearedBy(StaffActivityStatus.PRESENT),
+        },
+        create: {
+          groupId: groupId,
+          person: {
+            connect: {
+              id: person.id,
+            },
+          },
+          role: data.role,
+          status: StaffActivityStatus.PRESENT,
+          isAssigned: false,
+        },
+      }),
+    );
 
     this.appGateway.handleNewAttendance(groupId, person.id);
     return attendance;
@@ -204,15 +207,17 @@ export class AttendanceService {
   }
 
   async markAsPresent(id: string) {
-    const attendance = await this.prisma.staffActivity.update({
-      where: {
-        id,
-      },
-      data: {
-        status: StaffActivityStatus.PRESENT,
-        ...tagsClearedBy(StaffActivityStatus.PRESENT),
-      },
-    });
+    const attendance = await this.updateLogged((db) =>
+      db.staffActivity.update({
+        where: {
+          id,
+        },
+        data: {
+          status: StaffActivityStatus.PRESENT,
+          ...tagsClearedBy(StaffActivityStatus.PRESENT),
+        },
+      }),
+    );
     this.appGateway.handleNewAttendance(
       attendance.groupId,
       attendance.personId,
@@ -220,13 +225,22 @@ export class AttendanceService {
     return attendance;
   }
 
+  /**
+   * Returns the staff activity written. Inside a caller's transaction, the
+   * caller logs it with its other changes.
+   */
   async markCompetitorAsPresent(
     competitorId: string,
     groupId: string,
     deviceId?: string,
     tx?: Tx,
-  ) {
-    await (tx?.db ?? this.prisma).staffActivity.upsert({
+  ): Promise<string> {
+    if (!tx) {
+      return this.inLoggedTransaction((own) =>
+        this.markCompetitorAsPresent(competitorId, groupId, deviceId, own),
+      );
+    }
+    const activity = await tx.db.staffActivity.upsert({
       where: {
         personId_groupId_role: {
           groupId: groupId,
@@ -266,15 +280,22 @@ export class AttendanceService {
       },
     });
     this.notifyAttendance(groupId, competitorId, tx);
+    return activity.id;
   }
 
+  /** Returns the staff activity written, as markCompetitorAsPresent does */
   async markJudgeAsPresent(
     judgeId: string,
     groupId: string,
     deviceId: string,
     tx?: Tx,
-  ) {
-    await (tx?.db ?? this.prisma).staffActivity.upsert({
+  ): Promise<string> {
+    if (!tx) {
+      return this.inLoggedTransaction((own) =>
+        this.markJudgeAsPresent(judgeId, groupId, deviceId, own),
+      );
+    }
+    const activity = await tx.db.staffActivity.upsert({
       where: {
         personId_groupId_role: {
           groupId: groupId,
@@ -310,6 +331,7 @@ export class AttendanceService {
       },
     });
     this.notifyAttendance(groupId, judgeId, tx);
+    return activity.id;
   }
 
   /** Inside a transaction, the panel hears of it once it commits */
@@ -317,6 +339,26 @@ export class AttendanceService {
     const notify = () => this.appGateway.handleNewAttendance(groupId, personId);
     if (tx) tx.afterCommit(notify);
     else notify();
+  }
+
+  /** Runs a write of one staff activity in a transaction that logs it */
+  private inLoggedTransaction(work: (tx: Tx) => Promise<string>) {
+    return runInTransaction(this.prisma, async (tx) => {
+      const id = await work(tx);
+      await logChanges(tx.db, { staffActivity: [id] });
+      return id;
+    });
+  }
+
+  /** Writes one staff activity and logs it */
+  private updateLogged<T extends { id: string }>(
+    write: (db: Tx['db']) => Promise<T>,
+  ) {
+    return runInTransaction(this.prisma, async ({ db }) => {
+      const activity = await write(db);
+      await logChanges(db, { staffActivity: [activity.id] });
+      return activity;
+    });
   }
 
   /** Rules and the "group happened" signal: see attendanceStatistics.ts */
@@ -481,46 +523,53 @@ export class AttendanceService {
           : 'JUDGE';
     // A failed save throws: the socket server logs it, records an internal
     // error for the device and replies with an error
-    for (const groupId of device.room.currentGroupIds) {
-      await this.prisma.staffActivity.upsert({
-        where: {
-          personId_groupId_role: {
+    await runInTransaction(this.prisma, async ({ db, afterCommit }) => {
+      const changed: string[] = [];
+      for (const groupId of device.room.currentGroupIds) {
+        const activity = await db.staffActivity.upsert({
+          where: {
+            personId_groupId_role: {
+              groupId: groupId,
+              personId: person.id,
+              role: role,
+            },
+          },
+          create: {
             groupId: groupId,
-            personId: person.id,
             role: role,
-          },
-        },
-        create: {
-          groupId: groupId,
-          role: role,
-          person: {
-            connect: {
-              id: person.id,
+            person: {
+              connect: {
+                id: person.id,
+              },
             },
-          },
-          device: {
-            connect: {
-              id: device.id,
+            device: {
+              connect: {
+                id: device.id,
+              },
             },
+            isAssigned: false,
+            status: StaffActivityStatus.PRESENT,
           },
-          isAssigned: false,
-          status: StaffActivityStatus.PRESENT,
-        },
-        update: {
-          device: {
-            connect: {
-              id: device.id,
+          update: {
+            device: {
+              connect: {
+                id: device.id,
+              },
             },
+            status: StaffActivityStatus.PRESENT,
+            noShow: false,
+            replacedBy: { disconnect: true },
           },
-          status: StaffActivityStatus.PRESENT,
-          noShow: false,
-          replacedBy: { disconnect: true },
-        },
-      });
-      // Only after the scan is saved: an open attendance page refetches
-      // as soon as it hears this, and would otherwise miss the scan
-      this.appGateway.handleNewAttendance(groupId, person.id);
-    }
+        });
+        changed.push(activity.id);
+        // Only after the scan is saved: an open attendance page refetches
+        // as soon as it hears this, and would otherwise miss the scan
+        afterCommit(() =>
+          this.appGateway.handleNewAttendance(groupId, person.id),
+        );
+      }
+      await logChanges(db, { staffActivity: changed });
+    });
     return {
       message: getTranslation(
         'attendanceConfirmed',
@@ -530,14 +579,16 @@ export class AttendanceService {
   }
 
   async updateComment(id: string, data: UpdateCommentDto) {
-    const attendance = await this.prisma.staffActivity.update({
-      where: {
-        id: id,
-      },
-      data: {
-        comment: data.comment,
-      },
-    });
+    const attendance = await this.updateLogged((db) =>
+      db.staffActivity.update({
+        where: {
+          id: id,
+        },
+        data: {
+          comment: data.comment,
+        },
+      }),
+    );
     this.appGateway.handleNewAttendance(
       attendance.groupId,
       attendance.personId,
@@ -554,23 +605,23 @@ export class AttendanceService {
     if (!attendance) {
       throw new HttpException('Attendance not found', HttpStatus.NOT_FOUND);
     }
-    if (attendance.isAssigned) {
-      await this.prisma.staffActivity.update({
-        where: {
-          id: id,
-        },
-        data: {
-          status: StaffActivityStatus.ABSENT,
-          ...tagsClearedBy(StaffActivityStatus.ABSENT),
-        },
-      });
-    } else {
-      await this.prisma.staffActivity.delete({
-        where: {
-          id: id,
-        },
-      });
-    }
+    await this.updateLogged((db) =>
+      attendance.isAssigned
+        ? db.staffActivity.update({
+            where: {
+              id: id,
+            },
+            data: {
+              status: StaffActivityStatus.ABSENT,
+              ...tagsClearedBy(StaffActivityStatus.ABSENT),
+            },
+          })
+        : db.staffActivity.delete({
+            where: {
+              id: id,
+            },
+          }),
+    );
     this.appGateway.handleNewAttendance(
       attendance.groupId,
       attendance.personId,
@@ -579,15 +630,17 @@ export class AttendanceService {
   }
 
   async markAsLate(id: string) {
-    const attendance = await this.prisma.staffActivity.update({
-      where: {
-        id: id,
-      },
-      data: {
-        status: StaffActivityStatus.LATE,
-        ...tagsClearedBy(StaffActivityStatus.LATE),
-      },
-    });
+    const attendance = await this.updateLogged((db) =>
+      db.staffActivity.update({
+        where: {
+          id: id,
+        },
+        data: {
+          status: StaffActivityStatus.LATE,
+          ...tagsClearedBy(StaffActivityStatus.LATE),
+        },
+      }),
+    );
     this.appGateway.handleNewAttendance(
       attendance.groupId,
       attendance.personId,
@@ -607,10 +660,12 @@ export class AttendanceService {
         HttpStatus.CONFLICT,
       );
     }
-    const attendance = await this.prisma.staffActivity.update({
-      where: { id },
-      data: { leftEarly },
-    });
+    const attendance = await this.updateLogged((db) =>
+      db.staffActivity.update({
+        where: { id },
+        data: { leftEarly },
+      }),
+    );
     this.appGateway.handleNewAttendance(
       attendance.groupId,
       attendance.personId,
@@ -652,41 +707,42 @@ export class AttendanceService {
           },
         })
       : null;
-    const [attendance] = await this.prisma.$transaction([
-      this.prisma.staffActivity.update({
+    const attendance = await runInTransaction(this.prisma, async ({ db }) => {
+      const updated = await db.staffActivity.update({
         where: { id },
         data: {
           status,
           ...tagsClearedBy(status),
           replacedById: data.replacedById ?? null,
         },
-      }),
+      });
+      const changed = [updated.id];
       // A replacement already marked present, or late, stays as recorded
-      ...(data.replacedById && !replacementActivity
-        ? [
-            this.prisma.staffActivity.create({
-              data: {
-                personId: data.replacedById,
-                groupId: activity.groupId,
-                role: activity.role,
-                status: StaffActivityStatus.PRESENT,
-                isAssigned: false,
-              },
-            }),
-          ]
-        : []),
-      ...(replacementActivity?.status === StaffActivityStatus.ABSENT
-        ? [
-            this.prisma.staffActivity.update({
-              where: { id: replacementActivity.id },
-              data: {
-                status: StaffActivityStatus.PRESENT,
-                ...tagsClearedBy(StaffActivityStatus.PRESENT),
-              },
-            }),
-          ]
-        : []),
-    ]);
+      if (data.replacedById && !replacementActivity) {
+        const created = await db.staffActivity.create({
+          data: {
+            personId: data.replacedById,
+            groupId: activity.groupId,
+            role: activity.role,
+            status: StaffActivityStatus.PRESENT,
+            isAssigned: false,
+          },
+        });
+        changed.push(created.id);
+      }
+      if (replacementActivity?.status === StaffActivityStatus.ABSENT) {
+        await db.staffActivity.update({
+          where: { id: replacementActivity.id },
+          data: {
+            status: StaffActivityStatus.PRESENT,
+            ...tagsClearedBy(StaffActivityStatus.PRESENT),
+          },
+        });
+        changed.push(replacementActivity.id);
+      }
+      await logChanges(db, { staffActivity: changed });
+      return updated;
+    });
     if (data.replacedById) {
       this.appGateway.handleNewAttendance(activity.groupId, data.replacedById);
     }
@@ -704,16 +760,23 @@ export class AttendanceService {
    */
   async setNoShow(data: SetNoShowDto) {
     const isCompetitor = data.role === StaffRole.COMPETITOR;
-    const { count } = await this.prisma.staffActivity.updateMany({
-      where: {
-        personId: data.personId,
-        groupId: { in: data.groupIds },
-        role: isCompetitor
-          ? StaffRole.COMPETITOR
-          : { not: StaffRole.COMPETITOR },
-        status: StaffActivityStatus.ABSENT,
-      },
-      data: { noShow: data.noShow },
+    const count = await runInTransaction(this.prisma, async ({ db }) => {
+      const updated = await db.staffActivity.updateManyAndReturn({
+        where: {
+          personId: data.personId,
+          groupId: { in: data.groupIds },
+          role: isCompetitor
+            ? StaffRole.COMPETITOR
+            : { not: StaffRole.COMPETITOR },
+          status: StaffActivityStatus.ABSENT,
+        },
+        data: { noShow: data.noShow },
+        select: { id: true },
+      });
+      await logChanges(db, {
+        staffActivity: updated.map((activity) => activity.id),
+      });
+      return updated.length;
     });
     data.groupIds.forEach((groupId) =>
       this.appGateway.handleNewAttendance(groupId, data.personId),
@@ -724,16 +787,18 @@ export class AttendanceService {
   /** Puts a row back as it was, for undo */
   async restore(id: string, data: RestoreAttendanceDto) {
     await this.findActivity(id);
-    const attendance = await this.prisma.staffActivity.update({
-      where: { id },
-      data: {
-        status: data.status,
-        leftEarly: data.leftEarly,
-        noShow: data.noShow,
-        replacedById: data.replacedById ?? null,
-        ...tagsClearedBy(data.status),
-      },
-    });
+    const attendance = await this.updateLogged((db) =>
+      db.staffActivity.update({
+        where: { id },
+        data: {
+          status: data.status,
+          leftEarly: data.leftEarly,
+          noShow: data.noShow,
+          replacedById: data.replacedById ?? null,
+          ...tagsClearedBy(data.status),
+        },
+      }),
+    );
     this.appGateway.handleNewAttendance(
       attendance.groupId,
       attendance.personId,
