@@ -1,6 +1,7 @@
 import { forwardRef, Inject, Injectable } from '@nestjs/common';
 import { PersonService } from 'src/person/person.service';
 import { PersonForDeviceService } from 'src/person/personForDevice.service';
+import { PhoneProof, PhoneTapService } from 'src/phone-key/phone-tap.service';
 import { ResultFromDeviceService } from 'src/result/resultFromDevice.service';
 import { getRoundInfoFromWcif } from 'wcif-helpers';
 
@@ -62,6 +63,8 @@ export class SocketService {
     private readonly stationErrors: StationErrorService,
     @Inject(forwardRef(() => CardAssignService))
     private readonly cardAssign: CardAssignService,
+    @Inject(forwardRef(() => PhoneTapService))
+    private readonly phoneTaps: PhoneTapService,
   ) {}
 
   async enterAttempt(data: EnterAttemptDto) {
@@ -89,6 +92,12 @@ export class SocketService {
   }
 
   async createAttendance(data: CreateAttendaceDto) {
+    const rejected = await this.phoneTaps.check(
+      String(data.cardId),
+      data.espId,
+      data.phone,
+    );
+    if (rejected) return this.stationErrors.handleReply(data.espId, rejected);
     const reply = await this.attendanceService.createAttendance(data);
     return this.stationErrors.handleReply(data.espId, reply);
   }
@@ -101,7 +110,14 @@ export class SocketService {
     return await this.competitionService.getAutoSetupSettings();
   }
 
-  async getPersonInfo(cardId: string, espId: number, isCompetitor: boolean) {
+  async getPersonInfo(
+    cardId: string,
+    espId: number,
+    isCompetitor: boolean,
+    phone?: PhoneProof,
+  ) {
+    const rejected = await this.phoneTaps.check(cardId, espId, phone);
+    if (rejected) return this.stationErrors.handleReply(espId, rejected);
     const reply = await this.personForDevice.getPersonInfo(
       cardId,
       espId,

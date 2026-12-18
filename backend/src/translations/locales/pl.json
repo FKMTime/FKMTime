@@ -9,6 +9,14 @@
       "translation": "Zawodnik nie zostal znaleziony"
     },
     {
+      "key": "phoneNotLinked",
+      "translation": "Telefon nie jest powiazany"
+    },
+    {
+      "key": "phoneTapFailed",
+      "translation": "Nie udalo sie odczytac telefonu, sprobuj ponownie"
+    },
+    {
       "key": "competitionNotFound",
       "translation": "Zawody nie istnieja"
     },
@@ -331,6 +339,10 @@
     {
       "key": "invalidCard",
       "translation": "Nieprawidlowa karta"
+    },
+    {
+      "key": "phoneNotCard",
+      "translation": "To telefon, nie karta"
     }
   ]
 }

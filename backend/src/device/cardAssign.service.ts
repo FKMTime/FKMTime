@@ -12,6 +12,7 @@ import { AppGateway } from '../app.gateway';
 import { DbService } from '../db/db.service';
 import { DeviceType } from '../generated/prisma/client';
 import { PersonService } from '../person/person.service';
+import { isPhoneId } from '../phone-key/phoneKey';
 import { SocketController } from '../socket/socket.controller';
 import { getTranslation } from '../translations/translations';
 import {
@@ -460,6 +461,17 @@ export class CardAssignService implements OnModuleInit, OnModuleDestroy {
       }
       return this.error(404, t('cardModeOff'), '');
     }
+    const cardId = data.cardId == null ? '' : String(data.cardId).trim();
+    // Phone ids are looked up through the phone's key, never as a card,
+    // whether or not the station could sign it
+    if (isPhoneId(cardId)) {
+      this.appGateway.handleCardAssignEvent(
+        session.deviceId,
+        'cardAssignFailed',
+        { deviceId: session.deviceId, reason: 'phone' },
+      );
+      return this.error(400, t('phoneNotCard'), '');
+    }
     if (data.signed === false) {
       this.appGateway.handleCardAssignEvent(
         session.deviceId,
@@ -468,7 +480,6 @@ export class CardAssignService implements OnModuleInit, OnModuleDestroy {
       );
       return this.error(400, t('cardNotSigned'), '');
     }
-    const cardId = data.cardId == null ? '' : String(data.cardId).trim();
     if (!cardId) {
       return this.error(400, t('invalidCard'), '');
     }

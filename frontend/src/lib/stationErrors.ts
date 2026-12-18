@@ -24,6 +24,10 @@ const HINTS: Record<string, string> = {
     h2hNoScrambleLeft:
         "Nothing was saved: the set has no scramble left. Import more scramble sets for the round.",
     competitorNotFound: ASSIGN_CARD,
+    phoneNotLinked:
+        "The phone isn't linked to anyone here. Run a WCA sync and Refresh phones on the Persons page, or use a card.",
+    phoneTapFailed:
+        "The phone's tap couldn't be checked. Tap the phone again, or use a card.",
     judgeNotFound: ASSIGN_CARD,
     judgeIsCompetitor: "Another person has to scan their card as the judge.",
     judgeCardNotScanned: "The judge has to scan their card to enter the redo.",

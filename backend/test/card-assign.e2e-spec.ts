@@ -6,6 +6,7 @@ import * as request from 'supertest';
 
 import { Person, Role } from '../src/generated/prisma/client';
 import { createTestApp } from './helpers/app.helper';
+import { newPhone } from './helpers/fake-cloud.helper';
 import {
   connectSocketIo,
   joinRoom,
@@ -176,6 +177,27 @@ describe('card assign mode (e2e)', () => {
       .set('Authorization', `Bearer ${staffToken}`)
       .send({ personId: mira.id })
       .expect(409);
+  });
+
+  it('refuses a phone tapped as a card and keeps waiting for one', async () => {
+    const failed = waitForEvent(panel, 'cardAssignFailed');
+
+    const reply = await connector.request('AssignCard', {
+      espId: ESP.station,
+      cardId: newPhone(1).key.phoneId,
+      // A phone has nothing the station can sign
+      signed: false,
+    });
+
+    expect(reply).toMatchObject({
+      type: 'Error',
+      data: { line1: 'Phone, not a card' },
+    });
+    expect(await failed).toEqual({ deviceId: stationId, reason: 'phone' });
+    const person = await db.person.findUniqueOrThrow({
+      where: { id: tobin.id },
+    });
+    expect(person.cardId).toBeNull();
   });
 
   it("refuses a card that is someone else's and says whose", async () => {

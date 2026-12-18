@@ -49,7 +49,7 @@ interface CardAssignedEvent {
 
 interface CardAssignFailedEvent {
     deviceId: string;
-    reason: "taken" | "notSigned";
+    reason: "taken" | "notSigned" | "phone";
     otherPersonName?: string;
 }
 
@@ -243,10 +243,15 @@ const AssignCards = () => {
                           message: `This card is already assigned to ${event.otherPersonName ?? "someone else"}.`,
                           nextStep: "Tap another card.",
                       }
-                    : {
-                          message: `${scannerName} couldn't sign this card.`,
-                          nextStep: "Tap it again, or try another card.",
-                      }
+                    : event.reason === "phone"
+                      ? {
+                            message: "That was a phone, not a card.",
+                            nextStep: "Tap a card.",
+                        }
+                      : {
+                            message: `${scannerName} couldn't sign this card.`,
+                            nextStep: "Tap it again, or try another card.",
+                        }
             );
         },
         // A new connection, e.g. after a backend restart that forgot card

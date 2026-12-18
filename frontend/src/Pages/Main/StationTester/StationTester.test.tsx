@@ -1,4 +1,4 @@
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -7,6 +7,7 @@ import { assignCard, getAllPersons } from "@/lib/persons";
 import { clearQueryCache } from "@/lib/queryCache";
 import { getAllRooms } from "@/lib/rooms";
 import { sendStationPacket } from "@/lib/stationTester";
+import { createTestPhone, signTap } from "@/lib/testPhone";
 import { renderWithQueryClient } from "@/test/queryClient";
 
 import StationTester from "./StationTester";
@@ -50,6 +51,12 @@ vi.mock("@/lib/devices", async (importOriginal) => {
 vi.mock("@/lib/stationTester", async (importOriginal) => ({
     ...(await importOriginal<typeof import("@/lib/stationTester")>()),
     sendStationPacket: vi.fn(),
+}));
+
+vi.mock("@/lib/testPhone", () => ({
+    canPlayPhones: () => true,
+    createTestPhone: vi.fn(),
+    signTap: vi.fn(),
 }));
 
 const acceptedExchange = (type: string, message: string) => ({
@@ -170,5 +177,39 @@ describe("StationTester", () => {
                     .value
             ).toBe(cardId)
         );
+    });
+
+    it("taps a phone linked to the picked person", async () => {
+        const phone = {
+            privateKey: {} as CryptoKey,
+            publicKey: "02ab",
+            cardId: "9300000000000000001",
+        };
+        const proof = { publicKey: "02ab", nonce: "cd", signature: "ef" };
+        vi.mocked(createTestPhone).mockResolvedValue(phone);
+        vi.mocked(signTap).mockResolvedValue(proof);
+        const user = userEvent.setup();
+        await renderPage();
+        await user.click(screen.getByRole("tab", { name: "Tap phone" }));
+        const form = screen.getByRole("form", { name: "Tap phone" });
+
+        await user.click(within(form).getByText("Select person..."));
+        await user.click(await screen.findByText("Casey Tester"));
+        await user.click(
+            within(form).getByRole("button", { name: "Tap phone" })
+        );
+
+        await waitFor(() => expect(sendStationPacket).toHaveBeenCalled());
+        expect(createTestPhone).toHaveBeenCalledWith("p2");
+        expect(signTap).toHaveBeenCalledWith(phone, 4321);
+        expect(vi.mocked(sendStationPacket).mock.calls[0]).toEqual([
+            "PersonInfo",
+            {
+                cardId: phone.cardId,
+                espId: 4321,
+                isCompetitor: true,
+                phone: proof,
+            },
+        ]);
     });
 });

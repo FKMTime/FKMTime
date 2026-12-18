@@ -5,6 +5,7 @@ import { AttendanceModule } from '../attendance/attendance.module';
 import { CompetitionModule } from '../competition/competition.module';
 import { DeviceModule } from '../device/device.module';
 import { PersonModule } from '../person/person.module';
+import { PhoneKeyModule } from '../phone-key/phone-key.module';
 import { ResultModule } from '../result/result.module';
 import { SocketController } from './socket.controller';
 import { SocketServer } from './socket.server';
@@ -17,6 +18,7 @@ import { SocketService } from './socket.service';
     forwardRef(() => AttendanceModule),
     forwardRef(() => CompetitionModule),
     forwardRef(() => PersonModule),
+    forwardRef(() => PhoneKeyModule),
     forwardRef(() => AppModule),
   ],
   providers: [SocketServer, SocketService, SocketController],

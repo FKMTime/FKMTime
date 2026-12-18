@@ -26,12 +26,14 @@ import ConnectDeviceForm from "./Components/ConnectDeviceForm";
 import EnterAttemptForm from "./Components/EnterAttemptForm";
 import ExchangePanel from "./Components/ExchangePanel";
 import FillGroupForm from "./Components/FillGroupForm";
+import PhoneTapForm from "./Components/PhoneTapForm";
 
-type StationTesterTab = "attempt" | "card" | "connect" | "fill";
+type StationTesterTab = "attempt" | "card" | "phone" | "connect" | "fill";
 
 const TABS: { value: StationTesterTab; label: string }[] = [
     { value: "attempt", label: "Enter attempt" },
     { value: "card", label: "Scan card" },
+    { value: "phone", label: "Tap phone" },
     { value: "connect", label: "Connect device" },
     { value: "fill", label: "Fill with results" },
 ];
@@ -135,6 +137,14 @@ const StationTester = () => {
                                 persons={persons}
                                 deviceOptions={deviceOptions}
                                 getCard={getCard}
+                                onSend={handleSend}
+                                isSending={isSending}
+                            />
+                        </div>
+                        <div hidden={tab !== "phone"}>
+                            <PhoneTapForm
+                                persons={persons}
+                                deviceOptions={deviceOptions}
                                 onSend={handleSend}
                                 isSending={isSending}
                             />
