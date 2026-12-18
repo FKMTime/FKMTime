@@ -35,45 +35,27 @@
       "type": "boolean"
     },
     "removedAt": {
-      "type": [
-        "string",
-        "null"
-      ],
+      "type": ["string", "null"],
       "format": "date-time"
     },
     "removedById": {
-      "type": [
-        "string",
-        "null"
-      ]
+      "type": ["string", "null"]
     },
     "removedReason": {
-      "type": [
-        "string",
-        "null"
-      ]
+      "type": ["string", "null"]
     },
     "removedByRulingOfId": {
-      "type": [
-        "string",
-        "null"
-      ]
+      "type": ["string", "null"]
     },
     "doubleChecked": {
       "type": "boolean"
     },
     "doubleCheckedAt": {
-      "type": [
-        "string",
-        "null"
-      ],
+      "type": ["string", "null"],
       "format": "date-time"
     },
     "doubleCheckedById": {
-      "type": [
-        "string",
-        "null"
-      ]
+      "type": ["string", "null"]
     },
     "attempts": {
       "type": "array",
@@ -116,10 +98,7 @@
           },
           "type": {
             "type": "string",
-            "enum": [
-              "standard",
-              "extra"
-            ]
+            "enum": ["standard", "extra"]
           },
           "status": {
             "type": "string",
@@ -136,72 +115,39 @@
             "description": "Centiseconds"
           },
           "penalty": {
-            "type": [
-              "integer",
-              "null"
-            ],
+            "type": ["integer", "null"],
             "description": "Seconds; -1 DNF, -2 DNS"
           },
           "replacedBy": {
-            "type": [
-              "integer",
-              "null"
-            ]
+            "type": ["integer", "null"]
           },
           "solvedAt": {
-            "type": [
-              "string",
-              "null"
-            ],
+            "type": ["string", "null"],
             "format": "date-time"
           },
           "judgeId": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": ["string", "null"]
           },
           "scramblerId": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": ["string", "null"]
           },
           "deviceId": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": ["string", "null"]
           },
           "updatedById": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": ["string", "null"]
           },
           "comment": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": ["string", "null"]
           },
           "inspectionTime": {
-            "type": [
-              "integer",
-              "null"
-            ]
+            "type": ["integer", "null"]
           },
           "originalTime": {
-            "type": [
-              "integer",
-              "null"
-            ]
+            "type": ["integer", "null"]
           },
           "scrambledAt": {
-            "type": [
-              "string",
-              "null"
-            ],
+            "type": ["string", "null"],
             "format": "date-time"
           },
           "createdAt": {
@@ -213,28 +159,16 @@
             "format": "date-time"
           },
           "extraGrantId": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": ["string", "null"]
           },
           "statusBeforeGrant": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": ["string", "null"]
           },
           "statusInGrant": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": ["string", "null"]
           },
           "replacedByInGrant": {
-            "type": [
-              "integer",
-              "null"
-            ]
+            "type": ["integer", "null"]
           },
           "edits": {
             "type": "array",
@@ -267,25 +201,16 @@
                   "format": "date-time"
                 },
                 "editedById": {
-                  "type": [
-                    "string",
-                    "null"
-                  ]
+                  "type": ["string", "null"]
                 },
                 "comment": {
-                  "type": [
-                    "string",
-                    "null"
-                  ]
+                  "type": ["string", "null"]
                 },
                 "value": {
                   "type": "integer"
                 },
                 "penalty": {
-                  "type": [
-                    "integer",
-                    "null"
-                  ]
+                  "type": ["integer", "null"]
                 },
                 "status": {
                   "type": "string",
@@ -300,43 +225,25 @@
                 },
                 "type": {
                   "type": "string",
-                  "enum": [
-                    "standard",
-                    "extra"
-                  ]
+                  "enum": ["standard", "extra"]
                 },
                 "number": {
                   "type": "integer"
                 },
                 "replacedBy": {
-                  "type": [
-                    "integer",
-                    "null"
-                  ]
+                  "type": ["integer", "null"]
                 },
                 "judgeId": {
-                  "type": [
-                    "string",
-                    "null"
-                  ]
+                  "type": ["string", "null"]
                 },
                 "scramblerId": {
-                  "type": [
-                    "string",
-                    "null"
-                  ]
+                  "type": ["string", "null"]
                 },
                 "deviceId": {
-                  "type": [
-                    "string",
-                    "null"
-                  ]
+                  "type": ["string", "null"]
                 },
                 "attemptComment": {
-                  "type": [
-                    "string",
-                    "null"
-                  ]
+                  "type": ["string", "null"]
                 }
               }
             }
@@ -364,20 +271,14 @@
             "type": "boolean"
           },
           "createdById": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": ["string", "null"]
           },
           "createdAt": {
             "type": "string",
             "format": "date-time"
           },
           "restoredAt": {
-            "type": [
-              "string",
-              "null"
-            ],
+            "type": ["string", "null"],
             "format": "date-time"
           }
         }
@@ -387,25 +288,16 @@
       "type": "array",
       "description": "One per attempt of the round's format; empty for head-to-head rounds",
       "items": {
-        "type": [
-          "integer",
-          "null"
-        ],
+        "type": ["integer", "null"],
         "description": "WCA-encoded attempt result: centiseconds, -1 DNF, -2 DNS, 0 skipped; null not known yet"
       }
     },
     "best": {
-      "type": [
-        "integer",
-        "null"
-      ],
+      "type": ["integer", "null"],
       "description": "WCA-encoded attempt result: centiseconds, -1 DNF, -2 DNS, 0 skipped; null not known yet"
     },
     "average": {
-      "type": [
-        "integer",
-        "null"
-      ],
+      "type": ["integer", "null"],
       "description": "WCA-encoded attempt result: centiseconds, -1 DNF, -2 DNS, 0 skipped; null not known yet"
     }
   }

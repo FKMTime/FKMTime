@@ -3,12 +3,7 @@
   "title": "Room",
   "description": "A venue room. id: the venue's room id.",
   "type": "object",
-  "required": [
-    "name",
-    "color",
-    "currentGroupIds",
-    "startedGroupIds"
-  ],
+  "required": ["name", "color", "currentGroupIds", "startedGroupIds"],
   "properties": {
     "name": {
       "type": "string"

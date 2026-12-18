@@ -3,14 +3,7 @@
   "title": "ChangeLogEntry",
   "description": "One change: the whole record as it now stands, or data null when it is gone",
   "type": "object",
-  "required": [
-    "seq",
-    "format",
-    "at",
-    "entity",
-    "id",
-    "data"
-  ],
+  "required": ["seq", "format", "at", "entity", "id", "data"],
   "properties": {
     "seq": {
       "type": "integer",
@@ -66,10 +59,7 @@
   "$defs": {
     "CompetitionEntry": {
       "type": "object",
-      "required": [
-        "entity",
-        "data"
-      ],
+      "required": ["entity", "data"],
       "properties": {
         "entity": {
           "const": "competition"
@@ -88,10 +78,7 @@
     },
     "RoomEntry": {
       "type": "object",
-      "required": [
-        "entity",
-        "data"
-      ],
+      "required": ["entity", "data"],
       "properties": {
         "entity": {
           "const": "room"
@@ -110,10 +97,7 @@
     },
     "PersonEntry": {
       "type": "object",
-      "required": [
-        "entity",
-        "data"
-      ],
+      "required": ["entity", "data"],
       "properties": {
         "entity": {
           "const": "person"
@@ -132,10 +116,7 @@
     },
     "ResultEntry": {
       "type": "object",
-      "required": [
-        "entity",
-        "data"
-      ],
+      "required": ["entity", "data"],
       "properties": {
         "entity": {
           "const": "result"
@@ -154,10 +135,7 @@
     },
     "StaffActivityEntry": {
       "type": "object",
-      "required": [
-        "entity",
-        "data"
-      ],
+      "required": ["entity", "data"],
       "properties": {
         "entity": {
           "const": "staffActivity"
@@ -176,10 +154,7 @@
     },
     "DeviceEntry": {
       "type": "object",
-      "required": [
-        "entity",
-        "data"
-      ],
+      "required": ["entity", "data"],
       "properties": {
         "entity": {
           "const": "device"
@@ -198,10 +173,7 @@
     },
     "NoteworthyIncidentEntry": {
       "type": "object",
-      "required": [
-        "entity",
-        "data"
-      ],
+      "required": ["entity", "data"],
       "properties": {
         "entity": {
           "const": "noteworthyIncident"
@@ -220,10 +192,7 @@
     },
     "WarningEntry": {
       "type": "object",
-      "required": [
-        "entity",
-        "data"
-      ],
+      "required": ["entity", "data"],
       "properties": {
         "entity": {
           "const": "warning"
@@ -242,10 +211,7 @@
     },
     "ManualIncidentEntry": {
       "type": "object",
-      "required": [
-        "entity",
-        "data"
-      ],
+      "required": ["entity", "data"],
       "properties": {
         "entity": {
           "const": "manualIncident"
@@ -264,11 +230,7 @@
     },
     "SnapshotBeginEntry": {
       "type": "object",
-      "required": [
-        "entity",
-        "id",
-        "data"
-      ],
+      "required": ["entity", "id", "data"],
       "properties": {
         "entity": {
           "const": "snapshot"
@@ -283,11 +245,7 @@
     },
     "SnapshotEndEntry": {
       "type": "object",
-      "required": [
-        "entity",
-        "id",
-        "data"
-      ],
+      "required": ["entity", "id", "data"],
       "properties": {
         "entity": {
           "const": "snapshot"

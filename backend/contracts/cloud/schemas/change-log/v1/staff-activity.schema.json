@@ -40,12 +40,7 @@
     },
     "status": {
       "type": "string",
-      "enum": [
-        "present",
-        "absent",
-        "late",
-        "replaced"
-      ]
+      "enum": ["present", "absent", "late", "replaced"]
     },
     "leftEarly": {
       "type": "boolean"
@@ -54,22 +49,13 @@
       "type": "boolean"
     },
     "replacedById": {
-      "type": [
-        "string",
-        "null"
-      ]
+      "type": ["string", "null"]
     },
     "deviceId": {
-      "type": [
-        "string",
-        "null"
-      ]
+      "type": ["string", "null"]
     },
     "comment": {
-      "type": [
-        "string",
-        "null"
-      ]
+      "type": ["string", "null"]
     },
     "createdAt": {
       "type": "string",

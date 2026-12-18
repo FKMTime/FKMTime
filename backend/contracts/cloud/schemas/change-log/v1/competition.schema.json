@@ -3,12 +3,7 @@
   "title": "Competition",
   "description": "The competition the venue runs. id: the WCA competition id.",
   "type": "object",
-  "required": [
-    "wcaId",
-    "name",
-    "wcifFetchedAt",
-    "unofficialEvents"
-  ],
+  "required": ["wcaId", "name", "wcifFetchedAt", "unofficialEvents"],
   "properties": {
     "wcaId": {
       "type": "string"
@@ -17,10 +12,7 @@
       "type": "string"
     },
     "wcifFetchedAt": {
-      "type": [
-        "string",
-        "null"
-      ],
+      "type": ["string", "null"],
       "format": "date-time"
     },
     "unofficialEvents": {
@@ -28,9 +20,7 @@
       "description": "WCIF event objects, each round's results and scrambleSets removed",
       "items": {
         "type": "object",
-        "required": [
-          "id"
-        ],
+        "required": ["id"],
         "properties": {
           "id": {
             "type": "string"

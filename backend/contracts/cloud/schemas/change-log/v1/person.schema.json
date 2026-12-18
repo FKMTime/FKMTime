@@ -16,46 +16,28 @@
   ],
   "properties": {
     "registrantId": {
-      "type": [
-        "integer",
-        "null"
-      ]
+      "type": ["integer", "null"]
     },
     "wcaId": {
-      "type": [
-        "string",
-        "null"
-      ]
+      "type": ["string", "null"]
     },
     "wcaUserId": {
-      "type": [
-        "integer",
-        "null"
-      ]
+      "type": ["integer", "null"]
     },
     "name": {
       "type": "string"
     },
     "countryIso2": {
-      "type": [
-        "string",
-        "null"
-      ]
+      "type": ["string", "null"]
     },
     "avatarUrl": {
-      "type": [
-        "string",
-        "null"
-      ]
+      "type": ["string", "null"]
     },
     "canCompete": {
       "type": "boolean"
     },
     "checkedInAt": {
-      "type": [
-        "string",
-        "null"
-      ],
+      "type": ["string", "null"],
       "format": "date-time"
     },
     "groups": {
@@ -64,10 +46,7 @@
       "items": {
         "title": "PersonGroup",
         "type": "object",
-        "required": [
-          "groupId",
-          "assignmentCode"
-        ],
+        "required": ["groupId", "assignmentCode"],
         "properties": {
           "groupId": {
             "type": "string"

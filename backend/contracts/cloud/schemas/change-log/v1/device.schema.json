@@ -23,70 +23,37 @@
     },
     "type": {
       "type": "string",
-      "enum": [
-        "station",
-        "attendance_scrambler",
-        "attendance_runner"
-      ]
+      "enum": ["station", "attendance_scrambler", "attendance_runner"]
     },
     "roomId": {
       "type": "string"
     },
     "espId": {
-      "type": [
-        "integer",
-        "null"
-      ]
+      "type": ["integer", "null"]
     },
     "hwVersion": {
-      "type": [
-        "string",
-        "null"
-      ],
-      "enum": [
-        "v3",
-        "v4",
-        "v5",
-        null
-      ]
+      "type": ["string", "null"],
+      "enum": ["v3", "v4", "v5", null]
     },
     "firmwareVersion": {
-      "type": [
-        "string",
-        "null"
-      ]
+      "type": ["string", "null"]
     },
     "retiredAt": {
-      "type": [
-        "string",
-        "null"
-      ],
+      "type": ["string", "null"],
       "format": "date-time"
     },
     "customGroupId": {
-      "type": [
-        "string",
-        "null"
-      ]
+      "type": ["string", "null"]
     },
     "customGroupSetAt": {
-      "type": [
-        "string",
-        "null"
-      ],
+      "type": ["string", "null"],
       "format": "date-time"
     },
     "customGroupSetById": {
-      "type": [
-        "string",
-        "null"
-      ]
+      "type": ["string", "null"]
     },
     "tutorialEndsAt": {
-      "type": [
-        "string",
-        "null"
-      ],
+      "type": ["string", "null"],
       "format": "date-time"
     },
     "createdAt": {
