@@ -14,6 +14,7 @@ import { AuthModule } from './auth/auth.module';
 import { StageLeaderGuard } from './auth/guards/stageLeader.guard';
 import { SocketSessionSweepService } from './auth/socketSessionSweep.service';
 import { AvatarModule } from './avatar/avatar.module';
+import { ChangeLogModule } from './change-log/changeLog.module';
 import { CompetitionModule } from './competition/competition.module';
 import { ContestsModule } from './contests/contests.module';
 import { DbModule } from './db/db.module';
@@ -86,6 +87,7 @@ import { WcaModule } from './wca/wca.module';
     H2hModule,
     ScreenModule,
     PhoneKeyModule,
+    ChangeLogModule,
   ],
   exports: [AppGateway],
 })

@@ -100,6 +100,9 @@ export async function seedDb() {
   await prisma.scramblingDevice.deleteMany();
   await prisma.room.deleteMany();
   await prisma.unofficialEvent.deleteMany();
+  // A new database: the next start begins a new change-log stream
+  await prisma.changeLogEntry.deleteMany();
+  await prisma.cloudUplink.deleteMany();
   await prisma.user.create({
     data: {
       username: 'admin',
