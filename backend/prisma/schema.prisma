@@ -148,6 +148,8 @@ model Competition {
   mdns                            Boolean                 @default(true)
   wsUrl                           String?                 @map("ws_url")
   wcif                            Json?
+  /// When the WCIF was last fetched from the WCA: import and sync
+  wcifFetchedAt                   DateTime?               @map("wcif_fetched_at")
   scoretakingToken                String?                 @map("scoretaking_token")
   scoretakingTokenUpdatedAt       DateTime?               @map("scoretaking_token_updated_at")
   // Mirrors scoretaking_software on the WCA website; null until first read
@@ -949,4 +951,33 @@ model DelegateGrantAction {
 
   @@index([grantId, createdAt])
   @@map("delegate_grant_action")
+}
+
+/// Every change to the records the change log covers, in commit order:
+/// the whole record as it then stood, or null data once it is gone
+model ChangeLogEntry {
+  seq      BigInt   @id @default(autoincrement())
+  format   Int
+  entity   String
+  entityId String   @map("entity_id")
+  data     Json?
+  at       DateTime @default(now())
+  /// Lowercase hex SHA-256 over the previous entry's chain and this entry
+  chain    String
+
+  @@index([entity, entityId])
+  @@map("change_log_entry")
+}
+
+/// The change log's stream and how far it has been acknowledged; one row
+model CloudUplink {
+  id         Int       @id @default(1)
+  /// A UUID, made when the log starts a new stream
+  streamId   String    @map("stream_id")
+  ackedSeq   BigInt    @default(0) @map("acked_seq")
+  lastSentAt DateTime? @map("last_sent_at")
+  lastAckAt  DateTime? @map("last_ack_at")
+  lastError  String?   @map("last_error")
+
+  @@map("cloud_uplink")
 }
