@@ -184,4 +184,36 @@ describe("PersonOverview", () => {
         renderOverview({ now: new Date("2026-04-18T09:10:00Z") });
         expect(screen.getByText("Competing now")).toBeTruthy();
     });
+
+    it("lists the person's phones with when they were added and last used", () => {
+        renderOverview({
+            phones: [
+                {
+                    id: "ph1",
+                    source: "cloud",
+                    createdAt: "2026-01-10T09:00:00.000Z",
+                    lastUsedAt: "2026-04-18T10:05:00.000Z",
+                },
+                {
+                    id: "ph2",
+                    source: "cloud",
+                    createdAt: "2026-02-02T09:00:00.000Z",
+                    lastUsedAt: null,
+                },
+            ],
+        });
+        expect(screen.getByText("Phones")).toBeTruthy();
+        expect(
+            screen.getByText(/^Added 10 Jan 2026 · Last used 18 Apr/)
+        ).toBeTruthy();
+        expect(
+            screen.getByText("Added 2 Feb 2026 · Not used yet")
+        ).toBeTruthy();
+        expect(screen.queryByRole("button", { name: /remove/i })).toBeNull();
+    });
+
+    it("shows no phones section without phones", () => {
+        renderOverview();
+        expect(screen.queryByText("Phones")).toBeNull();
+    });
 });

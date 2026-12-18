@@ -85,4 +85,28 @@ describe("PersonsList", () => {
         ).toBeNull();
         expect(screen.queryByText("Card")).toBeNull();
     });
+
+    it("marks who has a phone linked when the competition uses devices", () => {
+        loginAs(["DELEGATE"]);
+        render(
+            <MemoryRouter>
+                <PersonsList
+                    persons={[
+                        { ...person, hasPhone: true },
+                        { ...person, id: "p2", name: "Ben Example" },
+                    ]}
+                    competition={competition(true)}
+                    onOpenDialog={vi.fn()}
+                />
+            </MemoryRouter>
+        );
+        expect(
+            screen.getByRole("columnheader", { name: "Phone" })
+        ).toBeTruthy();
+        const [withPhone, withoutPhone] = screen.getAllByRole("row").slice(1);
+        expect(within(withPhone).getByLabelText("Phone linked")).toBeTruthy();
+        expect(
+            within(withoutPhone).getByLabelText("Not phone linked")
+        ).toBeTruthy();
+    });
 });

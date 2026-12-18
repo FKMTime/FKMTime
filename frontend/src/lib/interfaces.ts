@@ -295,6 +295,18 @@ export interface Person {
     birthdate?: Date;
     cardId?: string;
     checkedInAt?: Date;
+    /** In the persons list: whether a phone is linked to them */
+    hasPhone?: boolean;
+    /** On one person: the phones linked to them */
+    phoneKeys?: PersonPhone[];
+}
+
+/** A phone tapped on stations like a card */
+export interface PersonPhone {
+    id: string;
+    source: string;
+    createdAt: string;
+    lastUsedAt: string | null;
 }
 
 export interface JudgeRankingEntry {

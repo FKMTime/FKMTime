@@ -1,5 +1,11 @@
 import { useAtomValue } from "jotai";
-import { CircleCheck, CircleDashed, IdCard, ShieldAlert } from "lucide-react";
+import {
+    CircleCheck,
+    CircleDashed,
+    IdCard,
+    ShieldAlert,
+    Smartphone,
+} from "lucide-react";
 import { useMemo, useState } from "react";
 import { Navigate, useParams } from "react-router-dom";
 import { getPersonFromWcif } from "wcif-helpers";
@@ -182,6 +188,11 @@ const Person = () => {
                         results={results}
                         incidents={incidents}
                         warnings={warnings}
+                        phones={
+                            competition.useFkmTimeDevices
+                                ? person.phoneKeys
+                                : undefined
+                        }
                         now={now}
                     />
                 );
@@ -285,6 +296,12 @@ const Person = () => {
                                     No card
                                 </StatusBadge>
                             ))}
+                        {canAssignCard && !!person.phoneKeys?.length && (
+                            <StatusBadge tone="success">
+                                <Smartphone />
+                                Phone linked
+                            </StatusBadge>
+                        )}
                         {!person.wcaId && (
                             <StatusBadge tone="primary">Newcomer</StatusBadge>
                         )}

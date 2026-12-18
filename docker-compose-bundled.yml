@@ -24,6 +24,11 @@ services:
       - DEVICE_LOGS_DIR=/device-logs
       # The backend's own log, for admins to read (SPEC-011)
       - BACKEND_LOGS_DIR=/backend-logs
+      # Optional: the FKMTime cloud, which phones tapped on stations come
+      # from. Without all three the backend doesn't contact it.
+      # - FKMTIME_AUTH_URL=https://cloud.example.com
+      # - FKMTIME_AUTH_CLIENT_ID=
+      # - FKMTIME_AUTH_CLIENT_SECRET=
     volumes:
       - sock:/app/sock
       - logs:/device-logs:ro

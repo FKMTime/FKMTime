@@ -70,6 +70,7 @@ export class PersonService {
       // People added on site have no registrant id, so id breaks the tie;
       // without it Postgres may order them differently on each page
       orderBy: [{ registrantId: 'asc' }, { id: 'asc' }],
+      include: { _count: { select: { phoneKeys: true } } },
     });
     const totalPersons = await this.prisma.person.count({
       where: whereParams,
@@ -96,7 +97,10 @@ export class PersonService {
       },
     });
     return {
-      data: persons,
+      data: persons.map(({ _count, ...person }) => ({
+        ...person,
+        hasPhone: _count.phoneKeys > 0,
+      })),
       count: totalPersons,
       personsWithCardAssigned,
     };
@@ -339,6 +343,10 @@ export class PersonService {
         countryIso2: true,
         gender: true,
         canCompete: true,
+        phoneKeys: {
+          select: { id: true, source: true, createdAt: true, lastUsedAt: true },
+          orderBy: { createdAt: 'asc' },
+        },
       },
     });
   }

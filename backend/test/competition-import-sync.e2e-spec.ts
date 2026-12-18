@@ -23,6 +23,7 @@ const REDIRECT_URI = 'http://localhost:5173/auth/login';
 
 interface WcifPerson {
   registrantId: number;
+  wcaUserId: number;
   name: string;
   registration?: { status: string };
   assignments: unknown[];
@@ -202,7 +203,7 @@ describe('Competition import & sync from WCA (e2e)', () => {
         await db.person.findUnique({
           where: { registrantId: sample.registrantId },
         }),
-      ).toMatchObject({ name: sample.name });
+      ).toMatchObject({ name: sample.name, wcaUserId: sample.wcaUserId });
       expect(await db.staffActivity.count()).toBe(
         accepted.reduce((sum, p) => sum + p.assignments.length, 0),
       );
@@ -225,7 +226,7 @@ describe('Competition import & sync from WCA (e2e)', () => {
       const sample = acceptedPersons()[0];
       await db.person.update({
         where: { registrantId: sample.registrantId },
-        data: { name: 'Renamed Locally' },
+        data: { name: 'Renamed Locally', wcaUserId: null },
       });
       const person = found(
         await db.person.findUnique({
@@ -253,7 +254,7 @@ describe('Competition import & sync from WCA (e2e)', () => {
         await db.person.findUnique({
           where: { registrantId: sample.registrantId },
         }),
-      ).toMatchObject({ name: sample.name });
+      ).toMatchObject({ name: sample.name, wcaUserId: sample.wcaUserId });
       expect(await db.staffActivity.count()).toBe(
         staffActivitiesBefore + deletedAssignments.count,
       );

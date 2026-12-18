@@ -139,6 +139,7 @@ export class ImportService {
           name: person.name,
           registrantId: person.registrantId,
           wcaRegistrationId: person.registration?.wcaRegistrationId ?? null,
+          wcaUserId: person.wcaUserId ?? null,
           gender: person.gender,
           countryIso2: person.countryIso2,
           avatarUrl: avatarUrlFromWcif(person),

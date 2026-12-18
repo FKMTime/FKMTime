@@ -137,6 +137,7 @@ const PersonsList = ({
                             <TableHead>Gender</TableHead>
                             <TableHead>Events</TableHead>
                             {useDevices && <TableHead>Card</TableHead>}
+                            {useDevices && <TableHead>Phone</TableHead>}
                             <TableHead>Checked in</TableHead>
                             {useDevices && <TableHead>Can compete</TableHead>}
                             <TableHead>
@@ -203,6 +204,14 @@ const PersonsList = ({
                                         />
                                     </TableCell>
                                 )}
+                                {useDevices && (
+                                    <TableCell>
+                                        <YesMark
+                                            value={person.hasPhone}
+                                            label="Phone linked"
+                                        />
+                                    </TableCell>
+                                )}
                                 <TableCell>
                                     <YesMark
                                         value={person.checkedInAt}
@@ -251,6 +260,9 @@ const PersonsList = ({
                             <p className="text-xs text-faint">
                                 {[
                                     useDevices && !person.cardId && "No card",
+                                    useDevices &&
+                                        person.hasPhone &&
+                                        "Phone linked",
                                     !person.checkedInAt && "Not checked in",
                                 ]
                                     .filter(Boolean)
