@@ -5,8 +5,10 @@ import {
   entryJson,
   firstBrokenLink,
   logChanges,
+  resendSnapshot,
   startStream,
 } from 'src/change-log/changeLog';
+import { ChangeLogService } from 'src/change-log/changeLog.service';
 import { DbService, runInTransaction } from 'src/db/db.service';
 
 import { changeLogErrors } from '../src/test-utils/change-log-schema';
@@ -62,17 +64,7 @@ describe('Change log (e2e)', () => {
     await app.close();
   });
 
-  it('starts a stream on boot', async () => {
-    const uplink = await db.cloudUplink.findUnique({ where: { id: 1 } });
-    expect(uplink).not.toBeNull();
-    const begin = await db.changeLogEntry.findFirst({
-      where: { entity: 'snapshot', entityId: 'begin' },
-    });
-    expect(begin).not.toBeNull();
-  });
-
   it('writes a snapshot of every record between begin and end', async () => {
-    const before = await db.changeLogEntry.aggregate({ _max: { seq: true } });
     const streamId = await newStream();
 
     const uplink = await db.cloudUplink.findUniqueOrThrow({ where: { id: 1 } });
@@ -81,9 +73,8 @@ describe('Change log (e2e)', () => {
       where: { seq: { gt: uplink.ackedSeq } },
       orderBy: { seq: 'asc' },
     });
-    expect(uplink.ackedSeq).toBe(before._max.seq ?? 0n);
-
     const first = found(stream[0], 'begin entry');
+    expect(first.seq).toBe(uplink.ackedSeq + 1n);
     const last = found(stream[stream.length - 1], 'end entry');
     expect([first.entity, first.entityId, first.data]).toEqual([
       'snapshot',
@@ -223,8 +214,31 @@ describe('Change log (e2e)', () => {
     ).toBe(uplink.streamId);
   });
 
-  it('starts a stream with a snapshot when a change comes first', async () => {
+  it('answers a resend with a snapshot on the same stream', async () => {
+    const before = await db.cloudUplink.findUniqueOrThrow({ where: { id: 1 } });
+    const begin = await runInTransaction(
+      db,
+      ({ db: tx }) => resendSnapshot(tx, 'resend-1'),
+      { timeout: 60_000 },
+    );
+    const after = await db.cloudUplink.findUniqueOrThrow({ where: { id: 1 } });
+    expect(after.streamId).toBe(before.streamId);
+    expect(after.ackedSeq).toBe(begin - 1n);
+    const entry = await db.changeLogEntry.findUniqueOrThrow({
+      where: { seq: begin },
+    });
+    expect([entry.entityId, entry.data]).toEqual([
+      'begin',
+      { resendId: 'resend-1' },
+    ]);
+    expect(firstBrokenLink(await entries())).toBeNull();
+  });
+
+  it('logs a change before the first stream without starting one', async () => {
     await db.cloudUplink.deleteMany();
+    const beginsBefore = await db.changeLogEntry.count({
+      where: { entity: 'snapshot' },
+    });
     const room = await db.room.create({
       data: {
         name: `${ROOM_NAME} first`,
@@ -232,18 +246,34 @@ describe('Change log (e2e)', () => {
         currentGroupIds: [],
       },
     });
-    await runInTransaction(
-      db,
-      ({ db: tx }) => logChanges(tx, { room: [room.id] }),
-      { timeout: 60_000 },
+    await runInTransaction(db, ({ db: tx }) =>
+      logChanges(tx, { room: [room.id] }),
     );
+    expect(
+      await db.changeLogEntry.count({
+        where: { entity: 'room', entityId: room.id },
+      }),
+    ).toBe(1);
+    expect(
+      await db.changeLogEntry.count({ where: { entity: 'snapshot' } }),
+    ).toBe(beginsBefore);
+    expect(await db.cloudUplink.findUnique({ where: { id: 1 } })).toBeNull();
+    expect(firstBrokenLink(await entries())).toBeNull();
+  });
+
+  it('starts the stream on boot, after any earlier entries', async () => {
+    await db.cloudUplink.deleteMany();
+    const last = await db.changeLogEntry.aggregate({ _max: { seq: true } });
+    const service = new ChangeLogService(db);
+    await service.onApplicationBootstrap();
+    service.onApplicationShutdown();
+
     const uplink = await db.cloudUplink.findUniqueOrThrow({ where: { id: 1 } });
-    const stream = await db.changeLogEntry.findMany({
-      where: { seq: { gt: uplink.ackedSeq } },
-      orderBy: { seq: 'asc' },
+    const begin = await db.changeLogEntry.findUniqueOrThrow({
+      where: { seq: uplink.ackedSeq + 1n },
     });
-    expect(stream[0]?.entityId).toBe('begin');
-    expect(stream[stream.length - 1]?.entityId).toBe('end');
-    expect(stream.some((row) => row.entityId === room.id)).toBe(true);
+    expect(begin.entityId).toBe('begin');
+    expect(begin.seq > (last._max.seq ?? 0n)).toBe(true);
+    expect(firstBrokenLink(await entries())).toBeNull();
   });
 });

@@ -269,15 +269,14 @@ const appendEntries = async (
 };
 
 /**
- * Starts a new stream: a new stream id, then a snapshot of every record,
- * between a `begin` entry (carrying the resend request it answers, if any)
- * and an `end` entry. Nothing before `begin` is sent on the new stream.
+ * Appends a snapshot of every record, between a `begin` entry (carrying the
+ * resend request it answers, if any) and an `end` entry. Returns the seq of
+ * `begin`. Call with the log's lock held.
  */
-export const startStream = async (
+const writeSnapshot = async (
   db: Db,
-  resendId: string | null = null,
-): Promise<string> => {
-  await lockLog(db);
+  resendId: string | null,
+): Promise<bigint> => {
   const records: Array<{ entity: string; id: string; data: Data }> = [
     { entity: 'snapshot', id: 'begin', data: { resendId } },
   ];
@@ -290,6 +289,16 @@ export const startStream = async (
   }
   records.push({ entity: 'snapshot', id: 'end', data: null });
   const [begin] = await appendEntries(db, records);
+  return begin;
+};
+
+/**
+ * Starts a new stream: a new stream id, sent from a snapshot of every
+ * record. Nothing before the snapshot is sent on it.
+ */
+export const startStream = async (db: Db): Promise<string> => {
+  await lockLog(db);
+  const begin = await writeSnapshot(db, null);
   const streamId = randomUUID();
   const stream = {
     streamId,
@@ -306,6 +315,26 @@ export const startStream = async (
   return streamId;
 };
 
+/**
+ * Answers a resend request on the current stream: writes a snapshot and
+ * sends from it, keeping the stream id. Returns the seq of its `begin`.
+ */
+export const resendSnapshot = async (
+  db: Db,
+  resendId: string,
+): Promise<bigint> => {
+  await lockLog(db);
+  if (!(await db.cloudUplink.findUnique({ where: { id: 1 } }))) {
+    throw new Error('No change log stream to resend on');
+  }
+  const begin = await writeSnapshot(db, resendId);
+  await db.cloudUplink.update({
+    where: { id: 1 },
+    data: { ackedSeq: begin - 1n, lastError: null },
+  });
+  return begin;
+};
+
 /** Starts the log's first stream, unless it has one */
 export const ensureStream = async (db: Db): Promise<void> => {
   await lockLog(db);
@@ -318,8 +347,8 @@ export const ensureStream = async (db: Db): Promise<void> => {
  * Writes an entry for each record in `changes` as it now stands, or with
  * null data once it is gone. Call it in the transaction that made the
  * changes, after them: it waits for every other transaction writing entries
- * to commit, then reads the records. With no stream yet it starts one, whose
- * snapshot holds the changes.
+ * to commit, then reads the records. Entries written before the first
+ * stream starts are covered by its snapshot.
  */
 export const logChanges = async (db: Db, changes: Changes): Promise<void> => {
   const requested = CHANGE_LOG_ENTITIES.flatMap((entity) => {
@@ -328,10 +357,6 @@ export const logChanges = async (db: Db, changes: Changes): Promise<void> => {
   });
   if (requested.length === 0) return;
   await lockLog(db);
-  if (!(await db.cloudUplink.findUnique({ where: { id: 1 } }))) {
-    await startStream(db);
-    return;
-  }
   const entries: Array<{ entity: string; id: string; data: Data }> = [];
   for (const { entity, ids } of requested) {
     const found = new Map(await readRecords(db, entity, ids));
