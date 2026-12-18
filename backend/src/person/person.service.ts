@@ -1,5 +1,6 @@
 import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
 import { activityName } from 'src/activityName';
+import { personWhereCardId } from 'src/phone-key/phoneKey';
 import { WcaService } from 'src/wca/wca.service';
 import { Assignment, Competition } from 'wcif-helpers';
 import { getActivityInfoFromSchedule, getPersonFromWcif } from 'wcif-helpers';
@@ -353,9 +354,7 @@ export class PersonService {
 
   async getPersonByCardId(cardId: string, tx?: Tx) {
     return (tx?.db ?? this.prisma).person.findFirst({
-      where: {
-        cardId: cardId.toString(),
-      },
+      where: personWhereCardId(cardId.toString()),
       select: {
         id: true,
         registrantId: true,
@@ -407,9 +406,7 @@ export class PersonService {
 
   async getPersonInfoWithSensitiveData(cardId: string) {
     const person = await this.prisma.person.findFirst({
-      where: {
-        cardId,
-      },
+      where: personWhereCardId(cardId),
       select: {
         id: true,
         registrantId: true,

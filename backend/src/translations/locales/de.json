@@ -9,6 +9,14 @@
       "translation": "Teilnehmer nicht gefunden"
     },
     {
+      "key": "phoneNotLinked",
+      "translation": "Telefon nicht verknuepft"
+    },
+    {
+      "key": "phoneTapFailed",
+      "translation": "Telefon nicht erkannt, bitte erneut versuchen"
+    },
+    {
       "key": "competitionNotFound",
       "translation": "Wettbewerb nicht gefunden"
     },

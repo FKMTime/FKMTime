@@ -1,4 +1,4 @@
-import { createHash, createPublicKey, ECDH, KeyObject } from 'crypto';
+import { createHash, createPublicKey, ECDH, KeyObject, verify } from 'crypto';
 
 /** A compressed P-256 public key: a 0x02/0x03 prefix and the x coordinate */
 export const COMPRESSED_P256_LENGTH = 33;
@@ -55,6 +55,58 @@ export const isValidCompressedP256 = (compressed: Uint8Array): boolean => {
   try {
     publicKeyFromCompressed(compressed);
     return true;
+  } catch {
+    return false;
+  }
+};
+
+/** Finds the person a card id belongs to, a phone's included */
+export const personWhereCardId = (cardId: string) =>
+  isPhoneId(cardId) ? { phoneKeys: { some: { cardId } } } : { cardId };
+
+/** What a phone signs for a tap: this, then the station id and the nonce */
+export const TAP_MESSAGE_PREFIX = 'FKMTime tap v1';
+export const TAP_NONCE_LENGTH = 16;
+/** r and s, 32 bytes each */
+export const TAP_SIGNATURE_LENGTH = 64;
+
+/** The bytes a phone signs when tapped on the station with this ESP id */
+export const tapMessage = (espId: number, nonce: Uint8Array): Buffer => {
+  const stationId = Buffer.alloc(4);
+  stationId.writeUInt32BE(espId >>> 0);
+  return Buffer.concat([
+    Buffer.from(TAP_MESSAGE_PREFIX, 'ascii'),
+    stationId,
+    Buffer.from(nonce),
+  ]);
+};
+
+/**
+ * Whether the signature is the phone's ECDSA P-256 / SHA-256 signature of a
+ * tap on this station with this nonce. False for anything malformed.
+ */
+export const verifyTapSignature = (
+  publicKey: Uint8Array,
+  espId: number,
+  nonce: Uint8Array,
+  signature: Uint8Array,
+): boolean => {
+  if (
+    nonce.length !== TAP_NONCE_LENGTH ||
+    signature.length !== TAP_SIGNATURE_LENGTH ||
+    !Number.isInteger(espId) ||
+    espId < 0 ||
+    espId > 0xffffffff
+  ) {
+    return false;
+  }
+  try {
+    return verify(
+      'sha256',
+      tapMessage(espId, nonce),
+      { key: publicKeyFromCompressed(publicKey), dsaEncoding: 'ieee-p1363' },
+      signature,
+    );
   } catch {
     return false;
   }

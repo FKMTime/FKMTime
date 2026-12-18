@@ -21,6 +21,8 @@ const PROBLEM_KEYS = new Set([
   'h2hWaitingForDelegate',
   'h2hNoScrambleLeft',
   'competitorNotFound',
+  'phoneNotLinked',
+  'phoneTapFailed',
   'judgeNotFound',
   'judgeIsCompetitor',
   'judgeCardNotScanned',

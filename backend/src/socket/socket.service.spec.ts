@@ -153,6 +153,7 @@ describe('SocketService', () => {
         stationSignal,
         stationErrors,
         cardAssign as never,
+        {} as never,
       );
     });
 

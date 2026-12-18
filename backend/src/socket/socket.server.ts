@@ -11,6 +11,20 @@ import { SocketService } from './socket.service';
 export const INIT_DATA_RETRY_BASE_MS = 1000;
 export const INIT_DATA_RETRY_MAX_MS = 10000;
 
+/**
+ * JSON.parse, but an integer too big for a JS number stays its exact
+ * decimal string: card ids, phone ids among them, can reach 2^64.
+ */
+export const parseStationJson = (text: string) =>
+  JSON.parse(text, (_key, value, context?: { source?: string }) =>
+    typeof value === 'number' &&
+    !Number.isSafeInteger(value) &&
+    context?.source !== undefined &&
+    /^\d+$/.test(context.source)
+      ? context.source
+      : value,
+  );
+
 export class SocketServer {
   private server: net.Server;
   private logger = new Logger('socket-server');
@@ -79,7 +93,7 @@ export class SocketServer {
         }
         let request: RequestDto<any>;
         try {
-          request = JSON.parse(packet.toString());
+          request = parseStationJson(packet.toString());
         } catch {
           this.logger.warn(`Dropped malformed packet: ${packet.toString()}`);
           continue;
@@ -347,6 +361,7 @@ export class SocketServer {
         request.data.cardId,
         request.data.espId,
         request.data.isCompetitor,
+        request.data.phone,
       );
       this.sendResponseWithTag(socket, {
         type: 'PersonInfo',

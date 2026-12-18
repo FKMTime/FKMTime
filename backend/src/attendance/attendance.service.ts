@@ -1,5 +1,6 @@
 import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
 import { AppGateway } from 'src/app.gateway';
+import { personWhereCardId } from 'src/phone-key/phoneKey';
 
 import { DbService, Tx } from '../db/db.service';
 import {
@@ -446,9 +447,7 @@ export class AttendanceService {
     }
 
     const person = await this.prisma.person.findFirst({
-      where: {
-        cardId: data.cardId.toString(),
-      },
+      where: personWhereCardId(data.cardId.toString()),
     });
 
     if (!person) {

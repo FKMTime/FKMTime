@@ -9,6 +9,14 @@
       "translation": "Competitor not found"
     },
     {
+      "key": "phoneNotLinked",
+      "translation": "Phone not linked"
+    },
+    {
+      "key": "phoneTapFailed",
+      "translation": "Phone tap failed, try again"
+    },
+    {
       "key": "competitionNotFound",
       "translation": "Competition not found"
     },

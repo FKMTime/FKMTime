@@ -2,7 +2,11 @@ import { Logger } from '@nestjs/common';
 import { EventEmitter } from 'events';
 import * as net from 'net';
 
-import { INIT_DATA_RETRY_BASE_MS, SocketServer } from './socket.server';
+import {
+  INIT_DATA_RETRY_BASE_MS,
+  parseStationJson,
+  SocketServer,
+} from './socket.server';
 import { SocketService } from './socket.service';
 
 jest.mock('../wasm/hil_processor_wasm.js', () => ({ init: jest.fn() }));
@@ -265,6 +269,22 @@ describe('SocketServer', () => {
           data: { message: 'Card taken by Tobin Ashgrove' },
         });
       });
+    });
+  });
+});
+
+describe('parseStationJson', () => {
+  it('keeps an integer too big for a number as its exact digits', () => {
+    expect(
+      parseStationJson('{"competitorId":12345678901234567890,"value":1234}'),
+    ).toEqual({ competitorId: '12345678901234567890', value: 1234 });
+  });
+
+  it('leaves safe integers, decimals and strings alone', () => {
+    expect(parseStationJson('{"a":9007199254740991,"b":1.5,"c":"7"}')).toEqual({
+      a: 9007199254740991,
+      b: 1.5,
+      c: '7',
     });
   });
 });

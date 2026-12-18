@@ -1,7 +1,16 @@
-import { HttpException, HttpStatus, Injectable, Logger } from '@nestjs/common';
+import {
+  forwardRef,
+  HttpException,
+  HttpStatus,
+  Inject,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
 import { Interval } from '@nestjs/schedule';
 import { CloudAuthService } from 'src/cloud/cloud-auth.service';
 import { DbService } from 'src/db/db.service';
+import { PersonService } from 'src/person/person.service';
 
 import { isValidCompressedP256, phoneIdFromPublicKey } from './phoneKey';
 
@@ -10,6 +19,8 @@ const CLOUD_TIMEOUT_MS = 15_000;
 export const PHONE_KEYS_REFRESH_INTERVAL_MS = 15 * 60_000;
 /** Keys fetched from the cloud; others are left alone by a fetch */
 export const CLOUD_SOURCE = 'cloud';
+/** Phones the station tester plays */
+export const TESTER_SOURCE = 'tester';
 
 /** One key as the cloud lists it */
 export interface CloudPhoneKey {
@@ -53,6 +64,8 @@ export class PhoneKeyService {
   constructor(
     private readonly prisma: DbService,
     private readonly cloudAuth: CloudAuthService,
+    @Inject(forwardRef(() => PersonService))
+    private readonly personService: PersonService,
   ) {}
 
   status() {
@@ -231,12 +244,48 @@ export class PhoneKeyService {
       });
       return { added, removed: toRemove.length, total };
     });
+    // Station lookups of phone ids go through the card cache
+    this.personService.invalidateCardCache();
     if (summary.added || summary.removed) {
       this.logger.log(
         `Phones from the cloud: ${summary.added} added, ${summary.removed} removed, ${summary.total} in all`,
       );
     }
     return summary;
+  }
+
+  /**
+   * Links a phone the station tester plays to a person, so its taps can be
+   * tried without a real phone. Returns the phone id it taps with.
+   */
+  async linkTesterPhone(personId: string, publicKeyHex: string) {
+    const publicKey = /^[0-9a-f]{66}$/i.test(publicKeyHex)
+      ? Buffer.from(publicKeyHex, 'hex')
+      : null;
+    if (!publicKey || !isValidCompressedP256(publicKey)) {
+      throw new HttpException(
+        'Not a compressed P-256 public key',
+        HttpStatus.BAD_REQUEST,
+      );
+    }
+    const person = await this.prisma.person.findUnique({
+      where: { id: personId },
+      select: { id: true },
+    });
+    if (!person) throw new NotFoundException('Person not found');
+    const cardId = phoneIdFromPublicKey(publicKey);
+    await this.prisma.phoneKey.upsert({
+      where: { publicKey: new Uint8Array(publicKey) },
+      create: {
+        personId,
+        cardId,
+        publicKey: new Uint8Array(publicKey),
+        source: TESTER_SOURCE,
+      },
+      update: { personId },
+    });
+    this.personService.invalidateCardCache();
+    return { cardId };
   }
 
   private validate(

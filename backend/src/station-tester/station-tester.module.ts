@@ -1,12 +1,13 @@
 import { Logger, Module, OnModuleInit } from '@nestjs/common';
 
 import { AuthModule } from '../auth/auth.module';
+import { PhoneKeyModule } from '../phone-key/phone-key.module';
 import { StationTesterController } from './station-tester.controller';
 import { StationTesterService } from './station-tester.service';
 import { isStationTesterEnabled } from './stationTesterEnabled.guard';
 
 @Module({
-  imports: [AuthModule],
+  imports: [AuthModule, PhoneKeyModule],
   controllers: [StationTesterController],
   providers: [StationTesterService],
 })
