@@ -80,6 +80,7 @@ export class UplinkService
   private stopped = false;
   private timer: NodeJS.Timeout | null = null;
   private wake: (() => void) | null = null;
+  private retryNow = false;
   private running: Promise<void> = Promise.resolve();
 
   constructor(
@@ -119,13 +120,29 @@ export class UplinkService
         delay = 5_000;
       }
       if (this.stopped) break;
+      if (this.retryNow) {
+        this.retryNow = false;
+        continue;
+      }
       await new Promise<void>((resolve) => {
         this.wake = resolve;
         this.timer = setTimeout(resolve, delay);
       });
+      // A retry wakes it early: the timer would keep the process up
+      if (this.timer) clearTimeout(this.timer);
       this.timer = null;
       this.wake = null;
     }
+  }
+
+  /**
+   * Sends now instead of after the backoff or an hour's stop; not when the
+   * cloud couldn't read the last batch, which would only go again as it was
+   */
+  retry() {
+    this.uplink.retry();
+    if (this.wake) this.wake();
+    else this.retryNow = true;
   }
 
   async status(): Promise<UplinkStatus> {

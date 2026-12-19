@@ -1,8 +1,19 @@
+import { useState } from "react";
+
+import { Button } from "@/Components/ui/button";
 import { useLiveQuery } from "@/hooks/useLiveQuery";
-import { CloudStatus as Status, cloudStatusQuery } from "@/lib/cloud";
+import { useToast } from "@/hooks/useToast";
+import {
+    CloudStatus as Status,
+    cloudStatusQuery,
+    invalidateCloudStatus,
+    retryCloud,
+} from "@/lib/cloud";
 import { formatClockTime } from "@/lib/time";
 
 const REFRESH_MS = 30_000;
+/** How long the server gets to send before the status is read again */
+const RETRY_REFRESH_MS = 2_000;
 
 const cloudStatusText = (status: Status) => {
     const parts = [
@@ -30,10 +41,41 @@ const CloudStatus = () => {
     const { data } = useLiveQuery(cloudStatusQuery, {
         refetchInterval: REFRESH_MS,
     });
+    const { toast } = useToast();
+    const [isRetrying, setIsRetrying] = useState(false);
     if (!data?.state) return null;
+
+    const retry = async () => {
+        setIsRetrying(true);
+        const ok = await retryCloud();
+        if (!ok) {
+            setIsRetrying(false);
+            toast({
+                title: "Could not reach the server",
+                variant: "destructive",
+            });
+            return;
+        }
+        setTimeout(() => {
+            setIsRetrying(false);
+            void invalidateCloudStatus();
+        }, RETRY_REFRESH_MS);
+    };
+
     return (
         <p className="text-[13px] text-muted-foreground">
-            {cloudStatusText(data)}
+            <span>{cloudStatusText(data)}</span>
+            {data.state === "behind" && (
+                <Button
+                    variant="link"
+                    size="sm"
+                    className="ml-1 h-auto p-0 md:h-auto"
+                    disabled={isRetrying}
+                    onClick={() => void retry()}
+                >
+                    {isRetrying ? "Sending…" : "Retry"}
+                </Button>
+            )}
         </p>
     );
 };
