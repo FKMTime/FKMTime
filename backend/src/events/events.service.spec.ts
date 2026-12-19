@@ -1,9 +1,15 @@
 import { HttpException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 
+import { logChanges } from '../change-log/changeLog';
 import { SyncService } from '../competition/sync.service';
 import { DbService } from '../db/db.service';
 import { EventsService } from './events.service';
+
+jest.mock('../change-log/changeLog', () => ({
+  ...jest.requireActual('../change-log/changeLog'),
+  logChanges: jest.fn(),
+}));
 
 describe('EventsService', () => {
   let service: EventsService;
@@ -17,6 +23,7 @@ describe('EventsService', () => {
         {
           provide: DbService,
           useValue: {
+            $transaction: jest.fn(),
             unofficialEvent: {
               findMany: jest.fn(),
               findFirst: jest.fn(),
@@ -26,6 +33,9 @@ describe('EventsService', () => {
             },
             result: {
               findFirst: jest.fn(),
+            },
+            competition: {
+              findFirst: jest.fn().mockResolvedValue({ wcaId: 'Example2026' }),
             },
           },
         },
@@ -40,6 +50,10 @@ describe('EventsService', () => {
 
     service = module.get<EventsService>(EventsService);
     dbService = module.get<DbService>(DbService);
+    (dbService.$transaction as jest.Mock).mockImplementation((work) =>
+      work(dbService),
+    );
+    (logChanges as jest.Mock).mockClear();
     syncService = module.get<SyncService>(SyncService);
   });
 
@@ -104,6 +118,10 @@ describe('EventsService', () => {
         },
       });
       expect(syncService.addUnofficialEventsToWcif).toHaveBeenCalled();
+      // The competition lists its unofficial events
+      expect(logChanges).toHaveBeenCalledWith(dbService, {
+        competition: ['Example2026'],
+      });
     });
 
     it('should throw error if unofficial event already exists', async () => {

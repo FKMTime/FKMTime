@@ -10,7 +10,8 @@ import { AppGateway } from 'src/app.gateway';
 import { isH2hRound } from 'src/h2h/h2hRound';
 import { Competition as WCIF, getActivityInfoFromSchedule } from 'wcif-helpers';
 
-import { DbService, Tx } from '../db/db.service';
+import { logChanges } from '../change-log/changeLog';
+import { DbService, runInTransaction, Tx } from '../db/db.service';
 import { DeviceType, Prisma } from '../generated/prisma/client';
 import { SocketController } from '../socket/socket.controller';
 import { LIVE_LOOKUP_TTL_MS, TtlCache } from '../ttl-cache';
@@ -59,19 +60,24 @@ export class DeviceService implements OnModuleInit {
     if (pointedAtRound.length === 0) return;
     const competition = await this.prisma.competition.findFirst();
     const wcif = competition?.wcif as unknown as WCIF | undefined;
-    for (const device of pointedAtRound) {
-      const roundId = device.customRoundId;
-      if (roundId === null) continue;
-      await this.prisma.device.update({
-        where: { id: device.id },
-        data: {
-          customRoundId: null,
-          customGroupId:
-            device.customGroupId ??
-            (wcif ? getLastGroupOfRound(roundId, wcif) : null),
-        },
-      });
-    }
+    await runInTransaction(this.prisma, async ({ db }) => {
+      const moved: string[] = [];
+      for (const device of pointedAtRound) {
+        const roundId = device.customRoundId;
+        if (roundId === null) continue;
+        await db.device.update({
+          where: { id: device.id },
+          data: {
+            customRoundId: null,
+            customGroupId:
+              device.customGroupId ??
+              (wcif ? getLastGroupOfRound(roundId, wcif) : null),
+          },
+        });
+        moved.push(device.id);
+      }
+      await logChanges(db, { device: moved });
+    });
     this.logger.log(
       `Moved ${pointedAtRound.length} station(s) pointed at a round to a group`,
     );
@@ -195,21 +201,25 @@ export class DeviceService implements OnModuleInit {
   async createDevice(data: DeviceDto) {
     let device;
     try {
-      device = await this.prisma.device.create({
-        data: {
-          name: data.name,
-          espId: data.espId,
-          signKey: data.signKey,
-          type: data.type,
-          hwVersion: data.hwVersion,
-          firmwareVersion: this.unaddedFirmwareVersions.get(data.espId),
-          room: {
-            connect: {
-              id: data.roomId,
+      device = await runInTransaction(this.prisma, async ({ db }) => {
+        const created = await db.device.create({
+          data: {
+            name: data.name,
+            espId: data.espId,
+            signKey: data.signKey,
+            type: data.type,
+            hwVersion: data.hwVersion,
+            firmwareVersion: this.unaddedFirmwareVersions.get(data.espId),
+            room: {
+              connect: {
+                id: data.roomId,
+              },
             },
           },
-        },
-        include: { room: true },
+          include: { room: true },
+        });
+        await logChanges(db, { device: [created.id] });
+        return created;
       });
     } catch (e) {
       if (e instanceof Prisma.PrismaClientKnownRequestError) {
@@ -314,19 +324,22 @@ export class DeviceService implements OnModuleInit {
 
   async updateDevice(id: string, data: DeviceDto) {
     try {
-      await this.prisma.device.update({
-        where: { id },
-        data: {
-          name: data.name,
-          espId: data.espId,
-          type: data.type,
-          hwVersion: data.hwVersion,
-          room: {
-            connect: {
-              id: data.roomId,
+      await runInTransaction(this.prisma, async ({ db }) => {
+        await db.device.update({
+          where: { id },
+          data: {
+            name: data.name,
+            espId: data.espId,
+            type: data.type,
+            hwVersion: data.hwVersion,
+            room: {
+              connect: {
+                id: data.roomId,
+              },
             },
           },
-        },
+        });
+        await logChanges(db, { device: [id] });
       });
     } catch (e) {
       if (e instanceof Prisma.PrismaClientKnownRequestError) {
@@ -383,20 +396,24 @@ export class DeviceService implements OnModuleInit {
         400,
       );
     }
-    const { count } = await this.prisma.device.updateMany({
-      where: { id: { in: deviceIds } },
-      data:
-        data.groupId === null
-          ? {
-              customGroupId: null,
-              customRoundSetAt: null,
-              customRoundSetById: null,
-            }
-          : {
-              customGroupId: data.groupId,
-              customRoundSetAt: new Date(),
-              customRoundSetById: userId,
-            },
+    const { count } = await runInTransaction(this.prisma, async ({ db }) => {
+      const updated = await db.device.updateMany({
+        where: { id: { in: deviceIds } },
+        data:
+          data.groupId === null
+            ? {
+                customGroupId: null,
+                customRoundSetAt: null,
+                customRoundSetById: null,
+              }
+            : {
+                customGroupId: data.groupId,
+                customRoundSetAt: new Date(),
+                customRoundSetById: userId,
+              },
+      });
+      await logChanges(db, { device: deviceIds });
+      return updated;
     });
     this.stationsByEspId.clear();
     this.appGateway.handleDeviceUpdated();
@@ -417,14 +434,17 @@ export class DeviceService implements OnModuleInit {
         400,
       );
     }
-    await this.prisma.device.update({
-      where: { id },
-      data: enabled
-        ? {
-            tutorialEndsAt: tutorialEndsAtFrom(Date.now()),
-            tutorialStartedById: userId,
-          }
-        : { tutorialEndsAt: null, tutorialStartedById: null },
+    await runInTransaction(this.prisma, async ({ db }) => {
+      await db.device.update({
+        where: { id },
+        data: enabled
+          ? {
+              tutorialEndsAt: tutorialEndsAtFrom(Date.now()),
+              tutorialStartedById: userId,
+            }
+          : { tutorialEndsAt: null, tutorialStartedById: null },
+      });
+      await logChanges(db, { device: [id] });
     });
     this.notifyTutorialChanged();
     return {
@@ -439,11 +459,16 @@ export class DeviceService implements OnModuleInit {
    */
   async extendTutorial(deviceId: string) {
     const now = Date.now();
-    const { count } = await this.prisma.device.updateMany({
-      where: { id: deviceId, tutorialEndsAt: { gt: new Date(now) } },
-      data: { tutorialEndsAt: tutorialEndsAtFrom(now) },
+    const extended = await runInTransaction(this.prisma, async ({ db }) => {
+      const rows = await db.device.updateManyAndReturn({
+        where: { id: deviceId, tutorialEndsAt: { gt: new Date(now) } },
+        data: { tutorialEndsAt: tutorialEndsAtFrom(now) },
+        select: { id: true },
+      });
+      await logChanges(db, { device: rows.map((row) => row.id) });
+      return rows.length;
     });
-    if (count > 0) this.notifyTutorialChanged();
+    if (extended > 0) this.notifyTutorialChanged();
   }
 
   /**
@@ -463,9 +488,13 @@ export class DeviceService implements OnModuleInit {
     });
     if (inTutorial.length === 0) return;
     if (isFirstOfDay) {
-      await this.prisma.device.updateMany({
-        where: { id: { in: inTutorial.map((s) => s.id) } },
-        data: { tutorialEndsAt: null, tutorialStartedById: null },
+      const ids = inTutorial.map((s) => s.id);
+      await runInTransaction(this.prisma, async ({ db }) => {
+        await db.device.updateMany({
+          where: { id: { in: ids } },
+          data: { tutorialEndsAt: null, tutorialStartedById: null },
+        });
+        await logChanges(db, { device: ids });
       });
       this.notifyTutorialChanged();
     }
@@ -540,11 +569,14 @@ export class DeviceService implements OnModuleInit {
       };
     }
     if (device.firmwareVersion !== data.firmwareVersion) {
-      await this.prisma.device.update({
-        where: { espId: data.espId },
-        data: {
-          firmwareVersion: data.firmwareVersion,
-        },
+      await runInTransaction(this.prisma, async ({ db }) => {
+        const updated = await db.device.update({
+          where: { espId: data.espId },
+          data: {
+            firmwareVersion: data.firmwareVersion,
+          },
+        });
+        await logChanges(db, { device: [updated.id] });
       });
       this.appGateway.handleDeviceUpdated();
     }
@@ -572,9 +604,12 @@ export class DeviceService implements OnModuleInit {
       );
     }
     try {
-      await this.prisma.device.update({
-        where: { id },
-        data: { signKey: request.signKey, retiredAt: null },
+      await runInTransaction(this.prisma, async ({ db }) => {
+        await db.device.update({
+          where: { id },
+          data: { signKey: request.signKey, retiredAt: null },
+        });
+        await logChanges(db, { device: [id] });
       });
     } catch (e) {
       if (
@@ -594,9 +629,12 @@ export class DeviceService implements OnModuleInit {
   }
 
   async restoreDevice(id: string) {
-    await this.prisma.device.update({
-      where: { id },
-      data: { retiredAt: null },
+    await runInTransaction(this.prisma, async ({ db }) => {
+      await db.device.update({
+        where: { id },
+        data: { retiredAt: null },
+      });
+      await logChanges(db, { device: [id] });
     });
     await this.notifyDevicesChanged();
     return { message: 'Device restored' };
@@ -620,21 +658,24 @@ export class DeviceService implements OnModuleInit {
       this.tutorialIncidents.forgetStation(device.espId);
       this.cardAssign.forgetStation(device.espId);
     }
-    if (hasHistory) {
-      // A retired station leaves tutorial mode (SPEC-012)
-      await this.prisma.device.update({
-        where: { id },
-        data: {
-          retiredAt: new Date(),
-          tutorialEndsAt: null,
-          tutorialStartedById: null,
-        },
-      });
-    } else {
-      await this.prisma.device.delete({
-        where: { id },
-      });
-    }
+    await runInTransaction(this.prisma, async ({ db }) => {
+      if (hasHistory) {
+        // A retired station leaves tutorial mode (SPEC-012)
+        await db.device.update({
+          where: { id },
+          data: {
+            retiredAt: new Date(),
+            tutorialEndsAt: null,
+            tutorialStartedById: null,
+          },
+        });
+      } else {
+        await db.device.delete({
+          where: { id },
+        });
+      }
+      await logChanges(db, { device: [id] });
+    });
     await this.notifyDevicesChanged();
     return {
       message: hasHistory ? 'Device retired' : 'Device deleted',

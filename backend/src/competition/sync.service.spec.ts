@@ -1,4 +1,10 @@
+import { logChanges } from '../change-log/changeLog';
 import { SyncService } from './sync.service';
+
+jest.mock('../change-log/changeLog', () => ({
+  ...jest.requireActual('../change-log/changeLog'),
+  logChanges: jest.fn(),
+}));
 
 describe('SyncService', () => {
   describe('updateWcif', () => {
@@ -69,21 +75,26 @@ describe('SyncService', () => {
         user: { findFirst: jest.fn().mockResolvedValue({ id: 'user-1' }) },
         room: {
           findMany: jest.fn().mockResolvedValue([{ name: 'Main' }]),
-          createMany: jest.fn(),
+          createManyAndReturn: jest.fn().mockResolvedValue([]),
         },
         person: {
           findMany: jest.fn().mockResolvedValue(persons),
-          createMany: jest.fn(),
+          createManyAndReturn: jest.fn().mockResolvedValue([]),
           update: jest.fn(),
           deleteMany: jest.fn(),
         },
         staffActivity: {
           findMany: jest.fn().mockResolvedValue(existingActivities),
-          createMany: jest.fn(),
+          createManyAndReturn: jest.fn().mockResolvedValue([]),
           updateMany: jest.fn(),
           deleteMany: jest.fn(),
         },
-        competition: { updateMany: jest.fn() },
+        competition: {
+          findFirst: jest.fn().mockResolvedValue({ wcif }),
+          updateManyAndReturn: jest
+            .fn()
+            .mockResolvedValue([{ wcaId: 'TestOpen2026' }]),
+        },
         $transaction: jest.fn(async (arg) =>
           typeof arg === 'function' ? arg(prisma) : Promise.all(arg),
         ),
@@ -137,9 +148,17 @@ describe('SyncService', () => {
       expect(prisma.staffActivity.deleteMany).toHaveBeenCalledWith({
         where: { id: { in: ['moved', 'last-one'] } },
       });
-      expect(prisma.staffActivity.createMany).toHaveBeenCalledWith({
+      expect(prisma.staffActivity.createManyAndReturn).toHaveBeenCalledWith({
         data: [],
         skipDuplicates: true,
+        select: { id: true, personId: true },
+      });
+      expect(logChanges).toHaveBeenCalledWith(prisma, {
+        staffActivity: ['moved', 'last-one'],
+        person: ['person-1', 'person-2'],
+      });
+      expect(logChanges).toHaveBeenCalledWith(prisma, {
+        competition: new Set(['TestOpen2026']),
       });
     });
 
@@ -182,6 +201,7 @@ describe('SyncService', () => {
           }),
           update: jest.fn().mockResolvedValue({}),
         },
+        $transaction: jest.fn(async (work) => work(prisma)),
       };
       const competitionService = { invalidateWcifCache: jest.fn() };
       const service = new SyncService(

@@ -5,7 +5,8 @@ import { WcaService } from 'src/wca/wca.service';
 import { Assignment, Competition } from 'wcif-helpers';
 import { getActivityInfoFromSchedule, getPersonFromWcif } from 'wcif-helpers';
 
-import { DbService, Tx } from '../db/db.service';
+import { logChanges } from '../change-log/changeLog';
+import { DbService, runInTransaction, Tx } from '../db/db.service';
 import { Prisma, StaffRole } from '../generated/prisma/client';
 import { LIVE_LOOKUP_TTL_MS, TtlCache } from '../ttl-cache';
 import { AddPersonDto } from './dto/addPerson.dto';
@@ -192,12 +193,15 @@ export class PersonService {
 
   async checkIn(personId: string, data: UpdatePersonDto) {
     try {
-      await this.prisma.person.update({
-        where: { id: personId },
-        data: {
-          checkedInAt: new Date(),
-          cardId: data.cardId,
-        },
+      await runInTransaction(this.prisma, async ({ db }) => {
+        await db.person.update({
+          where: { id: personId },
+          data: {
+            checkedInAt: new Date(),
+            cardId: data.cardId,
+          },
+        });
+        await logChanges(db, { person: [personId] });
       });
       this.personsByCardId.clear();
     } catch (e) {
@@ -230,12 +234,15 @@ export class PersonService {
 
   /** Reverts a check-in; also clears the card when it was assigned then */
   async undoCheckIn(personId: string, removeCard: boolean) {
-    await this.prisma.person.update({
-      where: { id: personId },
-      data: {
-        checkedInAt: null,
-        ...(removeCard ? { cardId: null } : {}),
-      },
+    await runInTransaction(this.prisma, async ({ db }) => {
+      await db.person.update({
+        where: { id: personId },
+        data: {
+          checkedInAt: null,
+          ...(removeCard ? { cardId: null } : {}),
+        },
+      });
+      await logChanges(db, { person: [personId] });
     });
     this.personsByCardId.clear();
   }
@@ -306,6 +313,7 @@ export class PersonService {
     }
     const cardId = data.cardId ? data.cardId.toString() : null;
     try {
+      // Card ids stay out of the change log, so this is not logged
       await this.prisma.person.update({
         where: { id },
         data: {
@@ -390,15 +398,19 @@ export class PersonService {
         400,
       );
     }
-    const person = await this.prisma.person.create({
-      data: {
-        name: data.name,
-        wcaId: data.wcaId,
-        countryIso2: data.countryIso2,
-        cardId: data.cardId || null,
-        canCompete: data.canCompete,
-        gender: data.gender,
-      },
+    const person = await runInTransaction(this.prisma, async ({ db }) => {
+      const created = await db.person.create({
+        data: {
+          name: data.name,
+          wcaId: data.wcaId,
+          countryIso2: data.countryIso2,
+          cardId: data.cardId || null,
+          canCompete: data.canCompete,
+          gender: data.gender,
+        },
+      });
+      await logChanges(db, { person: [created.id] });
+      return created;
     });
     this.personsByCardId.clear();
     return person;
@@ -500,13 +512,19 @@ export class PersonService {
         response.statusCode || 500,
       );
     }
-    await this.prisma.staffActivity.create({
-      data: {
-        personId,
-        groupId,
-        role: StaffRole.COMPETITOR,
-        isAssigned: true,
-      },
+    await runInTransaction(this.prisma, async ({ db }) => {
+      const created = await db.staffActivity.create({
+        data: {
+          personId,
+          groupId,
+          role: StaffRole.COMPETITOR,
+          isAssigned: true,
+        },
+      });
+      await logChanges(db, {
+        staffActivity: [created.id],
+        person: [personId],
+      });
     });
     return { message: `Put in ${activityName(groupId)}` };
   }
@@ -615,35 +633,46 @@ export class PersonService {
       user.wcaAccessToken,
     );
     if (response.statusCode === 200) {
-      await this.prisma.staffActivity.deleteMany({
-        where: {
+      await runInTransaction(this.prisma, async ({ db }) => {
+        const overlapping = {
           personId: currentGroup.personId,
           groupId: data.newGroupId,
           role: { not: StaffRole.COMPETITOR },
-        },
+        };
+        const deleted = await db.staffActivity.findMany({
+          where: overlapping,
+          select: { id: true },
+        });
+        await db.staffActivity.deleteMany({ where: overlapping });
+        const changed = [currentGroup.id, ...deleted.map((row) => row.id)];
+        if (targetRow && targetRow.id !== currentGroup.id) {
+          // They already have a row in the new group (a walk-in). Keep that
+          // one, since it holds the attendance taken in that group, mark it
+          // assigned, and drop the moved row: (person, group, role) is unique.
+          await db.staffActivity.update({
+            where: { id: targetRow.id },
+            data: { isAssigned: true },
+          });
+          await db.staffActivity.delete({
+            where: { id: currentGroup.id },
+          });
+          changed.push(targetRow.id);
+        } else {
+          await db.staffActivity.update({
+            where: {
+              id: currentGroup.id,
+            },
+            data: {
+              groupId: data.newGroupId,
+              isAssigned: true,
+            },
+          });
+        }
+        await logChanges(db, {
+          staffActivity: changed,
+          person: [currentGroup.personId],
+        });
       });
-      if (targetRow && targetRow.id !== currentGroup.id) {
-        // They already have a row in the new group (a walk-in). Keep that
-        // one, since it holds the attendance taken in that group, mark it
-        // assigned, and drop the moved row: (person, group, role) is unique.
-        await this.prisma.staffActivity.update({
-          where: { id: targetRow.id },
-          data: { isAssigned: true },
-        });
-        await this.prisma.staffActivity.delete({
-          where: { id: currentGroup.id },
-        });
-      } else {
-        await this.prisma.staffActivity.update({
-          where: {
-            id: currentGroup.id,
-          },
-          data: {
-            groupId: data.newGroupId,
-            isAssigned: true,
-          },
-        });
-      }
       return {
         message: 'Successfully moved the competitor to another group',
       };

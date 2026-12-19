@@ -14,6 +14,7 @@ import { AuthModule } from './auth/auth.module';
 import { StageLeaderGuard } from './auth/guards/stageLeader.guard';
 import { SocketSessionSweepService } from './auth/socketSessionSweep.service';
 import { AvatarModule } from './avatar/avatar.module';
+import { ChangeLogModule } from './change-log/changeLog.module';
 import { CompetitionModule } from './competition/competition.module';
 import { ContestsModule } from './contests/contests.module';
 import { DbModule } from './db/db.module';
@@ -58,6 +59,7 @@ import { WcaModule } from './wca/wca.module';
       isGlobal: true,
     }),
     DbModule,
+    ChangeLogModule,
     ScheduleModule.forRoot(),
     ThrottlerModule.forRoot([{ ttl: 60000, limit: 10 }]),
     AuthModule,

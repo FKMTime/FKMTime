@@ -17,16 +17,19 @@ export class ChangeLogService
 {
   private readonly logger = new Logger(ChangeLogService.name);
   private retry: NodeJS.Timeout | null = null;
+  /** Settles once the first attempt to start the log has finished */
+  started: Promise<void> = Promise.resolve();
 
   constructor(private readonly prisma: DbService) {}
 
   /**
    * Starts the log with a snapshot of everything on the first boot, in its
-   * own transaction. A failure doesn't stop the server or any write: it is
-   * tried again every minute until it succeeds.
+   * own transaction, without holding up the server's start. A failure
+   * doesn't stop the server or any write: it is tried again every minute
+   * until it succeeds.
    */
-  async onApplicationBootstrap() {
-    await this.startLog();
+  onApplicationBootstrap() {
+    this.started = this.startLog();
   }
 
   onApplicationShutdown() {

@@ -1,6 +1,12 @@
 import { forwardRef, HttpException, Inject } from '@nestjs/common';
 import { AvatarCacheService } from 'src/avatar/avatarCache.service';
-import { DbService } from 'src/db/db.service';
+import {
+  mergeChanges,
+  personDeletionChanges,
+  wcifChanges,
+} from 'src/change-log/cascades';
+import { Changes, logChanges } from 'src/change-log/changeLog';
+import { DbService, runInTransaction } from 'src/db/db.service';
 import { isUnofficialEvent } from 'src/events';
 import { PersonService } from 'src/person/person.service';
 import { PhoneKeyService } from 'src/phone-key/phone-key.service';
@@ -135,9 +141,13 @@ export class SyncService {
       }
     }
 
-    await this.prisma.room.createMany({
-      data: rooms,
-      skipDuplicates: true,
+    await runInTransaction(this.prisma, async ({ db }) => {
+      const createdRooms = await db.room.createManyAndReturn({
+        data: rooms,
+        skipDuplicates: true,
+        select: { id: true },
+      });
+      await logChanges(db, { room: createdRooms.map((room) => room.id) });
     });
 
     // Persons first: assignments below need every new person's id. Only new
@@ -156,20 +166,41 @@ export class SyncService {
       const existing = existingPersons.get(person.registrantId);
       return existing && hasPersonChanged(existing, person);
     });
-    await this.prisma.$transaction(
-      async (tx) => {
-        await tx.person.createMany({
+    await runInTransaction(
+      this.prisma,
+      async ({ db }) => {
+        const createdPersons = await db.person.createManyAndReturn({
           data: personsToCreate,
           skipDuplicates: true,
+          select: { id: true },
         });
+        const changedPersonIds = createdPersons.map((person) => person.id);
         for (const { registrantId, ...data } of personsToUpdate) {
-          await tx.person.update({ where: { registrantId }, data });
+          const person = await db.person.update({
+            where: { registrantId },
+            data,
+            select: { id: true },
+          });
+          changedPersonIds.push(person.id);
         }
+        let deletion: Changes = {};
         if (removedRegistrantIds.length > 0) {
-          await tx.person.deleteMany({
+          const removedPersons = await db.person.findMany({
+            where: { registrantId: { in: removedRegistrantIds } },
+            select: { id: true },
+          });
+          deletion = await personDeletionChanges(
+            db,
+            removedPersons.map((person) => person.id),
+          );
+          await db.person.deleteMany({
             where: { registrantId: { in: removedRegistrantIds } },
           });
         }
+        await logChanges(
+          db,
+          mergeChanges({ person: changedPersonIds }, deletion),
+        );
       },
       { timeout: 60_000 },
     );
@@ -250,33 +281,85 @@ export class SyncService {
     const activityIdsToUnassign = removedActivities
       .filter((activity) => activity.status !== StaffActivityStatus.ABSENT)
       .map((activity) => activity.id);
-    await this.prisma.$transaction([
-      this.prisma.staffActivity.createMany({
-        data: activitiesToCreate,
-        skipDuplicates: true,
-      }),
-      this.prisma.staffActivity.updateMany({
-        where: { id: { in: activityIdsToAssign } },
-        data: { isAssigned: true },
-      }),
-      this.prisma.staffActivity.deleteMany({
-        where: { id: { in: activityIdsToDelete } },
-      }),
-      this.prisma.staffActivity.updateMany({
-        where: { id: { in: activityIdsToUnassign } },
-        data: { isAssigned: false },
-      }),
-    ]);
-    await this.prisma.competition.updateMany({
-      where: { wcaId },
-      data: {
-        name: wcifPublic.name,
-        countryIso2: wcifPublic.countryIso2,
-        wcif: wcifPublic,
-        wcifFetchedAt: new Date(),
+    const personIdOfActivity = new Map(
+      [...existingActivities.values()].map((activity) => [
+        activity.id,
+        activity.personId,
+      ]),
+    );
+    await runInTransaction(
+      this.prisma,
+      async ({ db }) => {
+        const createdActivities = await db.staffActivity.createManyAndReturn({
+          data: activitiesToCreate,
+          skipDuplicates: true,
+          select: { id: true, personId: true },
+        });
+        await db.staffActivity.updateMany({
+          where: { id: { in: activityIdsToAssign } },
+          data: { isAssigned: true },
+        });
+        await db.staffActivity.deleteMany({
+          where: { id: { in: activityIdsToDelete } },
+        });
+        await db.staffActivity.updateMany({
+          where: { id: { in: activityIdsToUnassign } },
+          data: { isAssigned: false },
+        });
+        // Every one of these changes its person's assigned groups
+        const changedActivityIds = [
+          ...activityIdsToAssign,
+          ...activityIdsToDelete,
+          ...activityIdsToUnassign,
+        ];
+        await logChanges(db, {
+          staffActivity: [
+            ...createdActivities.map((activity) => activity.id),
+            ...changedActivityIds,
+          ],
+          person: [
+            ...createdActivities.map((activity) => activity.personId),
+            ...changedActivityIds.flatMap((id) => {
+              const personId = personIdOfActivity.get(id);
+              return personId ? [personId] : [];
+            }),
+          ],
+        });
       },
+      { timeout: 60_000 },
+    );
+    const previousWcif = await runInTransaction(this.prisma, async ({ db }) => {
+      const previous = await db.competition.findFirst({
+        where: { wcaId },
+        select: { wcif: true },
+      });
+      const competitions = await db.competition.updateManyAndReturn({
+        where: { wcaId },
+        data: {
+          name: wcifPublic.name,
+          countryIso2: wcifPublic.countryIso2,
+          wcif: wcifPublic,
+          wcifFetchedAt: new Date(),
+        },
+        select: { wcaId: true },
+      });
+      await logChanges(
+        db,
+        mergeChanges(
+          {
+            competition: competitions.map((competition) => competition.wcaId),
+          },
+          await wcifChanges(
+            db,
+            previous?.wcif,
+            wcifPublic,
+            (eventId) => !isUnofficialEvent(eventId),
+          ),
+        ),
+      );
+      return previous?.wcif;
     });
-    await this.addUnofficialEventsToWcif();
+    await this.addUnofficialEventsToWcif(previousWcif);
     // A failed read keeps the last value; the sync itself has succeeded
     await this.competitionService
       .refreshWcaScoretakingSoftware()
@@ -286,24 +369,40 @@ export class SyncService {
     void this.phoneKeyService.refreshQuietly();
   }
 
-  async addUnofficialEventsToWcif() {
-    const unofficialEvents = await this.prisma.unofficialEvent.findMany();
-    const competition = await this.prisma.competition.findFirst();
-    if (!competition) {
-      throw new HttpException('Competition not found', 404);
-    }
-    const wcifPublic = JSON.parse(JSON.stringify(competition.wcif));
-    wcifPublic.events = wcifPublic.events.filter(
-      (event) => !isUnofficialEvent(event.id),
-    );
-    unofficialEvents
-      .filter((event) => isUnofficialEvent(event.eventId))
-      .forEach((event) => {
-        wcifPublic.events.push(event.wcif);
+  /**
+   * Puts the unofficial events into the stored WCIF. `previousWcif` is the
+   * WCIF before a sync replaced it, so rounds the sync only dropped and this
+   * puts back don't count as changed.
+   */
+  async addUnofficialEventsToWcif(previousWcif?: unknown) {
+    await runInTransaction(this.prisma, async ({ db }) => {
+      const unofficialEvents = await db.unofficialEvent.findMany();
+      const competition = await db.competition.findFirst();
+      if (!competition) {
+        throw new HttpException('Competition not found', 404);
+      }
+      const wcifPublic = JSON.parse(JSON.stringify(competition.wcif));
+      wcifPublic.events = wcifPublic.events.filter(
+        (event) => !isUnofficialEvent(event.id),
+      );
+      unofficialEvents
+        .filter((event) => isUnofficialEvent(event.eventId))
+        .forEach((event) => {
+          wcifPublic.events.push(event.wcif);
+        });
+      await db.competition.update({
+        where: { id: competition.id },
+        data: { wcif: wcifPublic },
       });
-    await this.prisma.competition.update({
-      where: { id: competition.id },
-      data: { wcif: wcifPublic },
+      await logChanges(
+        db,
+        await wcifChanges(
+          db,
+          previousWcif ?? competition.wcif,
+          wcifPublic,
+          isUnofficialEvent,
+        ),
+      );
     });
     this.competitionService.invalidateWcifCache();
   }

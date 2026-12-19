@@ -1,7 +1,8 @@
 import { HttpException, Injectable } from '@nestjs/common';
 import { activityName } from 'src/activityName';
+import { logChanges } from 'src/change-log/changeLog';
 import { publicPersonSelect } from 'src/constants';
-import { DbService } from 'src/db/db.service';
+import { DbService, runInTransaction } from 'src/db/db.service';
 
 import { AttemptStatus, Prisma } from '../generated/prisma/client';
 import { ManualIncidentDto } from './dto/manualIncident.dto';
@@ -31,13 +32,16 @@ export class IncidentService {
     const title = `${attempt.result.person.name} - ${activityName(attempt.result.roundId)}`;
 
     try {
-      await this.prisma.noteworthyIncident.create({
-        data: {
-          attempt: { connect: { id: attemptId } },
-          title,
-          description: attempt.comment,
-          createdBy: { connect: { id: userId } },
-        },
+      await runInTransaction(this.prisma, async ({ db }) => {
+        const incident = await db.noteworthyIncident.create({
+          data: {
+            attempt: { connect: { id: attemptId } },
+            title,
+            description: attempt.comment,
+            createdBy: { connect: { id: userId } },
+          },
+        });
+        await logChanges(db, { noteworthyIncident: [incident.id] });
       });
     } catch (e) {
       if (e instanceof Prisma.PrismaClientKnownRequestError) {
@@ -265,28 +269,39 @@ export class IncidentService {
   }
 
   async createNoteworthyIncident(data: NoteworthyIncidentDto, userId: string) {
-    return this.prisma.noteworthyIncident.create({
-      data: {
-        title: data.title,
-        description: data.description,
-        createdBy: { connect: { id: userId } },
-      },
+    return runInTransaction(this.prisma, async ({ db }) => {
+      const incident = await db.noteworthyIncident.create({
+        data: {
+          title: data.title,
+          description: data.description,
+          createdBy: { connect: { id: userId } },
+        },
+      });
+      await logChanges(db, { noteworthyIncident: [incident.id] });
+      return incident;
     });
   }
 
   async updateNoteworthyIncident(id: string, data: NoteworthyIncidentDto) {
-    return this.prisma.noteworthyIncident.update({
-      where: { id },
-      data: {
-        title: data.title,
-        description: data.description,
-      },
+    return runInTransaction(this.prisma, async ({ db }) => {
+      const incident = await db.noteworthyIncident.update({
+        where: { id },
+        data: {
+          title: data.title,
+          description: data.description,
+        },
+      });
+      await logChanges(db, { noteworthyIncident: [id] });
+      return incident;
     });
   }
 
   async deleteNoteworthyIncident(id: string) {
-    await this.prisma.noteworthyIncident.delete({
-      where: { id },
+    await runInTransaction(this.prisma, async ({ db }) => {
+      await db.noteworthyIncident.delete({
+        where: { id },
+      });
+      await logChanges(db, { noteworthyIncident: [id] });
     });
   }
 
@@ -337,18 +352,25 @@ export class IncidentService {
   }
 
   async issueWarning(personId: string, data: WarningDto, userId: string) {
-    return this.prisma.warning.create({
-      data: {
-        description: data.description,
-        person: { connect: { id: personId } },
-        createdBy: { connect: { id: userId } },
-      },
+    return runInTransaction(this.prisma, async ({ db }) => {
+      const warning = await db.warning.create({
+        data: {
+          description: data.description,
+          person: { connect: { id: personId } },
+          createdBy: { connect: { id: userId } },
+        },
+      });
+      await logChanges(db, { warning: [warning.id] });
+      return warning;
     });
   }
 
   async deleteWarning(id: string) {
-    await this.prisma.warning.delete({
-      where: { id },
+    await runInTransaction(this.prisma, async ({ db }) => {
+      await db.warning.delete({
+        where: { id },
+      });
+      await logChanges(db, { warning: [id] });
     });
   }
 
@@ -390,32 +412,43 @@ export class IncidentService {
   }
 
   async createManualIncident(data: ManualIncidentDto, userId: string) {
-    return this.prisma.manualIncident.create({
-      data: {
-        person: { connect: { id: data.personId } },
-        roundId: data.roundId,
-        attempt: data.attempt,
-        description: data.description,
-        createdBy: { connect: { id: userId } },
-      },
+    return runInTransaction(this.prisma, async ({ db }) => {
+      const incident = await db.manualIncident.create({
+        data: {
+          person: { connect: { id: data.personId } },
+          roundId: data.roundId,
+          attempt: data.attempt,
+          description: data.description,
+          createdBy: { connect: { id: userId } },
+        },
+      });
+      await logChanges(db, { manualIncident: [incident.id] });
+      return incident;
     });
   }
 
   async updateManualIncident(id: string, data: ManualIncidentDto) {
-    return this.prisma.manualIncident.update({
-      where: { id },
-      data: {
-        personId: data.personId,
-        attempt: data.attempt,
-        roundId: data.roundId,
-        description: data.description,
-      },
+    return runInTransaction(this.prisma, async ({ db }) => {
+      const incident = await db.manualIncident.update({
+        where: { id },
+        data: {
+          personId: data.personId,
+          attempt: data.attempt,
+          roundId: data.roundId,
+          description: data.description,
+        },
+      });
+      await logChanges(db, { manualIncident: [id] });
+      return incident;
     });
   }
 
   async deleteManualIncident(id: string) {
-    await this.prisma.manualIncident.delete({
-      where: { id },
+    await runInTransaction(this.prisma, async ({ db }) => {
+      await db.manualIncident.delete({
+        where: { id },
+      });
+      await logChanges(db, { manualIncident: [id] });
     });
   }
 }

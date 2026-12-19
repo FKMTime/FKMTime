@@ -2,12 +2,18 @@ import { HttpException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 
 import { AppGateway } from '../app.gateway';
+import { logChanges } from '../change-log/changeLog';
 import { DbService } from '../db/db.service';
 import { DelegateGrantService } from '../delegate-grant/delegateGrant.service';
 import { DeviceService } from '../device/device.service';
 import { IntegratedLiveRoundsService } from '../integrated-live/integratedLiveRounds.service';
 import { SocketController } from '../socket/socket.controller';
 import { RoomsService } from './rooms.service';
+
+jest.mock('../change-log/changeLog', () => ({
+  ...jest.requireActual('../change-log/changeLog'),
+  logChanges: jest.fn(),
+}));
 
 describe('RoomsService', () => {
   let service: RoomsService;
@@ -70,6 +76,10 @@ describe('RoomsService', () => {
 
     service = module.get<RoomsService>(RoomsService);
     dbService = module.get<DbService>(DbService);
+    (dbService.$transaction as jest.Mock).mockImplementation((work) =>
+      work(dbService),
+    );
+    (logChanges as jest.Mock).mockClear();
     socketController = module.get<SocketController>(SocketController);
   });
 
@@ -107,13 +117,13 @@ describe('RoomsService', () => {
       };
 
       jest.spyOn(dbService.room, 'findMany').mockResolvedValue([]);
-      jest.spyOn(dbService, '$transaction').mockResolvedValue([]);
       jest.spyOn(socketController, 'sendServerStatus').mockResolvedValue();
 
       const result = await service.updateRooms(updateData);
 
       expect(result).toEqual({ message: 'Rooms updated' });
       expect(dbService.$transaction).toHaveBeenCalled();
+      expect(logChanges).toHaveBeenCalledWith(dbService, { room: ['room1'] });
       expect(socketController.sendServerStatus).toHaveBeenCalled();
       // Each started round may need opening in WCA Integrated Live Results
       expect(onRoundStarted.mock.calls).toEqual([['333-r1'], ['222-r1']]);
@@ -148,7 +158,6 @@ describe('RoomsService', () => {
 
       beforeEach(() => {
         handleRoomGroupsStarted.mockClear();
-        jest.spyOn(dbService, '$transaction').mockResolvedValue([]);
         (dbService.competition.findFirst as jest.Mock).mockResolvedValue({
           wcif,
         });
@@ -210,7 +219,6 @@ describe('RoomsService', () => {
         .mockResolvedValue([
           { id: 'room1', startedGroupIds: ['333-r1-g1', '333-r1-g3'] },
         ] as any);
-      jest.spyOn(dbService, '$transaction').mockResolvedValue([]);
 
       await service.updateRooms({
         rooms: [{ id: 'room1', currentGroupIds: ['333-r1-g3', '222-r1-g1'] }],
@@ -275,7 +283,6 @@ describe('RoomsService', () => {
       const flush = () => new Promise((resolve) => setImmediate(resolve));
 
       beforeEach(() => {
-        jest.spyOn(dbService, '$transaction').mockResolvedValue([]);
         (dbService.competition.findFirst as jest.Mock).mockResolvedValue({
           wcif,
         });

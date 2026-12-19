@@ -41,6 +41,8 @@ import {
 } from 'wcif-helpers';
 
 import { AttendanceService } from '../attendance/attendance.service';
+import { resultDeletionChanges } from '../change-log/cascades';
+import { logChanges } from '../change-log/changeLog';
 import {
   Attempt,
   AttemptStatus,
@@ -285,13 +287,16 @@ export class ResultService {
     if (result.attempts.some((a) => a.status === AttemptStatus.UNRESOLVED)) {
       throw new HttpException('Resolve the open incident first', 409);
     }
-    await this.prisma.result.update({
-      where: { id },
-      data: {
-        removedAt: new Date(),
-        removedBy: { connect: { id: userId } },
-        removedReason: reason,
-      },
+    await runInTransaction(this.prisma, async ({ db }) => {
+      await db.result.update({
+        where: { id },
+        data: {
+          removedAt: new Date(),
+          removedBy: { connect: { id: userId } },
+          removedReason: reason,
+        },
+      });
+      await logChanges(db, { result: [id] });
     });
     await this.sendScorecardUnlessNever(id);
     this.appGateway.handleResultEntered(result.roundId);
@@ -315,9 +320,12 @@ export class ResultService {
         409,
       );
     }
-    await this.prisma.result.update({
-      where: { id },
-      data: this.notRemoved,
+    await runInTransaction(this.prisma, async ({ db }) => {
+      await db.result.update({
+        where: { id },
+        data: this.notRemoved,
+      });
+      await logChanges(db, { result: [id] });
     });
     await this.sendScorecardUnlessNever(id);
     this.appGateway.handleResultEntered(result.roundId);
@@ -370,29 +378,40 @@ export class ResultService {
         groupId: { startsWith: `${result.roundId}-g` },
       },
     });
-    for (const activity of competingActivities) {
-      if (activity.isAssigned) {
-        await this.prisma.staffActivity.update({
-          where: {
-            id: activity.id,
-          },
-          data: {
-            status: StaffActivityStatus.ABSENT,
-          },
-        });
-      } else {
-        await this.prisma.staffActivity.delete({
-          where: {
-            id: activity.id,
-          },
-        });
+    // Only unassigned activities are deleted: no person's groups change
+    await runInTransaction(this.prisma, async ({ db }) => {
+      for (const activity of competingActivities) {
+        if (activity.isAssigned) {
+          await db.staffActivity.update({
+            where: {
+              id: activity.id,
+            },
+            data: {
+              status: StaffActivityStatus.ABSENT,
+            },
+          });
+        } else {
+          await db.staffActivity.delete({
+            where: {
+              id: activity.id,
+            },
+          });
+        }
       }
-    }
+      await logChanges(db, {
+        staffActivity: competingActivities.map((activity) => activity.id),
+      });
+    });
     await this.queueIntegratedLiveClears([result]);
-    return this.prisma.result.delete({
-      where: {
-        id: id,
-      },
+    return runInTransaction(this.prisma, async ({ db }) => {
+      const changes = await resultDeletionChanges(db, [id]);
+      const deleted = await db.result.delete({
+        where: {
+          id: id,
+        },
+      });
+      await logChanges(db, changes);
+      return deleted;
     });
   }
 
@@ -537,12 +556,27 @@ export class ResultService {
     return result;
   }
 
+  /** In a caller's transaction, the caller logs the result */
   async getResultOrCreateIncludingRemoved(
     personId: string,
     roundId: string,
     tx?: Tx,
   ) {
-    return (tx?.db ?? this.prisma).result.upsert({
+    if (!tx) {
+      return runInTransaction(this.prisma, async (own) => {
+        const existed = await own.db.result.count({
+          where: { personId, roundId, ...INCLUDING_REMOVED },
+        });
+        const result = await this.getResultOrCreateIncludingRemoved(
+          personId,
+          roundId,
+          own,
+        );
+        if (existed === 0) await logChanges(own.db, { result: [result.id] });
+        return result;
+      });
+    }
+    return tx.db.result.upsert({
       where: {
         personId_roundId: {
           personId: personId,
@@ -709,23 +743,34 @@ export class ResultService {
       'The group',
     );
     // A no-show is about the day, so it outlives the restart
-    await this.prisma.staffActivity.updateMany({
-      where: {
-        groupId: groupId,
-      },
-      data: {
-        status: StaffActivityStatus.ABSENT,
-        leftEarly: false,
-        replacedById: null,
-      },
+    await runInTransaction(this.prisma, async ({ db }) => {
+      const reset = await db.staffActivity.updateManyAndReturn({
+        where: {
+          groupId: groupId,
+        },
+        data: {
+          status: StaffActivityStatus.ABSENT,
+          leftEarly: false,
+          replacedById: null,
+        },
+        select: { id: true },
+      });
+      await logChanges(db, {
+        staffActivity: reset.map((activity) => activity.id),
+      });
     });
     await this.queueIntegratedLiveClears(results);
-    await this.prisma.result.deleteMany({
-      where: {
-        id: {
-          in: results.map((result) => result.id),
+    await runInTransaction(this.prisma, async ({ db }) => {
+      const resultIds = results.map((result) => result.id);
+      const changes = await resultDeletionChanges(db, resultIds);
+      await db.result.deleteMany({
+        where: {
+          id: {
+            in: resultIds,
+          },
         },
-      },
+      });
+      await logChanges(db, changes);
     });
     await this.sendRound(roundId);
   }
@@ -908,6 +953,7 @@ export class ResultService {
           },
         });
       }
+      await logChanges(tx.db, { result: [resultId] });
       return result.roundId;
     });
     // The DNS attempts change the result: live results need them too. A
@@ -982,6 +1028,7 @@ export class ResultService {
           now,
         );
       }
+      await logChanges(tx.db, { result: results.map((result) => result.id) });
     });
     // One by one after the transaction, like the quit list
     for (const id of ids) {
@@ -1155,45 +1202,60 @@ export class ResultService {
         );
       }
     }
-    const result = await this.prisma.result.update({
-      where: {
-        id: data.resultId,
-      },
-      data: {
-        isDoubleChecked: true,
-        doubleCheckedAt: new Date(),
-        doubleCheckedBy: {
-          connect: {
-            id: userId,
+    const result = await runInTransaction(this.prisma, async (tx) => {
+      const checked = await tx.db.result.update({
+        where: {
+          id: data.resultId,
+        },
+        data: {
+          isDoubleChecked: true,
+          doubleCheckedAt: new Date(),
+          doubleCheckedBy: {
+            connect: {
+              id: userId,
+            },
           },
         },
-      },
-    });
-    const now = new Date();
-    for (const attempt of data.attempts) {
-      const updated = await this.prisma.attempt.update({
-        where: { id: attempt.id },
-        data: { penalty: attempt.penalty, value: attempt.value },
       });
-      await this.attemptEditLogService.log(
-        updated as AttemptSnapshot,
-        now,
-        userId,
-        'Double checked',
-      );
-    }
+      const resultIds = new Set([checked.id]);
+      const now = new Date();
+      for (const attempt of data.attempts) {
+        const updated = await tx.db.attempt.update({
+          where: { id: attempt.id },
+          data: { penalty: attempt.penalty, value: attempt.value },
+        });
+        resultIds.add(updated.resultId);
+        await this.attemptEditLogService.log(
+          updated as AttemptSnapshot,
+          now,
+          userId,
+          'Double checked',
+          tx,
+        );
+      }
+      await logChanges(tx.db, { result: resultIds });
+      return checked;
+    });
     this.appGateway.handleResultEntered(result.roundId);
     await this.sendResult(result.id);
   }
 
   async undoDoubleCheckResultsByRoundId(roundId: string) {
-    return this.prisma.result.updateMany({
-      where: {
-        roundId: roundId,
-      },
-      data: {
-        isDoubleChecked: false,
-      },
+    return runInTransaction(this.prisma, async ({ db }) => {
+      const checked = await db.result.findMany({
+        where: { roundId, isDoubleChecked: true, ...INCLUDING_REMOVED },
+        select: { id: true },
+      });
+      const updated = await db.result.updateMany({
+        where: {
+          roundId: roundId,
+        },
+        data: {
+          isDoubleChecked: false,
+        },
+      });
+      await logChanges(db, { result: checked.map((result) => result.id) });
+      return updated;
     });
   }
 
@@ -1555,9 +1617,19 @@ export class ResultService {
     };
   }
 
-  /** Closes attempts a missed cutoff made unnecessary. Returns how many */
-  async settleWaitingExtras(resultId: string, tx?: Tx) {
-    const db = tx?.db ?? this.prisma;
+  /**
+   * Closes attempts a missed cutoff made unnecessary. Returns how many. In a
+   * caller's transaction, the caller logs the result.
+   */
+  async settleWaitingExtras(resultId: string, tx?: Tx): Promise<number> {
+    if (!tx) {
+      return runInTransaction(this.prisma, async (own) => {
+        const voided = await this.settleWaitingExtras(resultId, own);
+        if (voided > 0) await logChanges(own.db, { result: [resultId] });
+        return voided;
+      });
+    }
+    const db = tx.db;
     const wcif = await this.storedWcif.get(db);
     const result = await db.result.findUnique({
       where: { id: resultId },

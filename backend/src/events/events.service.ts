@@ -1,8 +1,10 @@
 import { HttpException, Injectable } from '@nestjs/common';
+import { logChanges } from 'src/change-log/changeLog';
 import { SyncService } from 'src/competition/sync.service';
-import { DbService } from 'src/db/db.service';
+import { DbService, runInTransaction } from 'src/db/db.service';
 
 import { eventsData, isUnofficialEvent } from '../events';
+import { Prisma } from '../generated/prisma/client';
 import { CreateUnofficialEventDto } from './dto/createUnofficialEvent.dto';
 import { UpdateUnofficialEventDto } from './dto/updateUnofficialEvent.dto';
 
@@ -43,12 +45,14 @@ export class EventsService {
       extensions: [],
       qualification: null,
     };
-    await this.prisma.unofficialEvent.create({
-      data: {
-        eventId: eventId,
-        wcif: wcif,
-      },
-    });
+    await this.writeUnofficialEvents((db) =>
+      db.unofficialEvent.create({
+        data: {
+          eventId: eventId,
+          wcif: wcif,
+        },
+      }),
+    );
     await this.syncService.addUnofficialEventsToWcif();
     return {
       message: 'Unofficial event created successfully.',
@@ -63,12 +67,14 @@ export class EventsService {
     if (!existingEvent) {
       throw new HttpException('Unofficial event does not exist.', 404);
     }
-    await this.prisma.unofficialEvent.update({
-      where: { id },
-      data: {
-        wcif: wcif,
-      },
-    });
+    await this.writeUnofficialEvents((db) =>
+      db.unofficialEvent.update({
+        where: { id },
+        data: {
+          wcif: wcif,
+        },
+      }),
+    );
     await this.syncService.addUnofficialEventsToWcif();
     return {
       message: 'Unofficial event updated successfully.',
@@ -93,12 +99,29 @@ export class EventsService {
         409,
       );
     }
-    await this.prisma.unofficialEvent.delete({
-      where: { id },
-    });
+    await this.writeUnofficialEvents((db) =>
+      db.unofficialEvent.delete({
+        where: { id },
+      }),
+    );
     await this.syncService.addUnofficialEventsToWcif();
     return {
       message: 'Unofficial event deleted successfully.',
     };
+  }
+
+  /** The competition lists its unofficial events, so it is logged with them */
+  private writeUnofficialEvents(
+    write: (db: Prisma.TransactionClient) => Promise<unknown>,
+  ) {
+    return runInTransaction(this.prisma, async ({ db }) => {
+      await write(db);
+      const competition = await db.competition.findFirst({
+        select: { wcaId: true },
+      });
+      if (competition) {
+        await logChanges(db, { competition: [competition.wcaId] });
+      }
+    });
   }
 }

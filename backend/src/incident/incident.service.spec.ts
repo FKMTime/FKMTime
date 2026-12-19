@@ -1,9 +1,15 @@
 import { HttpException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 
+import { logChanges } from '../change-log/changeLog';
 import { DbService } from '../db/db.service';
 import { AttemptStatus, Prisma } from '../generated/prisma/client';
 import { IncidentService } from './incident.service';
+
+jest.mock('../change-log/changeLog', () => ({
+  ...jest.requireActual('../change-log/changeLog'),
+  logChanges: jest.fn(),
+}));
 
 describe('IncidentService', () => {
   let service: IncidentService;
@@ -16,6 +22,7 @@ describe('IncidentService', () => {
         {
           provide: DbService,
           useValue: {
+            $transaction: jest.fn(),
             attempt: {
               findUnique: jest.fn(),
               findMany: jest.fn(),
@@ -45,6 +52,10 @@ describe('IncidentService', () => {
 
     service = module.get<IncidentService>(IncidentService);
     dbService = module.get<DbService>(DbService);
+    (dbService.$transaction as jest.Mock).mockImplementation((work) =>
+      work(dbService),
+    );
+    (logChanges as jest.Mock).mockClear();
   });
 
   it('should be defined', () => {
@@ -264,6 +275,9 @@ describe('IncidentService', () => {
 
       expect(result).toEqual(mockWarning);
       expect(dbService.warning.create).toHaveBeenCalled();
+      expect(logChanges).toHaveBeenCalledWith(dbService, {
+        warning: ['warning1'],
+      });
     });
   });
 
@@ -277,6 +291,9 @@ describe('IncidentService', () => {
 
       expect(dbService.warning.delete).toHaveBeenCalledWith({
         where: { id: warningId },
+      });
+      expect(logChanges).toHaveBeenCalledWith(dbService, {
+        warning: [warningId],
       });
     });
   });

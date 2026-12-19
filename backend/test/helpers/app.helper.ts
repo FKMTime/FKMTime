@@ -1,5 +1,6 @@
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
+import { ChangeLogService } from 'src/change-log/changeLog.service';
 import { DbService } from 'src/db/db.service';
 
 import { AppModule } from '../../src/app.module';
@@ -23,6 +24,8 @@ export const createTestApp = async (): Promise<{
     }),
   );
   await app.init();
+  // Tests read the log, so they start once its first snapshot is written
+  await app.get(ChangeLogService).started;
 
   const db = moduleFixture.get<DbService>(DbService);
   const { token } = await loginWithFKMTimeAccount(app, {

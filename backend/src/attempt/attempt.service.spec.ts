@@ -6,6 +6,7 @@ import { DbService } from 'src/db/db.service';
 import { H2hMatchService } from 'src/h2h/h2hMatch.service';
 import { ResultService } from 'src/result/result.service';
 
+import { logChanges } from '../change-log/changeLog';
 import {
   Attempt,
   AttemptStatus,
@@ -15,6 +16,21 @@ import {
 import { found } from '../test-utils/found';
 import { unusedDependency } from '../test-utils/unused-dependency';
 import { AttemptService } from './attempt.service';
+
+jest.mock('../change-log/changeLog', () => ({
+  ...jest.requireActual('../change-log/changeLog'),
+  logChanges: jest.fn(),
+}));
+jest.mock('../change-log/cascades', () => ({
+  ...jest.requireActual('../change-log/cascades'),
+  attemptDeletionChanges: jest.fn(async (_db, attemptIds: string[]) => ({
+    result: ['result-of-deleted'],
+    noteworthyIncident: attemptIds.map((id) => `incident-on-${id}`),
+  })),
+  resultDeletionChanges: jest.fn(async (_db, resultIds: string[]) => ({
+    result: resultIds,
+  })),
+}));
 
 const competitionStub = {
   requestGroupChangeCheck: jest.fn(),
@@ -188,6 +204,13 @@ describe('AttemptService extras for all attempts', () => {
 
     expect(attempts[0].status).toBe(AttemptStatus.STANDARD);
     expect(attempts[1].status).toBe(AttemptStatus.EXTRA_GIVEN);
+  });
+
+  it('logs the result the extras were given on', async () => {
+    (logChanges as jest.Mock).mockClear();
+    await give(['s1']);
+
+    expect(logChanges).toHaveBeenCalledWith(prisma, { result: ['result-1'] });
   });
 
   it('clears the double-check', async () => {
@@ -937,6 +960,7 @@ describe('AttemptService penalty cap', () => {
         findFirstOrThrow: jest.fn().mockResolvedValue({ wcif: { events: [] } }),
       },
     };
+    prisma.$transaction = jest.fn().mockImplementation((work) => work(prisma));
     resultService = {
       getResultOrCreate: jest.fn().mockRejectedValue(new Error('saved')),
     };
@@ -1015,7 +1039,9 @@ describe('AttemptService resolving an incident', () => {
           result: { roundId: '333-r1', person: { id: 'person-1' } },
         }),
       },
+      $transaction: jest.fn(),
     };
+    prisma.$transaction.mockImplementation((work) => work(prisma));
     const service = new AttemptService(
       { handleAttemptUpdated: jest.fn() } as unknown as AppGateway,
       prisma as unknown as DbService,
@@ -1046,6 +1072,7 @@ describe('AttemptService resolving an incident', () => {
     );
 
     expect(request).toHaveBeenCalledWith('333-r1');
+    expect(logChanges).toHaveBeenCalledWith(prisma, { result: ['result-1'] });
   });
 });
 
@@ -1064,6 +1091,7 @@ describe('AttemptService deleted attempts', () => {
       },
       result: { delete: jest.fn() },
     };
+    prisma.$transaction = jest.fn().mockImplementation((work) => work(prisma));
     appGateway = { handleAttemptUpdated: jest.fn() };
     service = new AttemptService(
       appGateway as unknown as AppGateway,
@@ -1097,10 +1125,19 @@ describe('AttemptService deleted attempts', () => {
       result: { roundId: '333-r1' },
     });
     prisma.attempt.count.mockResolvedValue(0);
+    (logChanges as jest.Mock).mockClear();
     await expect(service.deleteAttempt('a1')).resolves.toEqual({
       resultDeleted: true,
     });
     expect(appGateway.handleAttemptUpdated).toHaveBeenCalled();
+    // The attempt with what it changed, then its emptied result
+    expect(logChanges).toHaveBeenNthCalledWith(1, prisma, {
+      result: ['result-of-deleted'],
+      noteworthyIncident: ['incident-on-a1'],
+    });
+    expect(logChanges).toHaveBeenNthCalledWith(2, prisma, {
+      result: ['result-1'],
+    });
   });
 
   it('asks for a group change check once the attempt is deleted', async () => {
