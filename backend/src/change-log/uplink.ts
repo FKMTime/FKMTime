@@ -161,6 +161,7 @@ const BLOCKED_MESSAGES: Record<string, string> = {
     "another FKMTime instance is sending this competition's data",
   PANEL_REVOKED: 'credentials refused or panel revoked',
   NO_COMPETITION: 'this panel is not linked to a competition',
+  NOT_A_VENUE_PANEL: "these credentials are not a venue panel's",
   GENERATION_UNSUPPORTED: 'needs a newer FKMTime release',
 };
 
@@ -203,6 +204,12 @@ export class Uplink {
   private maxEntries = MAX_BATCH_ENTRIES;
   private lastPostAt: number | null = null;
   private blockedUntil = 0;
+  /** Blocked because the cloud couldn't read a batch: a retry sends it again */
+  private brokenBatch = false;
+  /** The stream the last step saw */
+  private streamId: string | null = null;
+  /** The resend request last skipped as too soon, logged once */
+  private skippedResendId: string | null = null;
   /** undefined until the first write, so a stale error is cleared */
   private lastError: string | null | undefined = undefined;
   private inFlight: AbortController | null = null;
@@ -213,19 +220,37 @@ export class Uplink {
     this.inFlight?.abort();
   }
 
+  /**
+   * Sends on the next step: forgets the backoff, and an hour's stop unless
+   * the cloud couldn't read the last batch (the same batch would go again)
+   */
+  retry() {
+    this.failures = 0;
+    if (!this.brokenBatch) this.blockedUntil = 0;
+  }
+
   async step(): Promise<number> {
     const { store, auth, now } = this.deps;
     if (!auth.isConfigured()) {
       this.lastPostAt = null;
       return POLL_MS;
     }
-    if (now() < this.blockedUntil) {
-      return Math.min(this.blockedUntil - now(), POLL_MS * 60);
-    }
     const [stream, competitionId] = await Promise.all([
       store.stream(),
       store.competitionId(),
     ]);
+    if (stream && stream.streamId !== this.streamId) {
+      // A new stream (an import, or a snapshot after a differing chain)
+      // clears the stored error and sends something new: a stop for the
+      // old stream doesn't hold for it
+      this.streamId = stream.streamId;
+      this.lastError = undefined;
+      this.blockedUntil = 0;
+      this.brokenBatch = false;
+    }
+    if (now() < this.blockedUntil) {
+      return Math.min(this.blockedUntil - now(), POLL_MS * 60);
+    }
     if (!stream || !competitionId) return POLL_MS;
 
     const rows = await store.entriesAfter(stream.ackedSeq, this.maxEntries);
@@ -325,10 +350,12 @@ export class Uplink {
     }
     if (response.status === 400) {
       // The batch itself is broken: sending it again won't help
-      return this.block(
+      const blocked = await this.block(
         'FKMTime sent changes the cloud could not read',
         `the cloud answered 400: ${text.slice(0, 200)}`,
       );
+      this.brokenBatch = true;
+      return blocked;
     }
     if (
       response.status === 403 ||
@@ -336,17 +363,22 @@ export class Uplink {
       response.status === 422
     ) {
       const code = errorCode(text);
-      if (
-        response.status === 422 &&
-        (code === 'CHAIN_MISMATCH' || code === 'FROM_CHAIN_REQUIRED')
-      ) {
+      if (response.status === 422 && code === 'CHAIN_MISMATCH') {
         const { ack } = (parseJson(text) ?? {}) as { ack?: unknown };
         return this.diverged(
-          `the cloud refused the chain after ${String(ack)} (${code})`,
+          `the cloud refused the chain after ${String(ack)}`,
         );
       }
-      if (response.status === 422 && code === 'FORMAT_UNSUPPORTED') {
-        return this.block('needs a newer cloud or FKMTime release');
+      // Every batch carries fromChain, so a cloud asking for it reads the
+      // batch another way: a new stream would be refused the same way
+      if (
+        response.status === 422 &&
+        (code === 'FORMAT_UNSUPPORTED' || code === 'FROM_CHAIN_REQUIRED')
+      ) {
+        return this.block(
+          'needs a newer cloud or FKMTime release',
+          `the cloud answered 422 ${code}`,
+        );
       }
       if (response.status !== 422 || code === 'GENERATION_UNSUPPORTED') {
         return this.block(
@@ -393,24 +425,41 @@ export class Uplink {
     let progressed = false;
     if (answer.ack !== null) {
       const ack = BigInt(answer.ack);
+      const chainAgrees =
+        typeof answer.ackChain === 'string'
+          ? ((await store.chainAt(ack)) ?? FIRST_PREVIOUS_CHAIN) ===
+            answer.ackChain
+          : null;
       // The cloud holds history this log doesn't (the database was restored
-      // or replaced), or lost some of what it acknowledged
+      // or replaced)
       if (
         answer.ack > batch.toSeq ||
-        ack < stream.ackedSeq ||
-        (typeof answer.ackChain === 'string' &&
-          (ack === 0n ? null : await store.chainAt(ack)) !== answer.ackChain)
+        chainAgrees === false ||
+        (ack < stream.ackedSeq && !chainAgrees)
       ) {
         return this.diverged(`the cloud's chain at ${answer.ack} differs`);
       }
-      progressed = ack > stream.ackedSeq;
+      if (ack < stream.ackedSeq) {
+        // The cloud has less than this log counts as sent, on the same chain:
+        // a resend snapshot moved the stream past entries not sent yet, or
+        // the cloud lost some. Send again from the cloud's ack.
+        this.deps.log?.(
+          `Cloud uplink: the cloud has up to ${answer.ack}, not ${stream.ackedSeq}; sending from there`,
+        );
+        progressed = true;
+      } else {
+        progressed = ack > stream.ackedSeq;
+      }
       await store.acknowledge(stream.streamId, ack, new Date(now()));
     }
     if (answer.resend) {
       if (this.resentAt !== null && now() - this.resentAt < RESEND_GAP_MS) {
-        this.deps.log?.(
-          'Cloud uplink: the cloud asked for a resend again too soon',
-        );
+        if (this.skippedResendId !== answer.resend.id) {
+          this.skippedResendId = answer.resend.id;
+          this.deps.log?.(
+            'Cloud uplink: the cloud asked for a resend again too soon',
+          );
+        }
       } else {
         const outcome = await store.resend(answer.resend.id, stream.streamId);
         if (outcome === 'written') this.resentAt = now();

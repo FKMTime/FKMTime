@@ -74,6 +74,11 @@ const setUp = (count = 3) => {
     snapshots: [] as Array<string | null>,
     /** The stream each resend was asked for */
     resendStreams: [] as string[],
+    /** A new stream started outside the uplink, as an import does */
+    startStreamFromImport: async () => {
+      await store.startStream();
+      state.error = null;
+    },
   };
   /** Appends a two-entry snapshot, sent from its first entry */
   const writeSnapshot = () => {
@@ -361,6 +366,8 @@ describe('Uplink', () => {
     [403, 'PANEL_REVOKED', 'credentials refused or panel revoked'],
     [422, 'FORMAT_UNSUPPORTED', 'needs a newer'],
     [422, 'GENERATION_UNSUPPORTED', 'needs a newer FKMTime release'],
+    [422, 'FROM_CHAIN_REQUIRED', 'needs a newer'],
+    [403, 'NOT_A_VENUE_PANEL', "not a venue panel's"],
     [400, 'INVALID_BATCH', 'FKMTime sent changes the cloud could not read'],
   ])('stops for an hour on %s %s', async (status, code, message) => {
     const { uplink, state, sent, answers, advance } = setUp();
@@ -447,34 +454,143 @@ describe('Uplink', () => {
     expect(sent).toHaveLength(3);
   });
 
-  it.each(['CHAIN_MISMATCH', 'FROM_CHAIN_REQUIRED'])(
-    'starts a new stream on 422 %s',
-    async (code) => {
-      const { uplink, state, answers } = setUp(3);
-      answers.push({
-        status: 422,
-        body: {
-          statusCode: 422,
-          code,
-          message: '',
-          ack: 1,
-          ackChain: 'f'.repeat(64),
-        },
-      });
-      expect(await uplink.step()).toBe(0);
-      expect(state.snapshots).toEqual([null]);
-    },
-  );
-
-  it('starts a new stream when the cloud acknowledges less than before', async () => {
+  it('starts a new stream on 422 CHAIN_MISMATCH', async () => {
     const { uplink, state, answers } = setUp(3);
+    answers.push({
+      status: 422,
+      body: {
+        statusCode: 422,
+        code: 'CHAIN_MISMATCH',
+        message: '',
+        ack: 1,
+        ackChain: 'f'.repeat(64),
+      },
+    });
+    expect(await uplink.step()).toBe(0);
+    expect(state.snapshots).toEqual([null]);
+  });
+
+  it('starts a new stream when the cloud acknowledges less than before on another chain', async () => {
+    const { uplink, state, answers } = setUp(3);
+    state.ackedSeq = 2n;
+    answers.push({
+      status: 200,
+      body: { ack: 1, ackChain: 'f'.repeat(64), resend: null },
+    });
+    await uplink.step();
+    expect(state.snapshots).toEqual([null]);
+  });
+
+  it('sends again from the cloud ack when it has less than before on the same chain', async () => {
+    const { uplink, state, sent, answers } = setUp(3);
     state.ackedSeq = 2n;
     answers.push({
       status: 200,
       body: { ack: 1, ackChain: state.rows[0].chain, resend: null },
     });
+    expect(await uplink.step()).toBe(0);
+    expect(state.snapshots).toEqual([]);
+    expect(state.ackedSeq).toBe(1n);
     await uplink.step();
-    expect(state.snapshots).toEqual([null]);
+    expect(sent[1].batch).toMatchObject({ fromSeq: 2, toSeq: 3 });
+    expect(state.ackedSeq).toBe(3n);
+  });
+
+  it('sends the entries a resend snapshot skipped instead of starting a new stream', async () => {
+    const { uplink, state, sent, answers } = setUp(3);
+    answers.push((s) => {
+      // Stations write while the batch is on its way
+      state.rows.push(...chainedRows(5).slice(3));
+      return {
+        status: 200,
+        body: {
+          ack: s.batch.toSeq,
+          ackChain: s.batch.toChain,
+          resend: { id: 'r-1' },
+          rejected: [2],
+        },
+      };
+    });
+    expect(await uplink.step()).toBe(0);
+    // The snapshot follows entries 4 and 5, which were never sent
+    expect(state.ackedSeq).toBe(5n);
+    // The cloud refuses a batch after a gap with its own ack
+    answers.push({
+      status: 200,
+      body: { ack: 3, ackChain: state.rows[2].chain, resend: { id: 'r-1' } },
+    });
+    expect(await uplink.step()).toBe(0);
+    expect(state.ackedSeq).toBe(3n);
+    expect(await uplink.step()).toBe(0);
+    expect(sent[2].batch).toMatchObject({ fromSeq: 4, toSeq: 7 });
+    expect(state.snapshots).toEqual(['r-1']);
+    expect(state.streamId).toBe('stream-1');
+    expect(state.error).toBeNull();
+  });
+
+  it('takes an ack of 0 on the first chain', async () => {
+    const { uplink, state, answers } = setUp(0);
+    answers.push({
+      status: 200,
+      body: { ack: 0, ackChain: FIRST_PREVIOUS_CHAIN, resend: null },
+    });
+    expect(await uplink.step()).toBe(0);
+    expect(state.snapshots).toEqual([]);
+  });
+
+  it('sends at once after a retry, forgetting the backoff', async () => {
+    const { uplink, state, sent, answers } = setUp(3);
+    answers.push({ status: 503 }, { status: 503 });
+    expect(await uplink.step()).toBe(1_000);
+    expect(await uplink.step()).toBe(2_000);
+    uplink.retry();
+    answers.push({ status: 503 });
+    expect(await uplink.step()).toBe(1_000);
+    expect(await uplink.step()).toBe(0);
+    expect(sent).toHaveLength(4);
+    expect(state.ackedSeq).toBe(3n);
+  });
+
+  it("ends an hour's stop on a retry", async () => {
+    const { uplink, state, sent, answers } = setUp(3);
+    answers.push({
+      status: 409,
+      body: { statusCode: 409, code: 'COMPETITION_MISMATCH', message: '' },
+    });
+    expect(await uplink.step()).toBe(BLOCKED_RETRY_MS);
+    uplink.retry();
+    expect(await uplink.step()).toBe(0);
+    expect(sent).toHaveLength(2);
+    expect(state.ackedSeq).toBe(3n);
+    expect(state.error).toBeNull();
+  });
+
+  it("keeps the hour's stop after a batch the cloud couldn't read on a retry", async () => {
+    const { uplink, sent, answers } = setUp(3);
+    answers.push({
+      status: 400,
+      body: { statusCode: 400, code: 'INVALID_BATCH', message: '' },
+    });
+    expect(await uplink.step()).toBe(BLOCKED_RETRY_MS);
+    uplink.retry();
+    expect(await uplink.step()).toBeGreaterThan(0);
+    expect(sent).toHaveLength(1);
+  });
+
+  it('ends a stop and shows the next problem when a new stream starts', async () => {
+    const { uplink, state, sent, answers } = setUp(3);
+    const mismatch = {
+      status: 409,
+      body: { statusCode: 409, code: 'COMPETITION_MISMATCH', message: '' },
+    };
+    answers.push(mismatch);
+    expect(await uplink.step()).toBe(BLOCKED_RETRY_MS);
+    // An import starts a new stream and clears the stored error
+    await state.startStreamFromImport();
+    answers.push(mismatch);
+    expect(await uplink.step()).toBe(BLOCKED_RETRY_MS);
+    expect(sent).toHaveLength(2);
+    expect(state.error).toContain('registered for another competition');
   });
 
   it('starts a new stream when the cloud acknowledges more than was sent', async () => {
