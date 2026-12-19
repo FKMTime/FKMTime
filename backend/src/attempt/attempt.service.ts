@@ -58,6 +58,7 @@ import { CreateAttemptDto } from './dto/createAttempt.dto';
 import { DnfAttemptsDto } from './dto/dnfAttempts.dto';
 import { EnterScorecardDto } from './dto/enterScorecard.dto';
 import { GiveExtrasDto } from './dto/giveExtras.dto';
+import { MAX_REORDERED_ATTEMPTS } from './dto/reorderAttempts.dto';
 import { UpdateAttemptDto } from './dto/updateAttempt.dto';
 
 const roundNumber = (roundId: string) => +roundId.split('-r')[1];
@@ -431,6 +432,12 @@ export class AttemptService {
     resultId: string,
     userId: string,
   ) {
+    if (attemptIds.length > MAX_REORDERED_ATTEMPTS) {
+      throw new HttpException(
+        `At most ${MAX_REORDERED_ATTEMPTS} attempts can be reordered at once`,
+        400,
+      );
+    }
     await this.h2hMatchService.assertNotRenumbered(this.prisma, attemptIds);
     await runInTransaction(this.prisma, async (tx) => {
       const resultIds: string[] = [];
