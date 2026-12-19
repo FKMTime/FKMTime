@@ -277,12 +277,19 @@ const AssignCards = () => {
     const handleAssign = async (event: FormEvent) => {
         event.preventDefault();
         if (!selected || !cardId.trim()) return;
-        const status = await assignCard(selected.id, cardId.trim());
+        const { status, isPhone } = await assignCard(
+            selected.id,
+            cardId.trim()
+        );
         if (status === 200) {
             handleAssigned(selected.name);
         } else if (status === 409) {
             playScanSound("error");
             setError("This card is already assigned to someone else.");
+            cardInputRef.current?.select();
+        } else if (isPhone) {
+            playScanSound("error");
+            setError("That is a phone, not a card.");
             cardInputRef.current?.select();
         } else {
             playScanSound("error");

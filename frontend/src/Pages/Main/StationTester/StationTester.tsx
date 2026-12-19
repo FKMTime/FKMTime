@@ -69,7 +69,7 @@ const StationTester = () => {
         if (hasCard(person.cardId)) return person.cardId!;
 
         const cardId = generateCardId();
-        const status = await assignCard(person.id, cardId);
+        const { status } = await assignCard(person.id, cardId);
         if (status !== 200) {
             toast({
                 title: `Couldn't give ${person.name} a card`,
