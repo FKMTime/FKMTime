@@ -181,6 +181,7 @@ describe('Competition import & sync from WCA (e2e)', () => {
     });
 
     it('imports the competition, its persons, staff assignments and rooms', async () => {
+      const importedAfter = new Date();
       const res = await request(server())
         .get(`/competition/import/${IMPORTED_WCA_ID}`)
         .set('Authorization', `Bearer ${adminToken}`)
@@ -194,6 +195,9 @@ describe('Competition import & sync from WCA (e2e)', () => {
         sendingResultsFrequency: 'AFTER_SOLVE',
         wcif: expect.objectContaining({ id: IMPORTED_WCA_ID }),
       });
+      expect(new Date(res.body.wcifFetchedAt).getTime()).toBeGreaterThanOrEqual(
+        importedAfter.getTime(),
+      );
 
       const accepted = acceptedPersons();
       expect(await db.competition.count()).toBe(1);
@@ -244,6 +248,7 @@ describe('Competition import & sync from WCA (e2e)', () => {
         },
       });
       const staffActivitiesBefore = await db.staffActivity.count();
+      const syncedAfter = new Date();
 
       await request(server())
         .get(`/competition/sync/${IMPORTED_WCA_ID}`)
@@ -261,6 +266,9 @@ describe('Competition import & sync from WCA (e2e)', () => {
       const competition = found(
         await db.competition.findFirst(),
         'competition',
+      );
+      expect(competition.wcifFetchedAt?.getTime()).toBeGreaterThanOrEqual(
+        syncedAfter.getTime(),
       );
       const events = (competition.wcif as unknown as Wcif).events.map(
         (e) => e.id,

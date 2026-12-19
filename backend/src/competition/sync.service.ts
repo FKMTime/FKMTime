@@ -273,6 +273,7 @@ export class SyncService {
         name: wcifPublic.name,
         countryIso2: wcifPublic.countryIso2,
         wcif: wcifPublic,
+        wcifFetchedAt: new Date(),
       },
     });
     await this.addUnofficialEventsToWcif();

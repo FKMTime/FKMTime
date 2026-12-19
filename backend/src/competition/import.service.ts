@@ -116,6 +116,7 @@ export class ImportService {
         wcaId: wcifPublic.id,
         countryIso2: wcifPublic.countryIso2,
         wcif: wcifPublic,
+        wcifFetchedAt: new Date(),
         sendingResultsFrequency: SendingResultsFrequency.AFTER_SOLVE,
         // Decides where official results go (SPEC-006)
         wcaScoretakingSoftware:
