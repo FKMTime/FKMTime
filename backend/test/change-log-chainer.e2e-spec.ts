@@ -2,7 +2,6 @@ import { INestApplication } from '@nestjs/common';
 import { randomUUID } from 'crypto';
 import {
   chainAll,
-  CHAINER_LOCK,
   firstBrokenLink,
   logChanges,
   resendSnapshot,
@@ -313,40 +312,48 @@ describe('Change log chainer (e2e)', () => {
   it('keeps the stream when a new one fails before its begin is chained', async () => {
     const service = app.get(ChangeLogService);
     await service.onApplicationShutdown();
-    await chainAll(db);
-    const before = await currentStream();
-    const holding = gate();
     const release = gate();
-    // Holds the chainer's lock, so the new stream's begin waits for it
-    const holder = db.$transaction(
-      async (tx) => {
-        await tx.$executeRaw(CHAINER_LOCK);
-        holding.open();
-        await release.opened;
-      },
-      { timeout: 20_000 },
-    );
-    await holding.opened;
-    const failed = startStream(db).then(
-      () => null,
-      (e: unknown) => e,
-    );
-    const waiting = async () =>
-      (
-        await db.$queryRaw<{ pid: number }[]>`
-          SELECT pid FROM pg_locks WHERE locktype = 'advisory' AND NOT granted`
-      ).map((row) => row.pid);
-    await waitFor(async () => (await waiting()).length === 1);
-    // The server's connection drops while it waits
-    const [pid] = await waiting();
-    await db.$queryRaw`SELECT pg_terminate_backend(${pid}::int)`;
-    expect(await failed).toBeInstanceOf(Error);
-    release.open();
-    await holder;
+    let holder: Promise<unknown> = Promise.resolve();
+    try {
+      await chainAll(db);
+      const before = await currentStream();
+      const holding = gate();
+      // Holds the stream's row: chaining the new stream's begin, which moves
+      // the stream, waits for it with the begin written but not committed
+      holder = db.$transaction(
+        async (tx) => {
+          await tx.$queryRaw`SELECT 1 FROM cloud_uplink WHERE id = 1 FOR UPDATE`;
+          holding.open();
+          await release.opened;
+        },
+        { timeout: 20_000 },
+      );
+      await holding.opened;
+      const failed = startStream(db).then(
+        () => null,
+        (e: unknown) => e,
+      );
+      const waiting = async () =>
+        (
+          await db.$queryRaw<{ pid: number }[]>`
+            SELECT pid FROM pg_stat_activity
+            WHERE datname = current_database() AND wait_event_type = 'Lock'`
+        ).map((row) => row.pid);
+      await waitFor(async () => (await waiting()).length === 1);
+      // The server's connection drops while it waits
+      const [pid] = await waiting();
+      await db.$queryRaw`SELECT pg_terminate_backend(${pid}::int)`;
+      expect(await failed).toBeInstanceOf(Error);
+      release.open();
+      await holder;
 
-    await chainAll(db);
-    expect(await currentStream()).toBe(before);
-    service.onApplicationBootstrap();
+      await chainAll(db);
+      expect(await currentStream()).toBe(before);
+    } finally {
+      release.open();
+      await holder.catch(() => undefined);
+      service.onApplicationBootstrap();
+    }
   });
 
   it('chains a write in the background', async () => {

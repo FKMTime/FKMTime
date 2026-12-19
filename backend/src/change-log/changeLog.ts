@@ -377,7 +377,7 @@ export const planEntries = (
   return planned;
 };
 
-export const CHAINER_LOCK = Prisma.sql`SELECT pg_advisory_xact_lock(hashtext('fkmtime-change-log-chainer'))`;
+const CHAINER_LOCK = Prisma.sql`SELECT pg_advisory_xact_lock(hashtext('fkmtime-change-log-chainer'))`;
 
 /** A snapshot's `begin`, written and chained in one transaction */
 type Begin = {
