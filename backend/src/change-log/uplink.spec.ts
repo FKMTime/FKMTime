@@ -617,6 +617,26 @@ describe('Uplink', () => {
     expect(state.ackedSeq).toBe(4n);
   });
 
+  it("ends a stop for another reason on a retry after a batch the cloud couldn't read", async () => {
+    const { uplink, sent, answers, advance } = setUp(3);
+    answers.push(
+      {
+        status: 400,
+        body: { statusCode: 400, code: 'INVALID_BATCH', message: '' },
+      },
+      {
+        status: 409,
+        body: { statusCode: 409, code: 'COMPETITION_MISMATCH', message: '' },
+      },
+    );
+    expect(await uplink.step()).toBe(BLOCKED_RETRY_MS);
+    advance(BLOCKED_RETRY_MS);
+    expect(await uplink.step()).toBe(BLOCKED_RETRY_MS);
+    uplink.retry();
+    expect(await uplink.step()).toBe(0);
+    expect(sent).toHaveLength(3);
+  });
+
   it('ends a stop and shows the next problem when a new stream starts', async () => {
     const { uplink, state, sent, answers } = setUp(3);
     const mismatch = {
