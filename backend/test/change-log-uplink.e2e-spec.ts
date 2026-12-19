@@ -10,6 +10,7 @@ import * as request from 'supertest';
 
 import { changeLogErrors } from '../src/test-utils/change-log-schema';
 import { createTestApp } from './helpers/app.helper';
+import { chainedLog } from './helpers/change-log.helper';
 import {
   FakeAnswer,
   FakeChangeCloud,
@@ -55,7 +56,8 @@ describe('Change log uplink (e2e)', () => {
     db.cloudUplink.findUniqueOrThrow({ where: { id: 1 } });
 
   const lastSeq = async () =>
-    (await db.changeLogEntry.aggregate({ _max: { seq: true } }))._max.seq ?? 0n;
+    (await (await chainedLog(db)).aggregate({ _max: { seq: true } }))._max
+      .seq ?? 0n;
 
   /** Waits until the cloud has acknowledged every entry */
   const caughtUp = () =>
@@ -133,7 +135,9 @@ describe('Change log uplink (e2e)', () => {
       // Recomputes the chain from the entries' text as sent
       const texts = batch.body.entries.map(canonicalJson);
       expect(batch.raw).toContain(`"entries":[${texts.join(',')}]}`);
-      const before = await db.changeLogEntry.findFirst({
+      const before = await (
+        await chainedLog(db)
+      ).findFirst({
         where: { seq: { lt: batch.body.fromSeq } },
         orderBy: { seq: 'desc' },
       });
@@ -231,7 +235,9 @@ describe('Change log uplink (e2e)', () => {
 
     expect((await uplinkRow()).streamId).toBe(before.streamId);
     expect(
-      await db.changeLogEntry.count({
+      await (
+        await chainedLog(db)
+      ).count({
         where: { data: { path: ['resendId'], equals: RESEND_ID } },
       }),
     ).toBe(1);

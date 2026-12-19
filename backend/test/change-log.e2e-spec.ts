@@ -14,6 +14,7 @@ import { DbService, runInTransaction } from 'src/db/db.service';
 import { changeLogErrors } from '../src/test-utils/change-log-schema';
 import { found } from '../src/test-utils/found';
 import { createTestApp } from './helpers/app.helper';
+import { chainedLog } from './helpers/change-log.helper';
 
 const ROOM_NAME = 'e2e-change-log room';
 // Invented RFID card number, unique to this spec
@@ -25,10 +26,10 @@ describe('Change log (e2e)', () => {
   let app: INestApplication;
   let db: DbService;
 
-  const entries = () => db.changeLogEntry.findMany({ orderBy: { seq: 'asc' } });
+  const entries = async () =>
+    (await chainedLog(db)).findMany({ orderBy: { seq: 'asc' } });
 
-  const newStream = () =>
-    runInTransaction(db, ({ db: tx }) => startStream(tx), { timeout: 60_000 });
+  const newStream = () => startStream(db);
 
   let personId: string;
   let previousCard: string | null;
@@ -146,7 +147,9 @@ describe('Change log (e2e)', () => {
       await logChanges(tx, { room: [room.id, room.id] });
     });
 
-    const logged = await db.changeLogEntry.findMany({
+    const logged = await (
+      await chainedLog(db)
+    ).findMany({
       where: { entity: 'room', entityId: room.id },
       orderBy: { seq: 'asc' },
     });
@@ -160,56 +163,10 @@ describe('Change log (e2e)', () => {
     expect(firstBrokenLink(await entries())).toBeNull();
   });
 
-  it('numbers entries in the order their transactions commit', async () => {
-    const [a, b] = await Promise.all(
-      [1, 2].map((n) =>
-        db.room.create({
-          data: {
-            name: `${ROOM_NAME} c${n}`,
-            color: '#654321',
-            currentGroupIds: [],
-          },
-        }),
-      ),
-    );
-    let releaseFirst = () => {};
-    const firstHolds = new Promise<void>((resolve) => {
-      releaseFirst = resolve;
-    });
-    let firstLogged = () => {};
-    const firstHasLock = new Promise<void>((resolve) => {
-      firstLogged = resolve;
-    });
-
-    const first = runInTransaction(db, async ({ db: tx }) => {
-      await logChanges(tx, { room: [a.id] });
-      firstLogged();
-      await firstHolds;
-    });
-    await firstHasLock;
-    const second = runInTransaction(db, ({ db: tx }) =>
-      logChanges(tx, { room: [b.id] }),
-    );
-    // The second waits for the first's lock until the first commits
-    await new Promise((resolve) => setTimeout(resolve, 300));
-    releaseFirst();
-    await Promise.all([first, second]);
-
-    const [entryA, entryB] = await Promise.all(
-      [a.id, b.id].map((id) =>
-        db.changeLogEntry.findFirstOrThrow({
-          where: { entity: 'room', entityId: id },
-        }),
-      ),
-    );
-    expect(entryA.seq < entryB.seq).toBe(true);
-    expect(firstBrokenLink(await entries())).toBeNull();
-  });
-
   it('keeps the stream it has on the next boot', async () => {
     const uplink = await db.cloudUplink.findUniqueOrThrow({ where: { id: 1 } });
-    const count = await db.changeLogEntry.count();
-    await runInTransaction(db, ({ db: tx }) => ensureStream(tx));
+    const count = await (await chainedLog(db)).count();
+    await ensureStream(db);
     expect(await db.changeLogEntry.count()).toBe(count);
     expect(
       (await db.cloudUplink.findUniqueOrThrow({ where: { id: 1 } })).streamId,
@@ -218,11 +175,8 @@ describe('Change log (e2e)', () => {
 
   it('answers a resend with a snapshot on the same stream', async () => {
     const before = await db.cloudUplink.findUniqueOrThrow({ where: { id: 1 } });
-    const begin = await runInTransaction(
-      db,
-      ({ db: tx }) => resendSnapshot(tx, RESEND_ID),
-      { timeout: 60_000 },
-    );
+    const { seq: begin, written } = await resendSnapshot(db, RESEND_ID);
+    expect(written).toBe(true);
     const after = await db.cloudUplink.findUniqueOrThrow({ where: { id: 1 } });
     expect(after.streamId).toBe(before.streamId);
     expect(after.ackedSeq).toBe(begin - 1n);
@@ -234,11 +188,9 @@ describe('Change log (e2e)', () => {
       { resendId: RESEND_ID },
     ]);
 
-    const count = await db.changeLogEntry.count();
-    const again = await runInTransaction(db, ({ db: tx }) =>
-      resendSnapshot(tx, RESEND_ID),
-    );
-    expect(again).toBe(begin);
+    const count = await (await chainedLog(db)).count();
+    const again = await resendSnapshot(db, RESEND_ID);
+    expect(again).toEqual({ seq: begin, written: false });
     expect(await db.changeLogEntry.count()).toBe(count);
     expect(firstBrokenLink(await entries())).toBeNull();
   });
@@ -259,7 +211,9 @@ describe('Change log (e2e)', () => {
       logChanges(tx, { room: [room.id] }),
     );
     expect(
-      await db.changeLogEntry.count({
+      await (
+        await chainedLog(db)
+      ).count({
         where: { entity: 'room', entityId: room.id },
       }),
     ).toBe(1);
@@ -272,11 +226,13 @@ describe('Change log (e2e)', () => {
 
   it('starts the stream on boot, after any earlier entries', async () => {
     await db.cloudUplink.deleteMany();
-    const last = await db.changeLogEntry.aggregate({ _max: { seq: true } });
+    const last = await (
+      await chainedLog(db)
+    ).aggregate({ _max: { seq: true } });
     const service = new ChangeLogService(db);
     service.onApplicationBootstrap();
     await service.started;
-    service.onApplicationShutdown();
+    await service.onApplicationShutdown();
 
     const uplink = await db.cloudUplink.findUniqueOrThrow({ where: { id: 1 } });
     const begin = await db.changeLogEntry.findUniqueOrThrow({

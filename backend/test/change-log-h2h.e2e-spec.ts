@@ -7,6 +7,7 @@ import { disconnectSeedDb, seedH2hBracket } from '../prisma/seed/seed-test';
 import { Prisma } from '../src/generated/prisma/client';
 import { found } from '../src/test-utils/found';
 import { createTestApp } from './helpers/app.helper';
+import { chainedLog } from './helpers/change-log.helper';
 import {
   createRoleUsers,
   deleteSetupUsers,
@@ -126,9 +127,10 @@ describe('Change log of head-to-head matches (e2e)', () => {
   };
 
   const lastSeq = async () =>
-    (await db.changeLogEntry.aggregate({ _max: { seq: true } }))._max.seq ?? 0n;
-  const entriesAfter = (seq: bigint) =>
-    db.changeLogEntry.findMany({
+    (await (await chainedLog(db)).aggregate({ _max: { seq: true } }))._max
+      .seq ?? 0n;
+  const entriesAfter = async (seq: bigint) =>
+    (await chainedLog(db)).findMany({
       where: { seq: { gt: seq } },
       orderBy: { seq: 'asc' },
     });

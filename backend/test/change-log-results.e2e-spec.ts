@@ -4,6 +4,7 @@ import * as request from 'supertest';
 
 import { found } from '../src/test-utils/found';
 import { createTestApp } from './helpers/app.helper';
+import { chainedLog } from './helpers/change-log.helper';
 import {
   seededPersonPicker,
   WcifLike,
@@ -41,14 +42,16 @@ describe('Change log of results (e2e)', () => {
   /** The last seq written so far, to read only what an action logs */
   const lastSeq = async () =>
     (
-      await db.changeLogEntry.findFirst({
+      await (
+        await chainedLog(db)
+      ).findFirst({
         orderBy: { seq: 'desc' },
         select: { seq: true },
       })
     )?.seq ?? 0n;
 
-  const entriesSince = (seq: bigint, entity: string, entityId: string) =>
-    db.changeLogEntry.findMany({
+  const entriesSince = async (seq: bigint, entity: string, entityId: string) =>
+    (await chainedLog(db)).findMany({
       where: { seq: { gt: seq }, entity, entityId },
       orderBy: { seq: 'asc' },
     });

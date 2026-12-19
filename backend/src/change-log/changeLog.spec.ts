@@ -4,6 +4,9 @@ import {
   entryJson,
   FIRST_PREVIOUS_CHAIN,
   firstBrokenLink,
+  planEntries,
+  PlannedEntry,
+  visibleIn,
 } from './changeLog';
 
 const begin = {
@@ -82,5 +85,79 @@ describe('firstBrokenLink', () => {
       firstBrokenLink([first, { ...second, data: { name: 'changed' } }, third]),
     ).toBe(2n);
     expect(firstBrokenLink([second, third], first.chain)).toBeNull();
+  });
+});
+
+describe('visibleIn', () => {
+  it('sees transactions that finished before the snapshot', () => {
+    expect(visibleIn(99n, '100:105:101,103')).toBe(true);
+    expect(visibleIn(102n, '100:105:101,103')).toBe(true);
+  });
+
+  it('does not see transactions running at the snapshot or after it', () => {
+    expect(visibleIn(101n, '100:105:101,103')).toBe(false);
+    expect(visibleIn(105n, '100:105:101,103')).toBe(false);
+    expect(visibleIn(200n, '100:100:')).toBe(false);
+  });
+});
+
+describe('planEntries', () => {
+  const at = new Date('2026-03-14T10:42:07.120Z');
+  const write = (entityId: string, name: string, xid: bigint) => ({
+    entity: 'room',
+    entityId,
+    data: { name },
+    at,
+    xid,
+    readAt: null,
+    streamId: null,
+  });
+  const read = (entityId: string, name: string, readAt: string) => ({
+    entity: 'room',
+    entityId,
+    data: { name },
+    at,
+    xid: null,
+    readAt,
+    streamId: null,
+  });
+  const names = (planned: PlannedEntry[]) =>
+    planned.map(
+      (entry) => `${entry.entityId}:${(entry.data as { name: string }).name}`,
+    );
+
+  it('keeps a snapshot entry that saw the last write', () => {
+    const planned = planEntries(
+      [write('a', 'new', 100n), read('a', 'new', '101:101:')],
+      new Map(),
+    );
+    expect(names(planned)).toEqual(['a:new', 'a:new']);
+  });
+
+  it('repeats a write the snapshot entry was read before', () => {
+    // The snapshot read room a while transaction 100 was still running, and
+    // 100 was chained first
+    const planned = planEntries(
+      [write('a', 'new', 100n), read('a', 'old', '100:101:100')],
+      new Map(),
+    );
+    expect(names(planned)).toEqual(['a:new', 'a:old', 'a:new']);
+    expect(planned[2].xid).toBe(100n);
+  });
+
+  it('repeats a write chained in an earlier batch', () => {
+    const written = new Map([
+      ['room\u0000a', { data: { name: 'new' }, at, xid: 100n }],
+    ]);
+    const planned = planEntries([read('a', 'old', '100:101:100')], written);
+    expect(names(planned)).toEqual(['a:old', 'a:new']);
+  });
+
+  it('leaves other records alone', () => {
+    const planned = planEntries(
+      [write('a', 'new', 100n), read('b', 'b', '100:101:100')],
+      new Map(),
+    );
+    expect(names(planned)).toEqual(['a:new', 'b:b']);
   });
 });

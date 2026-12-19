@@ -4,6 +4,7 @@ import * as request from 'supertest';
 
 import { DeviceType, Role, StaffRole } from '../src/generated/prisma/client';
 import { createTestApp } from './helpers/app.helper';
+import { chainedLog } from './helpers/change-log.helper';
 
 const PREFIX = 'e2e-change-log-people-';
 const GROUP_ID = '333-r1-g1';
@@ -19,15 +20,17 @@ describe('Change log of people, attendance and users (e2e)', () => {
     req.set('Authorization', `Bearer ${adminToken}`);
 
   /** The entries logged for one record since `after`, oldest first */
-  const logged = (entity: string, entityId: string, after: bigint) =>
-    db.changeLogEntry.findMany({
+  const logged = async (entity: string, entityId: string, after: bigint) =>
+    (await chainedLog(db)).findMany({
       where: { entity, entityId, seq: { gt: after } },
       orderBy: { seq: 'asc' },
     });
 
   const lastSeq = async () =>
     (
-      await db.changeLogEntry.findFirst({
+      await (
+        await chainedLog(db)
+      ).findFirst({
         orderBy: { seq: 'desc' },
         select: { seq: true },
       })
