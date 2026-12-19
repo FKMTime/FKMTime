@@ -47,7 +47,8 @@ const CloudStatus = () => {
 
     const retry = async () => {
         setIsRetrying(true);
-        const ok = await retryCloud();
+        // fetch throws when the network is down
+        const ok = await retryCloud().catch(() => false);
         if (!ok) {
             setIsRetrying(false);
             toast({

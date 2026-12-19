@@ -26,7 +26,10 @@ const AssignCardModal = ({ isOpen, onClose, person }: AssignCardModalProps) => {
     const saveCard = async (cardId?: string) => {
         setIsLoading(true);
 
-        const status = await updatePerson({ ...editedPerson, cardId });
+        const { status, isPhone } = await updatePerson({
+            ...editedPerson,
+            cardId,
+        });
         if (status === 200) {
             toast({
                 title: cardId
@@ -37,7 +40,7 @@ const AssignCardModal = ({ isOpen, onClose, person }: AssignCardModalProps) => {
             onClose();
         } else if (status === 409) {
             setError("This card is already assigned to another person");
-        } else if (status === 400) {
+        } else if (isPhone) {
             setError("That is a phone, not a card");
         } else {
             setError("Something went wrong");

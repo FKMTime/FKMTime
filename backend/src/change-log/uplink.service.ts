@@ -48,6 +48,14 @@ export const dbUplinkStore = (db: DbService): UplinkStore => ({
         select: { chain: true },
       })
     )?.chain ?? null,
+  streamStart: async () => {
+    // A stream starts with a snapshot no resend asked for
+    const [row] = await db.$queryRaw<Array<{ seq: bigint | null }>>`
+      SELECT max(seq) AS seq FROM change_log_entry
+      WHERE entity = 'snapshot' AND entity_id = 'begin'
+        AND data->>'resendId' IS NULL`;
+    return row?.seq ? row.seq - 1n : 0n;
+  },
   acknowledge: async (streamId, ack, at) => {
     await db.cloudUplink.updateMany({
       where: { id: 1, streamId },
@@ -121,7 +129,9 @@ export class UplinkService
       }
       if (this.stopped) break;
       if (this.retryNow) {
+        // Pressed while a step ran: the step may have stopped it again
         this.retryNow = false;
+        this.uplink.retry();
         continue;
       }
       await new Promise<void>((resolve) => {

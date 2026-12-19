@@ -173,8 +173,15 @@ export const updatePerson = async (data: Person) => {
         true,
         data
     );
-    return response.status;
+    return {
+        status: response.status,
+        isPhone: isPhoneRefusal(await response.json().catch(() => null)),
+    };
 };
+
+/** Whether the server refused a card id because it is a phone's */
+export const isPhoneRefusal = (body: unknown) =>
+    (body as { code?: unknown } | null)?.code === "PHONE_NOT_CARD";
 
 export const assignCard = async (personId: string, cardId: string) => {
     const response = await backendRequest(`person/${personId}`, "PUT", true, {

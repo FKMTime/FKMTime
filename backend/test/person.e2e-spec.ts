@@ -167,6 +167,18 @@ describe('PersonController (e2e)', () => {
       expect(await db.person.count({ where: { cardId: PHONE_ID } })).toBe(0);
     });
 
+    it('refuses a phone id as the card of a new person', async () => {
+      const name = 'Phone Card Example';
+      const res = await request(app.getHttpServer())
+        .post('/person')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ name, gender: 'o', canCompete: false, cardId: PHONE_ID })
+        .expect(400);
+
+      expect(res.body.code).toBe('PHONE_NOT_CARD');
+      expect(await db.person.count({ where: { name } })).toBe(0);
+    });
+
     it('returns 401 when not authenticated', async () => {
       await request(app.getHttpServer())
         .put(`/person/${personId}`)

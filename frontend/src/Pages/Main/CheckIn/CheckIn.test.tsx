@@ -16,13 +16,16 @@ import { renderWithQueryClient } from "@/test/queryClient";
 import CheckIn from "./CheckIn";
 import CheckInPanel from "./Components/CheckInPanel";
 
-vi.mock("@/lib/persons", () => {
+vi.mock("@/lib/persons", async (importOriginal) => {
+    const { isPhoneRefusal } =
+        await importOriginal<typeof import("@/lib/persons")>();
     const countMock = vi.fn();
     const personsMock = vi.fn().mockResolvedValue({ data: [] });
     const pages = new Map<string, object>();
     return {
         checkedInCount: countMock,
         checkIn: vi.fn(),
+        isPhoneRefusal,
         getPersonInfoByCardIdWithSensitiveData: vi.fn(),
         getPersons: personsMock,
         undoCheckIn: vi.fn(),
@@ -209,6 +212,37 @@ describe("CheckIn", () => {
             await screen.findByText("Just checked in");
             expect((scan as HTMLInputElement).value).toBe("");
             expect(document.activeElement).toBe(scan);
+        });
+
+        it.each([
+            [
+                {
+                    code: "PHONE_NOT_CARD",
+                    message: "That is a phone, not a card",
+                },
+                "That is a phone, not a card.",
+            ],
+            [
+                { message: "cardId is required" },
+                "Something went wrong. Try again.",
+            ],
+        ])("explains a refused card (%o)", async (data, text) => {
+            vi.mocked(getPersonInfoByCardIdWithSensitiveData).mockResolvedValue(
+                {
+                    status: 200,
+                    data: returning,
+                }
+            );
+            vi.mocked(checkIn).mockResolvedValue({ status: 400, data });
+            renderWithQueryClient(<CheckIn />);
+            const scan = await screen.findByLabelText(
+                "Scan the competitor's card"
+            );
+            await userEvent.type(scan, "0009{Enter}");
+            await screen.findByRole("form", { name: "Check in Anna Example" });
+
+            await userEvent.keyboard("{Enter}");
+            expect(await screen.findByText(text)).toBeTruthy();
         });
 
         it("replaces the kept card when the next one is scanned", async () => {

@@ -273,6 +273,25 @@ describe('Change log uplink (e2e)', () => {
     await waitFor(async () => (await status()).state === 'upToDate');
   });
 
+  it('sends again on a retry pressed while a batch is on its way', async () => {
+    let answer = () => {};
+    cloud.answers = [
+      {
+        status: 409,
+        body: { statusCode: 409, code: 'COMPETITION_MISMATCH', message: '' },
+        after: new Promise<void>((resolve) => (answer = resolve)),
+      },
+    ];
+    const from = cloud.batches.length;
+    await writeRooms(1);
+    await waitFor(async () => cloud.batches.length > from);
+
+    await retry();
+    answer();
+    await caughtUp();
+    expect(cloud.batches).toHaveLength(from + 2);
+  });
+
   it("keeps the stop after a batch the cloud couldn't read", async () => {
     cloud.answers = [
       {

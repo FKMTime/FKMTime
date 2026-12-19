@@ -28,7 +28,9 @@ const person = {
 vi.mock("@/lib/persons", () => {
     const mocks = {
         getPersonById: vi.fn(() => Promise.resolve(person)),
-        updatePerson: vi.fn(() => Promise.resolve(200)),
+        updatePerson: vi.fn(() =>
+            Promise.resolve({ status: 200, isPhone: false })
+        ),
     };
     return {
         ...mocks,

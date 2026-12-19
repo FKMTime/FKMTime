@@ -101,6 +101,22 @@ describe("CloudStatus", () => {
         expect(screen.getByRole("button", { name: "Retry" })).toBeTruthy();
     });
 
+    it("says so when the network fails during a retry", async () => {
+        vi.mocked(retryCloud).mockRejectedValueOnce(
+            new TypeError("Failed to fetch")
+        );
+        state.data = status({});
+        render(<CloudStatus />);
+
+        await userEvent.click(screen.getByRole("button", { name: "Retry" }));
+
+        expect(toast).toHaveBeenCalledWith({
+            title: "Could not reach the server",
+            variant: "destructive",
+        });
+        expect(screen.getByRole("button", { name: "Retry" })).toBeTruthy();
+    });
+
     it("offers no retry when up to date or off", () => {
         state.data = status({ state: "upToDate" });
         const { rerender } = render(<CloudStatus />);

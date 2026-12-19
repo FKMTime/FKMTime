@@ -699,7 +699,7 @@ export class PersonService {
 const rejectPhoneId = (cardId: string | number | null | undefined) => {
   if (cardId != null && isPhoneId(String(cardId).trim())) {
     throw new HttpException(
-      { message: 'That is a phone, not a card' },
+      { code: 'PHONE_NOT_CARD', message: 'That is a phone, not a card' },
       HttpStatus.BAD_REQUEST,
     );
   }

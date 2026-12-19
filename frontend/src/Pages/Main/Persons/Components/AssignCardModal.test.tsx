@@ -10,7 +10,7 @@ import AssignCardModal from "./AssignCardModal";
 const toast = vi.fn();
 vi.mock("@/hooks/useToast", () => ({ useToast: () => ({ toast }) }));
 vi.mock("@/lib/persons", () => ({
-    updatePerson: vi.fn(() => Promise.resolve(200)),
+    updatePerson: vi.fn(() => Promise.resolve({ status: 200, isPhone: false })),
 }));
 const roles = vi.hoisted(() => ({ delegate: true }));
 vi.mock("@/lib/permissions", () => ({
@@ -66,7 +66,10 @@ describe("AssignCardModal", () => {
     });
 
     it("shows no toast when the card is taken", async () => {
-        vi.mocked(updatePerson).mockResolvedValueOnce(409);
+        vi.mocked(updatePerson).mockResolvedValueOnce({
+            status: 409,
+            isPhone: false,
+        });
         const onClose = vi.fn();
         render(
             <AssignCardModal isOpen onClose={onClose} person={person("")} />
@@ -80,7 +83,10 @@ describe("AssignCardModal", () => {
     });
 
     it("says a phone is not a card", async () => {
-        vi.mocked(updatePerson).mockResolvedValueOnce(400);
+        vi.mocked(updatePerson).mockResolvedValueOnce({
+            status: 400,
+            isPhone: true,
+        });
         const onClose = vi.fn();
         render(
             <AssignCardModal isOpen onClose={onClose} person={person("")} />
@@ -96,6 +102,21 @@ describe("AssignCardModal", () => {
             await screen.findByText("That is a phone, not a card")
         ).toBeTruthy();
         expect(onClose).not.toHaveBeenCalled();
+    });
+
+    it("says nothing of a phone when the card is refused for another reason", async () => {
+        vi.mocked(updatePerson).mockResolvedValueOnce({
+            status: 400,
+            isPhone: false,
+        });
+        render(
+            <AssignCardModal isOpen onClose={vi.fn()} person={person("")} />
+        );
+
+        await userEvent.type(screen.getByLabelText("Card"), "456");
+        await userEvent.click(screen.getByRole("button", { name: "Save" }));
+
+        expect(await screen.findByText("Something went wrong")).toBeTruthy();
     });
 
     it("labels the card field", () => {

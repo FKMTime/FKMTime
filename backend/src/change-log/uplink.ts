@@ -42,6 +42,8 @@ export interface UplinkStore {
   entriesAfter(seq: bigint, take: number): Promise<UplinkRow[]>;
   /** The chain of the last entry at or before `seq`; null if there is none */
   chainAt(seq: bigint): Promise<string | null>;
+  /** The seq before the current stream's first snapshot */
+  streamStart(): Promise<bigint>;
   /** Moves the stream's acknowledged seq, unless the stream has changed */
   acknowledge(streamId: string, ack: bigint, at: Date): Promise<void>;
   setError(error: string | null): Promise<void>;
@@ -413,6 +415,7 @@ export class Uplink {
     const { store, now } = this.deps;
     this.lastPostAt = now();
     this.retriedAuth = false;
+    this.brokenBatch = false;
     this.maxEntries = MAX_BATCH_ENTRIES;
 
     if (answer.rejected?.length) {
@@ -432,14 +435,16 @@ export class Uplink {
           : null;
       // The cloud holds history this log doesn't (the database was restored
       // or replaced)
+      // Nothing before the stream's snapshot is sent on it
+      const rewinds = ack < stream.ackedSeq;
       if (
         answer.ack > batch.toSeq ||
         chainAgrees === false ||
-        (ack < stream.ackedSeq && !chainAgrees)
+        (rewinds && (!chainAgrees || ack < (await store.streamStart())))
       ) {
         return this.diverged(`the cloud's chain at ${answer.ack} differs`);
       }
-      if (ack < stream.ackedSeq) {
+      if (rewinds) {
         // The cloud has less than this log counts as sent, on the same chain:
         // a resend snapshot moved the stream past entries not sent yet, or
         // the cloud lost some. Send again from the cloud's ack.
@@ -511,6 +516,7 @@ export class Uplink {
   /** Stops until an hour has passed */
   private async block(error: string, detail?: string) {
     if (detail) this.deps.log?.(`Cloud uplink: ${detail}`);
+    this.brokenBatch = false;
     this.blockedUntil = this.deps.now() + BLOCKED_RETRY_MS;
     await this.setError(error);
     return BLOCKED_RETRY_MS;
