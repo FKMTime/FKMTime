@@ -377,12 +377,22 @@ export const planEntries = (
   return planned;
 };
 
-const CHAINER_LOCK = Prisma.sql`SELECT pg_advisory_xact_lock(hashtext('fkmtime-change-log-chainer'))`;
+export const CHAINER_LOCK = Prisma.sql`SELECT pg_advisory_xact_lock(hashtext('fkmtime-change-log-chainer'))`;
+
+/** A snapshot's `begin`, written and chained in one transaction */
+type Begin = {
+  data: { resendId: string | null };
+  streamId: string | null;
+};
 
 /**
  * Numbers and chains up to `limit` pending entries, oldest first, in its own
  * transaction. One chainer runs at a time, under a lock no writer takes.
  * Returns how many pending entries it took.
+ *
+ * With `begin`, it writes that snapshot `begin` and chains it with every
+ * entry pending before it, so a `begin` never waits in change_log_pending
+ * for a later chainer to move the stream to it.
  *
  * It only sees committed entries, and may chain an entry before an older
  * one still being written. Never for one record: a later write's entry is
@@ -392,13 +402,19 @@ const CHAINER_LOCK = Prisma.sql`SELECT pg_advisory_xact_lock(hashtext('fkmtime-c
 export const chainPending = (
   db: DbService,
   limit = CHAIN_BATCH,
+  begin?: Begin,
 ): Promise<number> =>
   db.$transaction(
     async (tx) => {
       await tx.$executeRaw(CHAINER_LOCK);
+      if (begin) {
+        await tx.changeLogPending.create({
+          data: { entity: 'snapshot', entityId: 'begin', ...begin },
+        });
+      }
       const pending = await tx.changeLogPending.findMany({
         orderBy: { id: 'asc' },
-        take: limit,
+        take: begin ? undefined : limit,
       });
       if (pending.length === 0) return 0;
 
@@ -583,15 +599,12 @@ const writeSnapshot = async (
   begin: { streamId: string | null; resendId: string | null },
   hooks: SnapshotHooks = {},
 ) => {
-  const { id: beginId } = await db.changeLogPending.create({
-    data: {
-      entity: 'snapshot',
-      entityId: 'begin',
-      data: { resendId: begin.resendId },
-      streamId: begin.streamId,
-    },
+  // The backlog in batches first, so the transaction writing begin is short
+  while ((await chainPending(db)) === CHAIN_BATCH);
+  await chainPending(db, CHAIN_BATCH, {
+    data: { resendId: begin.resendId },
+    streamId: begin.streamId,
   });
-  await chainThrough(db, beginId);
   for (const entity of CHANGE_LOG_ENTITIES) {
     let after: string | null = null;
     do {
