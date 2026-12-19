@@ -43,10 +43,10 @@ export interface UplinkStore {
   /** Starts a new stream from a snapshot */
   startStream(): Promise<void>;
   /**
-   * Writes a snapshot answering a resend request; false if the request was
-   * already answered
+   * Writes a snapshot answering a resend request for `streamId`; false if
+   * the request was already answered or the stream has changed
    */
-  resend(resendId: string): Promise<boolean>;
+  resend(resendId: string, streamId: string): Promise<boolean>;
 }
 
 export interface UplinkAuth {
@@ -406,7 +406,7 @@ export class Uplink {
         this.deps.log?.(
           'Cloud uplink: the cloud asked for a resend again too soon',
         );
-      } else if (await store.resend(answer.resend.id)) {
+      } else if (await store.resend(answer.resend.id, stream.streamId)) {
         this.resentAt = now();
         progressed = true;
       }

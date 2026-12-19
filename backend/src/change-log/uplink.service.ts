@@ -63,7 +63,8 @@ export const dbUplinkStore = (db: DbService): UplinkStore => ({
   startStream: async () => {
     await startStream(db);
   },
-  resend: async (resendId) => (await resendSnapshot(db, resendId)).written,
+  resend: async (resendId, streamId) =>
+    (await resendSnapshot(db, resendId, streamId)).written,
 });
 
 /**

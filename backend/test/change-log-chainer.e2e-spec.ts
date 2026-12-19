@@ -247,17 +247,21 @@ describe('Change log chainer (e2e)', () => {
     expect(firstBrokenLink(await allEntries())).toBeNull();
   }, 120_000);
 
+  const currentStream = async () =>
+    (await db.cloudUplink.findUniqueOrThrow({ where: { id: 1 } })).streamId;
+
   it('writes one snapshot at a time', async () => {
     const reading = gate();
     const release = gate();
-    const first = startStream(db, {
+    const streamId = await currentStream();
+    const first = resendSnapshot(db, randomUUID(), streamId, {
       afterRead: async () => {
         reading.open();
         await release.opened;
       },
     });
     await reading.opened;
-    const second = resendSnapshot(db, randomUUID());
+    const second = resendSnapshot(db, randomUUID(), streamId);
     // Time for the second to chain its begin, were it not waiting
     await new Promise((resolve) => setTimeout(resolve, 300));
     release.open();
@@ -268,6 +272,39 @@ describe('Change log chainer (e2e)', () => {
       .map((entry) => entry.entityId);
     expect((await second).written).toBe(true);
     expect(markers.slice(-4)).toEqual(['begin', 'end', 'begin', 'end']);
+  });
+
+  it('skips a resend for a stream replaced while it waited', async () => {
+    const reading = gate();
+    const release = gate();
+    const before = await currentStream();
+    // An import starts a new stream; the resend for the old one queues
+    // behind its snapshot
+    const imported = startStream(db, {
+      afterRead: async () => {
+        reading.open();
+        await release.opened;
+      },
+    });
+    await reading.opened;
+    const resendId = randomUUID();
+    const resend = resendSnapshot(db, resendId, before);
+    release.open();
+    const after = await imported;
+
+    expect(await resend).toEqual({ seq: null, written: false });
+    expect(after).not.toBe(before);
+    expect(await currentStream()).toBe(after);
+    await chainAll(db);
+    expect(
+      await db.changeLogEntry.count({
+        where: { data: { path: ['resendId'], equals: resendId } },
+      }),
+    ).toBe(0);
+    const markers = (await allEntries())
+      .filter((entry) => entry.entity === 'snapshot')
+      .map((entry) => entry.entityId);
+    expect(markers.slice(-2)).toEqual(['begin', 'end']);
   });
 
   it('chains a write in the background', async () => {

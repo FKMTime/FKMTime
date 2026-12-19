@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { createHash, randomUUID } from 'crypto';
 import { Competition as Wcif } from 'wcif-helpers';
 
@@ -22,6 +23,8 @@ import {
 } from './serialize';
 
 export const CHANGE_LOG_FORMAT = 1;
+
+const logger = new Logger('ChangeLog');
 
 /** The previous chain of a stream's first entry */
 export const FIRST_PREVIOUS_CHAIN = '0'.repeat(64);
@@ -642,19 +645,24 @@ const resendBegin = async (db: DbService, resendId: string) => {
 };
 
 /**
- * Answers a resend request on the current stream: writes a snapshot and
- * sends from it, keeping the stream id. Returns the seq of its `begin`, and
- * whether it wrote it: a request already answered gets the seq of its
- * snapshot, and nothing changes.
+ * Answers a resend request on the stream it was asked for: writes a snapshot
+ * and sends from it, keeping the stream id. Returns the seq of its `begin`,
+ * and whether it wrote it: a request already answered gets the seq of its
+ * snapshot, and nothing changes. A request for a stream that has since been
+ * replaced gets no snapshot and a null seq: the new stream began with one.
  */
 export const resendSnapshot = (
   db: DbService,
   resendId: string,
+  streamId: string,
   hooks?: SnapshotHooks,
-): Promise<{ seq: bigint; written: boolean }> =>
+): Promise<{ seq: bigint | null; written: boolean }> =>
   oneSnapshotAtATime(async () => {
-    if (!(await db.cloudUplink.findUnique({ where: { id: 1 } }))) {
-      throw new Error('No change log stream to resend on');
+    const stream = await db.cloudUplink.findUnique({ where: { id: 1 } });
+    if (!stream) throw new Error('No change log stream to resend on');
+    if (stream.streamId !== streamId) {
+      logger.log(`Skipped resend ${resendId}: its stream was replaced`);
+      return { seq: null, written: false };
     }
     const answered = await resendBegin(db, resendId);
     if (answered !== null) return { seq: answered, written: false };
