@@ -14,22 +14,53 @@ export interface Tx {
   afterCommit: (effect: () => void) => void;
 }
 
+/** Tries in total for a transaction Postgres aborts in a deadlock */
+export const DEADLOCK_TRIES = 3;
+
+/**
+ * Whether Postgres aborted the transaction in a deadlock (40P01). Prisma
+ * reports it as P2034 from a model query and P2010 from a raw one, both with
+ * the driver's code.
+ */
+export const isDeadlock = (e: unknown): boolean => {
+  if (!(e instanceof Prisma.PrismaClientKnownRequestError)) return false;
+  const meta = e.meta as
+    | {
+        code?: unknown;
+        driverAdapterError?: { cause?: { originalCode?: unknown } };
+      }
+    | undefined;
+  return (
+    meta?.driverAdapterError?.cause?.originalCode === '40P01' ||
+    meta?.code === '40P01'
+  );
+};
+
 /**
  * Runs `work` in one transaction, then its after-commit effects. A rolled-back
- * transaction runs none of them.
+ * transaction runs none of them. One that lost a deadlock is run again, up
+ * to DEADLOCK_TRIES times in all.
  */
 export async function runInTransaction<T>(
   prisma: DbService,
   work: (tx: Tx) => Promise<T>,
   options?: { maxWait?: number; timeout?: number },
 ): Promise<T> {
-  const effects: (() => void)[] = [];
-  const result = await prisma.$transaction(
-    (db) => work({ db, afterCommit: (effect) => effects.push(effect) }),
-    options,
-  );
-  for (const effect of effects) effect();
-  return result;
+  for (let attempt = 1; ; attempt++) {
+    const effects: (() => void)[] = [];
+    let result: T;
+    try {
+      result = await prisma.$transaction(
+        (db) => work({ db, afterCommit: (effect) => effects.push(effect) }),
+        options,
+      );
+    } catch (e) {
+      if (attempt < DEADLOCK_TRIES && isDeadlock(e)) continue;
+      throw e;
+    }
+    for (const effect of effects) effect();
+    return result;
+  }
 }
 
 /**
