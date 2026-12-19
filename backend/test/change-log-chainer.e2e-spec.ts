@@ -1,11 +1,16 @@
 import { INestApplication } from '@nestjs/common';
+import { randomUUID } from 'crypto';
 import {
   chainAll,
   firstBrokenLink,
   logChanges,
+  resendSnapshot,
   startStream,
 } from 'src/change-log/changeLog';
-import { ChangeLogService } from 'src/change-log/changeLog.service';
+import {
+  CHAIN_POLL_MS,
+  ChangeLogService,
+} from 'src/change-log/changeLog.service';
 import { serializeRoom } from 'src/change-log/serialize';
 import { DbService, runInTransaction } from 'src/db/db.service';
 
@@ -241,6 +246,44 @@ describe('Change log chainer (e2e)', () => {
     expect(attemptValues(last.data)[0]).toEqual([1, 3004]);
     expect(firstBrokenLink(await allEntries())).toBeNull();
   }, 120_000);
+
+  it('writes one snapshot at a time', async () => {
+    const reading = gate();
+    const release = gate();
+    const first = startStream(db, {
+      afterRead: async () => {
+        reading.open();
+        await release.opened;
+      },
+    });
+    await reading.opened;
+    const second = resendSnapshot(db, randomUUID());
+    // Time for the second to chain its begin, were it not waiting
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    release.open();
+    await Promise.all([first, second]);
+
+    const markers = (await allEntries())
+      .filter((entry) => entry.entity === 'snapshot')
+      .map((entry) => entry.entityId);
+    expect((await second).written).toBe(true);
+    expect(markers.slice(-4)).toEqual(['begin', 'end', 'begin', 'end']);
+  });
+
+  it('chains a write in the background', async () => {
+    const room = await addRoom('background');
+    await runInTransaction(db, ({ db: tx }) =>
+      logChanges(tx, { room: [room.id] }),
+    );
+    // Read without chainAll: only the service's chainer can chain it
+    await waitFor(
+      async () =>
+        (await db.changeLogEntry.count({
+          where: { entity: 'room', entityId: room.id },
+        })) === 1,
+      CHAIN_POLL_MS * 10,
+    );
+  });
 
   it('chains entries left pending by a restart', async () => {
     const service = app.get(ChangeLogService);

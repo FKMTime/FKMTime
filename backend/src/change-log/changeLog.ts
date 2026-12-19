@@ -549,6 +549,19 @@ const snapshotChunk = (
     },
   );
 
+let snapshots: Promise<unknown> = Promise.resolve();
+
+/**
+ * Runs `run` once every snapshot started before it has finished. One
+ * snapshot's entries must not land between another's `begin` and `end`, and
+ * a snapshot holds no lock that would keep a second one out.
+ */
+const oneSnapshotAtATime = <T>(run: () => Promise<T>): Promise<T> => {
+  const result = snapshots.then(run);
+  snapshots = result.catch(() => undefined);
+  return result;
+};
+
 /**
  * Writes a snapshot of every record, between a `begin` entry (carrying the
  * resend request it answers, if any) and an `end` entry, and chains it.
@@ -588,18 +601,20 @@ const writeSnapshot = async (
   await chainThrough(db, endId);
 };
 
-/**
- * Starts a new stream: a new stream id, sent from a snapshot of every
- * record. Nothing before the snapshot is sent on it.
- */
-export const startStream = async (
-  db: DbService,
-  hooks?: SnapshotHooks,
-): Promise<string> => {
+const writeStream = async (db: DbService, hooks?: SnapshotHooks) => {
   const streamId = randomUUID();
   await writeSnapshot(db, { streamId, resendId: null }, hooks);
   return streamId;
 };
+
+/**
+ * Starts a new stream: a new stream id, sent from a snapshot of every
+ * record. Nothing before the snapshot is sent on it.
+ */
+export const startStream = (
+  db: DbService,
+  hooks?: SnapshotHooks,
+): Promise<string> => oneSnapshotAtATime(() => writeStream(db, hooks));
 
 /** The seq of the snapshot `begin` answering a resend request, once chained */
 const resendBegin = async (db: DbService, resendId: string) => {
@@ -632,38 +647,40 @@ const resendBegin = async (db: DbService, resendId: string) => {
  * whether it wrote it: a request already answered gets the seq of its
  * snapshot, and nothing changes.
  */
-export const resendSnapshot = async (
+export const resendSnapshot = (
   db: DbService,
   resendId: string,
   hooks?: SnapshotHooks,
-): Promise<{ seq: bigint; written: boolean }> => {
-  if (!(await db.cloudUplink.findUnique({ where: { id: 1 } }))) {
-    throw new Error('No change log stream to resend on');
-  }
-  const answered = await resendBegin(db, resendId);
-  if (answered !== null) return { seq: answered, written: false };
-  await writeSnapshot(db, { streamId: null, resendId }, hooks);
-  const seq = await resendBegin(db, resendId);
-  if (seq === null) throw new Error('The resend snapshot was not written');
-  return { seq, written: true };
-};
+): Promise<{ seq: bigint; written: boolean }> =>
+  oneSnapshotAtATime(async () => {
+    if (!(await db.cloudUplink.findUnique({ where: { id: 1 } }))) {
+      throw new Error('No change log stream to resend on');
+    }
+    const answered = await resendBegin(db, resendId);
+    if (answered !== null) return { seq: answered, written: false };
+    await writeSnapshot(db, { streamId: null, resendId }, hooks);
+    const seq = await resendBegin(db, resendId);
+    if (seq === null) throw new Error('The resend snapshot was not written');
+    return { seq, written: true };
+  });
 
 /**
  * Starts the log's first stream, unless it has one. Also starts a new one
  * when the last snapshot never finished (the server stopped while writing
  * it), so the cloud gets a whole one.
  */
-export const ensureStream = async (db: DbService): Promise<void> => {
-  await chainAll(db);
-  const stream = await db.cloudUplink.findUnique({ where: { id: 1 } });
-  const lastMarker = await db.changeLogEntry.findFirst({
-    where: { entity: 'snapshot' },
-    orderBy: { seq: 'desc' },
-    select: { entityId: true },
+export const ensureStream = (db: DbService): Promise<void> =>
+  oneSnapshotAtATime(async () => {
+    await chainAll(db);
+    const stream = await db.cloudUplink.findUnique({ where: { id: 1 } });
+    const lastMarker = await db.changeLogEntry.findFirst({
+      where: { entity: 'snapshot' },
+      orderBy: { seq: 'desc' },
+      select: { entityId: true },
+    });
+    if (stream && lastMarker?.entityId !== 'begin') return;
+    await writeStream(db);
   });
-  if (stream && lastMarker?.entityId !== 'begin') return;
-  await startStream(db);
-};
 
 /**
  * Whether each entry's chain follows from the one before, from the first
