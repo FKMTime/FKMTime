@@ -79,6 +79,25 @@ describe("AssignCardModal", () => {
         expect(onClose).not.toHaveBeenCalled();
     });
 
+    it("says a phone is not a card", async () => {
+        vi.mocked(updatePerson).mockResolvedValueOnce(400);
+        const onClose = vi.fn();
+        render(
+            <AssignCardModal isOpen onClose={onClose} person={person("")} />
+        );
+
+        await userEvent.type(
+            screen.getByLabelText("Card"),
+            "9223372036854788153"
+        );
+        await userEvent.click(screen.getByRole("button", { name: "Save" }));
+
+        expect(
+            await screen.findByText("That is a phone, not a card")
+        ).toBeTruthy();
+        expect(onClose).not.toHaveBeenCalled();
+    });
+
     it("labels the card field", () => {
         render(
             <AssignCardModal isOpen onClose={vi.fn()} person={person("123")} />

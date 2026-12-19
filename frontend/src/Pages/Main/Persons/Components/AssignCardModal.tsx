@@ -37,6 +37,8 @@ const AssignCardModal = ({ isOpen, onClose, person }: AssignCardModalProps) => {
             onClose();
         } else if (status === 409) {
             setError("This card is already assigned to another person");
+        } else if (status === 400) {
+            setError("That is a phone, not a card");
         } else {
             setError("Something went wrong");
         }

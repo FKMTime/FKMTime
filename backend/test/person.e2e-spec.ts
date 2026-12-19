@@ -5,6 +5,9 @@ import * as request from 'supertest';
 import { found } from '../src/test-utils/found';
 import { createTestApp } from './helpers/app.helper';
 
+/** A phone's id: decimal, with the top bit of 64 set */
+const PHONE_ID = (2n ** 63n + 12345n).toString();
+
 describe('PersonController (e2e)', () => {
   let app: INestApplication;
   let db: DbService;
@@ -132,6 +135,36 @@ describe('PersonController (e2e)', () => {
         where: { id: personId },
         data: { cardId: person.cardId },
       });
+    });
+
+    it('refuses a phone id as a card', async () => {
+      const before = found(
+        await db.person.findUnique({ where: { id: personId } }),
+        'person',
+      );
+      const res = await request(app.getHttpServer())
+        .put(`/person/${personId}`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ cardId: PHONE_ID })
+        .expect(400);
+
+      expect(res.body.message).toBe('That is a phone, not a card');
+      const after = found(
+        await db.person.findUnique({ where: { id: personId } }),
+        'person',
+      );
+      expect(after.cardId).toBe(before.cardId);
+    });
+
+    it('refuses a phone id as a card at check-in', async () => {
+      const res = await request(app.getHttpServer())
+        .post(`/person/check-in/${personId}`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ cardId: PHONE_ID })
+        .expect(400);
+
+      expect(res.body.message).toBe('That is a phone, not a card');
+      expect(await db.person.count({ where: { cardId: PHONE_ID } })).toBe(0);
     });
 
     it('returns 401 when not authenticated', async () => {
