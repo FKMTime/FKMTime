@@ -15,6 +15,7 @@ import {
 } from '../src/generated/prisma/client';
 import { found } from '../src/test-utils/found';
 import { createTestApp } from './helpers/app.helper';
+import { chainedLog } from './helpers/change-log.helper';
 import { getGeneratedCompetition } from './helpers/dummy-wca.helper';
 import { listenOnLoopback } from './helpers/loopback.helper';
 
@@ -66,13 +67,15 @@ describe('Change log of import and sync (e2e)', () => {
     );
   const lastSeq = async () =>
     (
-      await db.changeLogEntry.findFirst({
+      await (
+        await chainedLog(db)
+      ).findFirst({
         orderBy: { seq: 'desc' },
         select: { seq: true },
       })
     )?.seq ?? 0n;
-  const entriesAfter = (seq: bigint) =>
-    db.changeLogEntry.findMany({
+  const entriesAfter = async (seq: bigint) =>
+    (await chainedLog(db)).findMany({
       where: { seq: { gt: seq } },
       orderBy: { seq: 'asc' },
     });

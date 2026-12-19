@@ -6,7 +6,7 @@ import {
 } from '@nestjs/common';
 
 import { CloudAuthService } from '../cloud/cloud-auth.service';
-import { DbService, runInTransaction } from '../db/db.service';
+import { DbService } from '../db/db.service';
 import { entryJson, resendSnapshot, startStream } from './changeLog';
 import { ChangeLogService } from './changeLog.service';
 import { Uplink, UplinkStore } from './uplink';
@@ -22,9 +22,7 @@ export interface UplinkStatus {
   rejected: number;
 }
 
-const SNAPSHOT_TIMEOUT_MS = 120_000;
-
-/** The uplink's reads and writes; reads never take the log's lock */
+/** The uplink's reads and writes. It sees only chained entries. */
 export const dbUplinkStore = (db: DbService): UplinkStore => ({
   stream: () =>
     db.cloudUplink.findUnique({
@@ -63,23 +61,9 @@ export const dbUplinkStore = (db: DbService): UplinkStore => ({
     });
   },
   startStream: async () => {
-    await runInTransaction(db, ({ db: tx }) => startStream(tx), {
-      timeout: SNAPSHOT_TIMEOUT_MS,
-    });
+    await startStream(db);
   },
-  resend: async (resendId) => {
-    const last = await db.changeLogEntry.findFirst({
-      orderBy: { seq: 'desc' },
-      select: { seq: true },
-    });
-    const begin = await runInTransaction(
-      db,
-      ({ db: tx }) => resendSnapshot(tx, resendId),
-      { timeout: SNAPSHOT_TIMEOUT_MS },
-    );
-    // A snapshot written now starts after every entry there was before
-    return begin > (last?.seq ?? 0n);
-  },
+  resend: async (resendId) => (await resendSnapshot(db, resendId)).written,
 });
 
 /**
@@ -154,8 +138,14 @@ export class UplinkService
       orderBy: { seq: 'desc' },
       select: { seq: true },
     });
+    const pending = await this.prisma.changeLogPending.findFirst({
+      select: { id: true },
+    });
     const upToDate =
-      !!uplink && !uplink.lastError && uplink.ackedSeq >= (last?.seq ?? 0n);
+      !!uplink &&
+      !uplink.lastError &&
+      !pending &&
+      uplink.ackedSeq >= (last?.seq ?? 0n);
     return {
       state: upToDate ? 'upToDate' : 'behind',
       lastSentAt: uplink?.lastAckAt?.toISOString() ?? null,

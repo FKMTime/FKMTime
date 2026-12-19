@@ -9,6 +9,7 @@ import {
 } from '../src/generated/prisma/client';
 import { found } from '../src/test-utils/found';
 import { createTestApp } from './helpers/app.helper';
+import { chainedLog } from './helpers/change-log.helper';
 import {
   createRoleUsers,
   createTestPersons,
@@ -47,15 +48,17 @@ describe('Change log of attempt writes (e2e)', () => {
 
   const lastSeq = async () =>
     (
-      await db.changeLogEntry.findFirst({
+      await (
+        await chainedLog(db)
+      ).findFirst({
         orderBy: { seq: 'desc' },
         select: { seq: true },
       })
     )?.seq ?? 0n;
 
   /** The entries logged for one record since the test began, oldest first */
-  const logged = (entity: string, entityId: string) =>
-    db.changeLogEntry.findMany({
+  const logged = async (entity: string, entityId: string) =>
+    (await chainedLog(db)).findMany({
       where: { entity, entityId, seq: { gt: since } },
       orderBy: { seq: 'asc' },
     });
