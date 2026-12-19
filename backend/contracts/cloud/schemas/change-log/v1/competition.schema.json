@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Competition",
+  "description": "The competition the venue runs. id: the WCA competition id.",
+  "type": "object",
+  "required": ["wcaId", "name", "wcifFetchedAt", "unofficialEvents"],
+  "properties": {
+    "wcaId": {
+      "type": "string"
+    },
+    "name": {
+      "type": "string"
+    },
+    "wcifFetchedAt": {
+      "type": ["string", "null"],
+      "format": "date-time"
+    },
+    "unofficialEvents": {
+      "type": "array",
+      "description": "WCIF event objects, each round's results and scrambleSets removed",
+      "items": {
+        "type": "object",
+        "required": ["id"],
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

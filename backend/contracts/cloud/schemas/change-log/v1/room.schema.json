@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Room",
+  "description": "A venue room. id: the venue's room id.",
+  "type": "object",
+  "required": ["name", "color", "currentGroupIds", "startedGroupIds"],
+  "properties": {
+    "name": {
+      "type": "string"
+    },
+    "color": {
+      "type": "string"
+    },
+    "currentGroupIds": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "startedGroupIds": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  }
+}

@@ -1,0 +1,68 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Person",
+  "description": "A person at the venue. id: the venue's person id.",
+  "type": "object",
+  "required": [
+    "registrantId",
+    "wcaId",
+    "wcaUserId",
+    "name",
+    "countryIso2",
+    "avatarUrl",
+    "canCompete",
+    "checkedInAt",
+    "groups"
+  ],
+  "properties": {
+    "registrantId": {
+      "type": ["integer", "null"]
+    },
+    "wcaId": {
+      "type": ["string", "null"]
+    },
+    "wcaUserId": {
+      "type": ["integer", "null"]
+    },
+    "name": {
+      "type": "string"
+    },
+    "countryIso2": {
+      "type": ["string", "null"]
+    },
+    "avatarUrl": {
+      "type": ["string", "null"]
+    },
+    "canCompete": {
+      "type": "boolean"
+    },
+    "checkedInAt": {
+      "type": ["string", "null"],
+      "format": "date-time"
+    },
+    "groups": {
+      "type": "array",
+      "description": "Assigned StaffActivity rows whose role has a WCIF assignment code",
+      "items": {
+        "title": "PersonGroup",
+        "type": "object",
+        "required": ["groupId", "assignmentCode"],
+        "properties": {
+          "groupId": {
+            "type": "string"
+          },
+          "assignmentCode": {
+            "type": "string",
+            "enum": [
+              "competitor",
+              "staff-judge",
+              "staff-runner",
+              "staff-scrambler",
+              "staff-delegate"
+            ]
+          }
+        }
+      }
+    }
+  }
+}

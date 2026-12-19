@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Warning",
+  "description": "A warning given to a person. id: the venue's id.",
+  "type": "object",
+  "required": [
+    "personId",
+    "description",
+    "createdById",
+    "createdAt",
+    "updatedAt"
+  ],
+  "properties": {
+    "personId": {
+      "type": "string"
+    },
+    "description": {
+      "type": "string"
+    },
+    "createdById": {
+      "type": "string"
+    },
+    "createdAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "updatedAt": {
+      "type": "string",
+      "format": "date-time"
+    }
+  }
+}

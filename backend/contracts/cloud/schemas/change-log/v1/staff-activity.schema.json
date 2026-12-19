@@ -1,0 +1,69 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "StaffActivity",
+  "description": "A person's role in a group and their attendance. id: the venue's id.",
+  "type": "object",
+  "required": [
+    "personId",
+    "groupId",
+    "role",
+    "isAssigned",
+    "status",
+    "leftEarly",
+    "noShow",
+    "replacedById",
+    "deviceId",
+    "comment",
+    "createdAt",
+    "updatedAt"
+  ],
+  "properties": {
+    "personId": {
+      "type": "string"
+    },
+    "groupId": {
+      "type": "string"
+    },
+    "role": {
+      "type": "string",
+      "enum": [
+        "competitor",
+        "judge",
+        "runner",
+        "scrambler",
+        "delegate",
+        "staff_other"
+      ]
+    },
+    "isAssigned": {
+      "type": "boolean"
+    },
+    "status": {
+      "type": "string",
+      "enum": ["present", "absent", "late", "replaced"]
+    },
+    "leftEarly": {
+      "type": "boolean"
+    },
+    "noShow": {
+      "type": "boolean"
+    },
+    "replacedById": {
+      "type": ["string", "null"]
+    },
+    "deviceId": {
+      "type": ["string", "null"]
+    },
+    "comment": {
+      "type": ["string", "null"]
+    },
+    "createdAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "updatedAt": {
+      "type": "string",
+      "format": "date-time"
+    }
+  }
+}
