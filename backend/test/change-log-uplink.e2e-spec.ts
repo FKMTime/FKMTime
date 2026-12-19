@@ -116,6 +116,10 @@ describe('Change log uplink (e2e)', () => {
     await request(app.getHttpServer()).get('/cloud/status').expect(401);
   });
 
+  it('needs an organizer to retry', async () => {
+    await request(app.getHttpServer()).post('/cloud/retry').expect(401);
+  });
+
   it('sends the log in order, as the bytes its chain was computed over', async () => {
     const start = (await uplinkRow()).ackedSeq;
     cloud.configure();
@@ -241,5 +245,69 @@ describe('Change log uplink (e2e)', () => {
         where: { data: { path: ['resendId'], equals: RESEND_ID } },
       }),
     ).toBe(1);
+  });
+
+  const retry = () =>
+    request(app.getHttpServer())
+      .post('/cloud/retry')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(202);
+
+  it("sends at once on a retry instead of after an hour's stop", async () => {
+    cloud.answers = [
+      {
+        status: 409,
+        body: { statusCode: 409, code: 'COMPETITION_MISMATCH', message: '' },
+      },
+    ];
+    const from = cloud.batches.length;
+    await writeRooms(1);
+    await waitFor(async () =>
+      /another competition/.test((await status()).problem ?? ''),
+    );
+    expect(cloud.batches).toHaveLength(from + 1);
+
+    await retry();
+    await caughtUp();
+    expect(cloud.batches).toHaveLength(from + 2);
+    await waitFor(async () => (await status()).state === 'upToDate');
+  });
+
+  it('sends again on a retry pressed while a batch is on its way', async () => {
+    let answer = () => {};
+    cloud.answers = [
+      {
+        status: 409,
+        body: { statusCode: 409, code: 'COMPETITION_MISMATCH', message: '' },
+        after: new Promise<void>((resolve) => (answer = resolve)),
+      },
+    ];
+    const from = cloud.batches.length;
+    await writeRooms(1);
+    await waitFor(async () => cloud.batches.length > from);
+
+    await retry();
+    answer();
+    await caughtUp();
+    expect(cloud.batches).toHaveLength(from + 2);
+  });
+
+  it("keeps the stop after a batch the cloud couldn't read", async () => {
+    cloud.answers = [
+      {
+        status: 400,
+        body: { statusCode: 400, code: 'INVALID_BATCH', message: '' },
+      },
+    ];
+    const from = cloud.batches.length;
+    await writeRooms(1);
+    await waitFor(async () =>
+      /could not read/.test((await status()).problem ?? ''),
+    );
+
+    await retry();
+    await new Promise((resolve) => setTimeout(resolve, 1_500));
+    expect(cloud.batches).toHaveLength(from + 1);
+    expect((await status()).state).toBe('behind');
   });
 });

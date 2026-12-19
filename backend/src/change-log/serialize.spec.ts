@@ -105,7 +105,7 @@ describe('change-log records', () => {
       wcaRegistrationId: 1017,
       name: 'Ola Mockowska',
       wcaId: '2019MOCK01',
-      wcaUserId: null,
+      wcaUserId: 4017,
       countryIso2: 'PL',
       gender: 'f',
       canCompete: true,
@@ -130,7 +130,7 @@ describe('change-log records', () => {
       { groupId: '333-r1-g7', assignmentCode: 'staff-scrambler' },
       { groupId: '333-r1-g8', assignmentCode: 'staff-delegate' },
     ]);
-    expect(data.wcaUserId).toBeNull();
+    expect(data.wcaUserId).toBe(4017);
     for (const field of ['birthdate', 'cardId', 'gender', 'email']) {
       expect(keysDeep(data)).not.toContain(field);
     }

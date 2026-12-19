@@ -1,6 +1,6 @@
 import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
 import { activityName } from 'src/activityName';
-import { personWhereCardId } from 'src/phone-key/phoneKey';
+import { isPhoneId, personWhereCardId } from 'src/phone-key/phoneKey';
 import { WcaService } from 'src/wca/wca.service';
 import { Assignment, Competition } from 'wcif-helpers';
 import { getActivityInfoFromSchedule, getPersonFromWcif } from 'wcif-helpers';
@@ -192,6 +192,7 @@ export class PersonService {
   }
 
   async checkIn(personId: string, data: UpdatePersonDto) {
+    rejectPhoneId(data.cardId);
     try {
       await runInTransaction(this.prisma, async ({ db }) => {
         await db.person.update({
@@ -312,6 +313,7 @@ export class PersonService {
       throw new HttpException('cardId is required', HttpStatus.BAD_REQUEST);
     }
     const cardId = data.cardId ? data.cardId.toString() : null;
+    rejectPhoneId(cardId);
     try {
       // Card ids stay out of the change log, so this is not logged
       await this.prisma.person.update({
@@ -390,6 +392,7 @@ export class PersonService {
   }
 
   async addPerson(data: AddPersonDto) {
+    rejectPhoneId(data.cardId);
     if (data.canCompete && !data.countryIso2) {
       throw new HttpException(
         {
@@ -688,3 +691,16 @@ export class PersonService {
     }
   }
 }
+
+/**
+ * A phone's id is in the range card ids never reach. Lookups take it to the
+ * phone's key, so saved as a card it would never match.
+ */
+const rejectPhoneId = (cardId: string | number | null | undefined) => {
+  if (cardId != null && isPhoneId(String(cardId).trim())) {
+    throw new HttpException(
+      { code: 'PHONE_NOT_CARD', message: 'That is a phone, not a card' },
+      HttpStatus.BAD_REQUEST,
+    );
+  }
+};

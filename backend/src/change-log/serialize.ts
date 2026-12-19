@@ -91,7 +91,7 @@ type PersonRow = Prisma.PersonGetPayload<{ include: typeof personInclude }>;
 export const serializePerson = (person: PersonRow): Contract.Person => ({
   registrantId: person.registrantId,
   wcaId: person.wcaId,
-  wcaUserId: null,
+  wcaUserId: person.wcaUserId,
   name: person.name,
   countryIso2: person.countryIso2,
   avatarUrl: person.avatarUrl,

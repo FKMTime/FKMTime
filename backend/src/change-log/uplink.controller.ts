@@ -1,4 +1,4 @@
-import { Controller, Get, UseGuards } from '@nestjs/common';
+import { Controller, Get, HttpCode, Post, UseGuards } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
 import { OrganizerGuard } from 'src/auth/guards/organizer.guard';
 
@@ -13,5 +13,13 @@ export class UplinkController {
   @Get('status')
   async getStatus(): Promise<UplinkStatus> {
     return await this.uplinkService.status();
+  }
+
+  /** Sends the change log now, instead of after a wait */
+  @UseGuards(AuthGuard('jwt'), OrganizerGuard)
+  @Post('retry')
+  @HttpCode(202)
+  retry(): void {
+    this.uplinkService.retry();
   }
 }

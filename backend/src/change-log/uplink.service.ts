@@ -48,6 +48,14 @@ export const dbUplinkStore = (db: DbService): UplinkStore => ({
         select: { chain: true },
       })
     )?.chain ?? null,
+  streamStart: async () => {
+    // A stream starts with a snapshot no resend asked for
+    const [row] = await db.$queryRaw<Array<{ seq: bigint | null }>>`
+      SELECT max(seq) AS seq FROM change_log_entry
+      WHERE entity = 'snapshot' AND entity_id = 'begin'
+        AND data->>'resendId' IS NULL`;
+    return row?.seq ? row.seq - 1n : 0n;
+  },
   acknowledge: async (streamId, ack, at) => {
     await db.cloudUplink.updateMany({
       where: { id: 1, streamId },
@@ -80,6 +88,7 @@ export class UplinkService
   private stopped = false;
   private timer: NodeJS.Timeout | null = null;
   private wake: (() => void) | null = null;
+  private retryNow = false;
   private running: Promise<void> = Promise.resolve();
 
   constructor(
@@ -119,13 +128,31 @@ export class UplinkService
         delay = 5_000;
       }
       if (this.stopped) break;
+      if (this.retryNow) {
+        // Pressed while a step ran: the step may have stopped it again
+        this.retryNow = false;
+        this.uplink.retry();
+        continue;
+      }
       await new Promise<void>((resolve) => {
         this.wake = resolve;
         this.timer = setTimeout(resolve, delay);
       });
+      // A retry wakes it early: the timer would keep the process up
+      if (this.timer) clearTimeout(this.timer);
       this.timer = null;
       this.wake = null;
     }
+  }
+
+  /**
+   * Sends now instead of after the backoff or an hour's stop; not when the
+   * cloud couldn't read the last batch, which would only go again as it was
+   */
+  retry() {
+    this.uplink.retry();
+    if (this.wake) this.wake();
+    else this.retryNow = true;
   }
 
   async status(): Promise<UplinkStatus> {

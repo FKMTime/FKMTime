@@ -23,7 +23,12 @@ export interface ReceivedBatch {
   authorization: string | undefined;
 }
 
-export type FakeAnswer = { status: number; body?: unknown };
+export type FakeAnswer = {
+  status: number;
+  body?: unknown;
+  /** Answers once this settles, to hold a request open */
+  after?: Promise<unknown>;
+};
 
 /**
  * The FKMTime cloud's token and change-log endpoints on a local port. Every
@@ -111,6 +116,7 @@ export class FakeChangeCloud {
               rejected: [],
             },
           };
+      await answer.after;
       res.writeHead(answer.status, { 'Content-Type': 'application/json' });
       res.end(answer.body === undefined ? '' : JSON.stringify(answer.body));
       return;

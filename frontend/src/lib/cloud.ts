@@ -1,4 +1,5 @@
-import { backendQuery } from "./request";
+import { queryClient } from "./queryClient";
+import { backendQuery, backendRequest } from "./request";
 
 export interface CloudStatus {
     state: "off" | "upToDate" | "behind";
@@ -12,3 +13,12 @@ export interface CloudStatus {
 
 /** Whether the venue's changes reach the FKMTime cloud */
 export const cloudStatusQuery = backendQuery<CloudStatus>("cloud/status");
+
+/** Has the server send its changes to the cloud now, instead of waiting */
+export const retryCloud = async () => {
+    const response = await backendRequest("cloud/retry", "POST", true);
+    return response.ok;
+};
+
+export const invalidateCloudStatus = () =>
+    queryClient.invalidateQueries({ queryKey: [cloudStatusQuery.key] });
