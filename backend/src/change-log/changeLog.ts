@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { createHash, randomUUID } from 'crypto';
 import { Competition as Wcif } from 'wcif-helpers';
 
@@ -22,6 +23,8 @@ import {
 } from './serialize';
 
 export const CHANGE_LOG_FORMAT = 1;
+
+const logger = new Logger('ChangeLog');
 
 /** The previous chain of a stream's first entry */
 export const FIRST_PREVIOUS_CHAIN = '0'.repeat(64);
@@ -376,10 +379,20 @@ export const planEntries = (
 
 const CHAINER_LOCK = Prisma.sql`SELECT pg_advisory_xact_lock(hashtext('fkmtime-change-log-chainer'))`;
 
+/** A snapshot's `begin`, written and chained in one transaction */
+type Begin = {
+  data: { resendId: string | null };
+  streamId: string | null;
+};
+
 /**
  * Numbers and chains up to `limit` pending entries, oldest first, in its own
  * transaction. One chainer runs at a time, under a lock no writer takes.
  * Returns how many pending entries it took.
+ *
+ * With `begin`, it writes that snapshot `begin` and chains it with every
+ * entry pending before it, so a `begin` never waits in change_log_pending
+ * for a later chainer to move the stream to it.
  *
  * It only sees committed entries, and may chain an entry before an older
  * one still being written. Never for one record: a later write's entry is
@@ -389,13 +402,19 @@ const CHAINER_LOCK = Prisma.sql`SELECT pg_advisory_xact_lock(hashtext('fkmtime-c
 export const chainPending = (
   db: DbService,
   limit = CHAIN_BATCH,
+  begin?: Begin,
 ): Promise<number> =>
   db.$transaction(
     async (tx) => {
       await tx.$executeRaw(CHAINER_LOCK);
+      if (begin) {
+        await tx.changeLogPending.create({
+          data: { entity: 'snapshot', entityId: 'begin', ...begin },
+        });
+      }
       const pending = await tx.changeLogPending.findMany({
         orderBy: { id: 'asc' },
-        take: limit,
+        take: begin ? undefined : limit,
       });
       if (pending.length === 0) return 0;
 
@@ -505,7 +524,11 @@ const chainThrough = async (db: DbService, id: bigint) => {
   }
 };
 
+export type ResendOutcome = 'written' | 'answered' | 'replaced';
+
 export interface SnapshotHooks {
+  /** Runs once the snapshot is at the front of the queue, before its begin */
+  beforeBegin?: () => Promise<void>;
   /** Runs in each chunk's transaction, after it read its records */
   afterRead?: (entity: ChangeLogEntity) => Promise<void>;
 }
@@ -580,15 +603,13 @@ const writeSnapshot = async (
   begin: { streamId: string | null; resendId: string | null },
   hooks: SnapshotHooks = {},
 ) => {
-  const { id: beginId } = await db.changeLogPending.create({
-    data: {
-      entity: 'snapshot',
-      entityId: 'begin',
-      data: { resendId: begin.resendId },
-      streamId: begin.streamId,
-    },
+  await hooks.beforeBegin?.();
+  // The backlog in batches first, so the transaction writing begin is short
+  while ((await chainPending(db)) === CHAIN_BATCH);
+  await chainPending(db, CHAIN_BATCH, {
+    data: { resendId: begin.resendId },
+    streamId: begin.streamId,
   });
-  await chainThrough(db, beginId);
   for (const entity of CHANGE_LOG_ENTITIES) {
     let after: string | null = null;
     do {
@@ -642,26 +663,32 @@ const resendBegin = async (db: DbService, resendId: string) => {
 };
 
 /**
- * Answers a resend request on the current stream: writes a snapshot and
- * sends from it, keeping the stream id. Returns the seq of its `begin`, and
- * whether it wrote it: a request already answered gets the seq of its
- * snapshot, and nothing changes.
+ * Answers a resend request on the stream it was asked for: writes a snapshot
+ * and sends from it, keeping the stream id. Returns the seq of its `begin`:
+ * - `written`: it wrote the snapshot;
+ * - `answered`: the request was already answered, nothing changes;
+ * - `replaced`: the stream was replaced while the request waited, so it gets
+ *   no snapshot and a null seq; the new stream began with one.
  */
 export const resendSnapshot = (
   db: DbService,
   resendId: string,
+  streamId: string,
   hooks?: SnapshotHooks,
-): Promise<{ seq: bigint; written: boolean }> =>
+): Promise<{ seq: bigint | null; outcome: ResendOutcome }> =>
   oneSnapshotAtATime(async () => {
-    if (!(await db.cloudUplink.findUnique({ where: { id: 1 } }))) {
-      throw new Error('No change log stream to resend on');
+    const stream = await db.cloudUplink.findUnique({ where: { id: 1 } });
+    if (!stream) throw new Error('No change log stream to resend on');
+    if (stream.streamId !== streamId) {
+      logger.log(`Skipped resend ${resendId}: its stream was replaced`);
+      return { seq: null, outcome: 'replaced' };
     }
     const answered = await resendBegin(db, resendId);
-    if (answered !== null) return { seq: answered, written: false };
+    if (answered !== null) return { seq: answered, outcome: 'answered' };
     await writeSnapshot(db, { streamId: null, resendId }, hooks);
     const seq = await resendBegin(db, resendId);
     if (seq === null) throw new Error('The resend snapshot was not written');
-    return { seq, written: true };
+    return { seq, outcome: 'written' };
   });
 
 /**

@@ -247,17 +247,21 @@ describe('Change log chainer (e2e)', () => {
     expect(firstBrokenLink(await allEntries())).toBeNull();
   }, 120_000);
 
+  const currentStream = async () =>
+    (await db.cloudUplink.findUniqueOrThrow({ where: { id: 1 } })).streamId;
+
   it('writes one snapshot at a time', async () => {
     const reading = gate();
     const release = gate();
-    const first = startStream(db, {
+    const streamId = await currentStream();
+    const first = resendSnapshot(db, randomUUID(), streamId, {
       afterRead: async () => {
         reading.open();
         await release.opened;
       },
     });
     await reading.opened;
-    const second = resendSnapshot(db, randomUUID());
+    const second = resendSnapshot(db, randomUUID(), streamId);
     // Time for the second to chain its begin, were it not waiting
     await new Promise((resolve) => setTimeout(resolve, 300));
     release.open();
@@ -266,8 +270,90 @@ describe('Change log chainer (e2e)', () => {
     const markers = (await allEntries())
       .filter((entry) => entry.entity === 'snapshot')
       .map((entry) => entry.entityId);
-    expect((await second).written).toBe(true);
+    expect((await second).outcome).toBe('written');
     expect(markers.slice(-4)).toEqual(['begin', 'end', 'begin', 'end']);
+  });
+
+  it('skips a resend for a stream replaced while it waited', async () => {
+    const queued = gate();
+    const release = gate();
+    const before = await currentStream();
+    // An import's new stream is next in the queue, but not written yet
+    const imported = startStream(db, {
+      beforeBegin: async () => {
+        queued.open();
+        await release.opened;
+      },
+    });
+    await queued.opened;
+    // The resend is asked for while its stream is still the current one
+    const resendId = randomUUID();
+    const resend = resendSnapshot(db, resendId, before);
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(await currentStream()).toBe(before);
+    release.open();
+    const after = await imported;
+
+    expect(await resend).toEqual({ seq: null, outcome: 'replaced' });
+    expect(after).not.toBe(before);
+    expect(await currentStream()).toBe(after);
+    await chainAll(db);
+    expect(
+      await db.changeLogEntry.count({
+        where: { data: { path: ['resendId'], equals: resendId } },
+      }),
+    ).toBe(0);
+    const markers = (await allEntries())
+      .filter((entry) => entry.entity === 'snapshot')
+      .map((entry) => entry.entityId);
+    expect(markers.slice(-2)).toEqual(['begin', 'end']);
+  });
+
+  it('keeps the stream when a new one fails before its begin is chained', async () => {
+    const service = app.get(ChangeLogService);
+    await service.onApplicationShutdown();
+    const release = gate();
+    let holder: Promise<unknown> = Promise.resolve();
+    try {
+      await chainAll(db);
+      const before = await currentStream();
+      const holding = gate();
+      // Holds the stream's row: chaining the new stream's begin, which moves
+      // the stream, waits for it with the begin written but not committed
+      holder = db.$transaction(
+        async (tx) => {
+          await tx.$queryRaw`SELECT 1 FROM cloud_uplink WHERE id = 1 FOR UPDATE`;
+          holding.open();
+          await release.opened;
+        },
+        { timeout: 20_000 },
+      );
+      await holding.opened;
+      const failed = startStream(db).then(
+        () => null,
+        (e: unknown) => e,
+      );
+      const waiting = async () =>
+        (
+          await db.$queryRaw<{ pid: number }[]>`
+            SELECT pid FROM pg_stat_activity
+            WHERE datname = current_database() AND wait_event_type = 'Lock'`
+        ).map((row) => row.pid);
+      await waitFor(async () => (await waiting()).length === 1);
+      // The server's connection drops while it waits
+      const [pid] = await waiting();
+      await db.$queryRaw`SELECT pg_terminate_backend(${pid}::int)`;
+      expect(await failed).toBeInstanceOf(Error);
+      release.open();
+      await holder;
+
+      await chainAll(db);
+      expect(await currentStream()).toBe(before);
+    } finally {
+      release.open();
+      await holder.catch(() => undefined);
+      service.onApplicationBootstrap();
+    }
   });
 
   it('chains a write in the background', async () => {

@@ -1,5 +1,7 @@
+import { Prisma } from '../generated/prisma/client';
 import {
   DbService,
+  DEADLOCK_TRIES,
   INCLUDING_REMOVED,
   runInTransaction,
   withoutRemovedResultAttempts,
@@ -87,5 +89,50 @@ describe('running work in one transaction', () => {
     ).rejects.toThrow('write failed');
 
     expect(events).toEqual(['begin', 'rollback']);
+  });
+
+  /** As Prisma reports an error the driver gave with `originalCode` */
+  const dbError = (code: string, originalCode: string) =>
+    new Prisma.PrismaClientKnownRequestError('failed', {
+      code,
+      clientVersion: '7',
+      meta: { driverAdapterError: { cause: { originalCode } } },
+    });
+
+  it.each([
+    ['a model query', 'P2034'],
+    ['a raw query', 'P2010'],
+  ])(
+    'tries a transaction deadlocked in %s three times in all',
+    async (_, code) => {
+      const events: string[] = [];
+      const deadlock = dbError(code, '40P01');
+      let tries = 0;
+
+      await expect(
+        runInTransaction(prismaRecording(events), async (tx) => {
+          tx.afterCommit(() => events.push('effect'));
+          tries++;
+          throw deadlock;
+        }),
+      ).rejects.toBe(deadlock);
+
+      expect(tries).toBe(DEADLOCK_TRIES);
+      expect(events).not.toContain('effect');
+    },
+  );
+
+  it('does not try again after another error', async () => {
+    const conflict = dbError('P2034', '40001');
+    let tries = 0;
+
+    await expect(
+      runInTransaction(prismaRecording([]), async () => {
+        tries++;
+        throw conflict;
+      }),
+    ).rejects.toBe(conflict);
+
+    expect(tries).toBe(1);
   });
 });

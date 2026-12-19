@@ -72,6 +72,8 @@ const setUp = (count = 3) => {
     tokens: 0,
     tokenError: null as Error | null,
     snapshots: [] as Array<string | null>,
+    /** The stream each resend was asked for */
+    resendStreams: [] as string[],
   };
   /** Appends a two-entry snapshot, sent from its first entry */
   const writeSnapshot = () => {
@@ -101,11 +103,13 @@ const setUp = (count = 3) => {
       state.streamId = `stream-${state.snapshots.length + 1}`;
       writeSnapshot();
     },
-    resend: async (id) => {
-      if (state.snapshots.includes(id)) return false;
+    resend: async (id, streamId) => {
+      state.resendStreams.push(streamId);
+      if (streamId !== state.streamId) return 'replaced';
+      if (state.snapshots.includes(id)) return 'answered';
       state.snapshots.push(id);
       writeSnapshot();
-      return true;
+      return 'written';
     },
   };
   const sent: Sent[] = [];
@@ -485,7 +489,27 @@ describe('Uplink', () => {
     answers.push({ status: 200, body: { ack: null, resend: { id: 'r-1' } } });
     await uplink.step();
     expect(state.snapshots).toEqual(['r-1']);
+    expect(state.resendStreams).toEqual(['stream-1']);
     expect(state.streamId).toBe('stream-1');
+  });
+
+  it('carries on without a resend when its stream was replaced meanwhile', async () => {
+    const { uplink, state, sent, answers } = setUp(3);
+    answers.push(() => {
+      // A new stream started while the batch was on its way
+      state.streamId = 'stream-2';
+      return { status: 200, body: { ack: null, resend: { id: 'r-1' } } };
+    });
+    expect(await uplink.step()).toBe(0);
+    expect(state.resendStreams).toEqual(['stream-1']);
+    expect(state.snapshots).toEqual([]);
+    expect(state.error).toBeNull();
+    answers.push((s) => ({
+      status: 200,
+      body: { ack: s.batch.toSeq, ackChain: s.batch.toChain, resend: null },
+    }));
+    expect(await uplink.step()).toBe(0);
+    expect(sent[1].batch.streamId).toBe('stream-2');
   });
 
   it('acknowledges, then resends, when an answer has both', async () => {
