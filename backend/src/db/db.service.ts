@@ -1,4 +1,4 @@
-import { Injectable, OnModuleDestroy } from '@nestjs/common';
+import { Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PrismaPg } from '@prisma/adapter-pg';
 
@@ -13,6 +13,8 @@ export interface Tx {
   db: Prisma.TransactionClient;
   afterCommit: (effect: () => void) => void;
 }
+
+const logger = new Logger('Db');
 
 /** Tries in total for a transaction Postgres aborts in a deadlock */
 export const DEADLOCK_TRIES = 3;
@@ -39,7 +41,8 @@ export const isDeadlock = (e: unknown): boolean => {
 /**
  * Runs `work` in one transaction, then its after-commit effects. A rolled-back
  * transaction runs none of them. One that lost a deadlock is run again, up
- * to DEADLOCK_TRIES times in all.
+ * to DEADLOCK_TRIES times in all, so `work` may run again from the start:
+ * keep its effects in afterCommit and its state inside it.
  */
 export async function runInTransaction<T>(
   prisma: DbService,
@@ -55,7 +58,12 @@ export async function runInTransaction<T>(
         options,
       );
     } catch (e) {
-      if (attempt < DEADLOCK_TRIES && isDeadlock(e)) continue;
+      if (attempt < DEADLOCK_TRIES && isDeadlock(e)) {
+        logger.warn(
+          `Transaction deadlocked; try ${attempt + 1} of ${DEADLOCK_TRIES}`,
+        );
+        continue;
+      }
       throw e;
     }
     for (const effect of effects) effect();
