@@ -372,6 +372,7 @@ model Attempt {
   h2hExtraAsA        H2hPointExtra?       @relation("h2h_extra_attempt_a")
   h2hExtraAsB        H2hPointExtra?       @relation("h2h_extra_attempt_b")
 
+  @@index([resultId])
   @@map("attempt")
 }
 
@@ -386,6 +387,7 @@ model ExtraGrant {
   restoredAt  DateTime? @map("restored_at")
   attempts    Attempt[]
 
+  @@index([resultId])
   @@map("extra_grant")
 }
 
@@ -411,6 +413,7 @@ model AttemptEditLog {
   device         Device?       @relation(fields: [deviceId], references: [id], onDelete: Restrict)
   attemptComment String?       @map("attempt_comment")
 
+  @@index([attemptId])
   @@map("attempt_edit_log")
 }
 
