@@ -357,6 +357,7 @@ describe('Uplink', () => {
     [403, 'PANEL_REVOKED', 'credentials refused or panel revoked'],
     [422, 'FORMAT_UNSUPPORTED', 'needs a newer'],
     [422, 'GENERATION_UNSUPPORTED', 'needs a newer FKMTime release'],
+    [400, 'INVALID_BATCH', 'FKMTime sent changes the cloud could not read'],
   ])('stops for an hour on %s %s', async (status, code, message) => {
     const { uplink, state, sent, answers, advance } = setUp();
     answers.push({ status, body: { statusCode: status, code, message: '' } });
@@ -442,21 +443,24 @@ describe('Uplink', () => {
     expect(sent).toHaveLength(3);
   });
 
-  it('starts a new stream on 422 CHAIN_MISMATCH', async () => {
-    const { uplink, state, answers } = setUp(3);
-    answers.push({
-      status: 422,
-      body: {
-        statusCode: 422,
-        code: 'CHAIN_MISMATCH',
-        message: '',
-        ack: 1,
-        ackChain: 'f'.repeat(64),
-      },
-    });
-    expect(await uplink.step()).toBe(0);
-    expect(state.snapshots).toEqual([null]);
-  });
+  it.each(['CHAIN_MISMATCH', 'FROM_CHAIN_REQUIRED'])(
+    'starts a new stream on 422 %s',
+    async (code) => {
+      const { uplink, state, answers } = setUp(3);
+      answers.push({
+        status: 422,
+        body: {
+          statusCode: 422,
+          code,
+          message: '',
+          ack: 1,
+          ackChain: 'f'.repeat(64),
+        },
+      });
+      expect(await uplink.step()).toBe(0);
+      expect(state.snapshots).toEqual([null]);
+    },
+  );
 
   it('starts a new stream when the cloud acknowledges less than before', async () => {
     const { uplink, state, answers } = setUp(3);
@@ -508,6 +512,24 @@ describe('Uplink', () => {
     await uplink.step();
     expect(uplink.rejected).toBe(1);
     expect(state.ackedSeq).toBe(3n);
+  });
+
+  it('counts rejected entries and resends when the cloud asks to', async () => {
+    const { uplink, state, sent, answers } = setUp(3);
+    answers.push((s) => ({
+      status: 200,
+      body: {
+        ack: s.batch.toSeq,
+        ackChain: s.batch.toChain,
+        resend: { id: 'r-1' },
+        rejected: [2],
+      },
+    }));
+    expect(await uplink.step()).toBe(0);
+    expect(uplink.rejected).toBe(1);
+    expect(state.snapshots).toEqual(['r-1']);
+    await uplink.step();
+    expect(sent[1].batch).toMatchObject({ streamId: 'stream-1', fromSeq: 4 });
   });
 
   it("backs off on an answer it can't read", async () => {

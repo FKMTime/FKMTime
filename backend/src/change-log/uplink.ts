@@ -318,16 +318,26 @@ export class Uplink {
         `the cloud answered ${response.status}`,
       );
     }
+    if (response.status === 400) {
+      // The batch itself is broken: sending it again won't help
+      return this.block(
+        'FKMTime sent changes the cloud could not read',
+        `the cloud answered 400: ${text.slice(0, 200)}`,
+      );
+    }
     if (
       response.status === 403 ||
       response.status === 409 ||
       response.status === 422
     ) {
       const code = errorCode(text);
-      if (response.status === 422 && code === 'CHAIN_MISMATCH') {
+      if (
+        response.status === 422 &&
+        (code === 'CHAIN_MISMATCH' || code === 'FROM_CHAIN_REQUIRED')
+      ) {
         const { ack } = (parseJson(text) ?? {}) as { ack?: unknown };
         return this.diverged(
-          `the cloud refused the chain after ${String(ack)}`,
+          `the cloud refused the chain after ${String(ack)} (${code})`,
         );
       }
       if (response.status === 422 && code === 'FORMAT_UNSUPPORTED') {
