@@ -66,7 +66,7 @@ const CloudStatus = () => {
     return (
         <p className="text-[13px] text-muted-foreground">
             <span>{cloudStatusText(data)}</span>
-            {data.state === "behind" && (
+            {data.state === "behind" && data.canRetry && (
                 <Button
                     variant="link"
                     size="sm"

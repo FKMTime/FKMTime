@@ -9,6 +9,8 @@ export interface CloudStatus {
     problem: string | null;
     /** Changes the cloud refused since the server started */
     rejected: number;
+    /** Whether a retry would send sooner than waiting */
+    canRetry: boolean;
 }
 
 /** Whether the venue's changes reach the FKMTime cloud */

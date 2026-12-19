@@ -266,6 +266,7 @@ describe('Change log uplink (e2e)', () => {
       /another competition/.test((await status()).problem ?? ''),
     );
     expect(cloud.batches).toHaveLength(from + 1);
+    expect((await status()).canRetry).toBe(true);
 
     await retry();
     await caughtUp();
@@ -292,6 +293,16 @@ describe('Change log uplink (e2e)', () => {
     expect(cloud.batches).toHaveLength(from + 2);
   });
 
+  it("sends again after a 400 that isn't the cloud's own", async () => {
+    // A proxy on the way answers with its own page
+    cloud.answers = [{ status: 400, body: '<html>Bad Request</html>' }];
+    const from = cloud.batches.length;
+    await writeRooms(1);
+    await caughtUp();
+    expect(cloud.batches).toHaveLength(from + 2);
+    await waitFor(async () => (await status()).state === 'upToDate');
+  });
+
   it("keeps the stop after a batch the cloud couldn't read", async () => {
     cloud.answers = [
       {
@@ -304,6 +315,8 @@ describe('Change log uplink (e2e)', () => {
     await waitFor(async () =>
       /could not read/.test((await status()).problem ?? ''),
     );
+
+    expect((await status()).canRetry).toBe(false);
 
     await retry();
     await new Promise((resolve) => setTimeout(resolve, 1_500));

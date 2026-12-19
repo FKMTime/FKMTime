@@ -16,6 +16,8 @@ export const HEARTBEAT_MS = 30_000;
 export const POLL_MS = 1_000;
 export const FIRST_BACKOFF_MS = 1_000;
 export const MAX_BACKOFF_MS = 60_000;
+/** While the cloud keeps refusing the same changes */
+export const MAX_REFUSED_BACKOFF_MS = 15 * 60 * 1000;
 /** After an answer that needs a person or a new release */
 export const BLOCKED_RETRY_MS = 60 * 60 * 1000;
 const REQUEST_TIMEOUT_MS = 30_000;
@@ -147,6 +149,17 @@ export const buildBatch = (
 export const backoffMs = (failures: number) =>
   Math.min(FIRST_BACKOFF_MS * 2 ** Math.max(failures - 1, 0), MAX_BACKOFF_MS);
 
+/**
+ * After the cloud refused the batch from the same entry `refusals` times in
+ * a row: 1 s, doubling past a minute to 15 minutes. A cloud that refuses the
+ * same changes again and again won't take them sooner for being asked more.
+ */
+export const refusedBackoffMs = (refusals: number) =>
+  Math.min(
+    FIRST_BACKOFF_MS * 2 ** Math.max(refusals - 1, 0),
+    MAX_REFUSED_BACKOFF_MS,
+  );
+
 /** Retry-After in ms, as seconds or an HTTP date; null if absent */
 export const retryAfterMs = (value: string | null, now: number) => {
   if (!value) return null;
@@ -208,6 +221,10 @@ export class Uplink {
   private blockedUntil = 0;
   /** Blocked because the cloud couldn't read a batch: a retry sends it again */
   private brokenBatch = false;
+  /** The stream and first entry of the batch the cloud refused last */
+  private refusedBatch: string | null = null;
+  /** How many times in a row the cloud refused that batch */
+  private refusals = 0;
   /** The stream the last step saw */
   private streamId: string | null = null;
   /** The resend request last skipped as too soon, logged once */
@@ -228,7 +245,16 @@ export class Uplink {
    */
   retry() {
     this.failures = 0;
+    this.refusals = 0;
     if (!this.brokenBatch) this.blockedUntil = 0;
+  }
+
+  /**
+   * Whether a retry would send sooner. Not while stopped because the cloud
+   * couldn't read the last batch: a retry keeps that stop.
+   */
+  get canRetry(): boolean {
+    return !(this.brokenBatch && this.deps.now() < this.blockedUntil);
   }
 
   async step(): Promise<number> {
@@ -350,8 +376,10 @@ export class Uplink {
         `the cloud answered ${response.status}`,
       );
     }
-    if (response.status === 400) {
-      // The batch itself is broken: sending it again won't help
+    if (response.status === 400 && errorCode(text) === 'INVALID_BATCH') {
+      // The batch itself is broken: sending it again won't help. A 400
+      // without the cloud's code may come from a proxy on the way, and is
+      // retried like any other refusal.
       const blocked = await this.block(
         'FKMTime sent changes the cloud could not read',
         `the cloud answered 400: ${text.slice(0, 200)}`,
@@ -390,9 +418,10 @@ export class Uplink {
       }
     }
     if (response.status !== 200) {
-      return this.fail(
+      return this.refuse(
+        stream,
+        batch,
         REFUSED,
-        null,
         `the cloud answered ${response.status}: ${text.slice(0, 200)}`,
       );
     }
@@ -473,9 +502,15 @@ export class Uplink {
       }
     }
     if (batch.entries > 0 && !progressed) {
-      return this.fail("the FKMTime cloud didn't take the changes", null);
+      return this.refuse(
+        stream,
+        batch,
+        "the FKMTime cloud didn't take the changes",
+      );
     }
     this.failures = 0;
+    this.refusals = 0;
+    this.refusedBatch = null;
     await this.setError(null);
     return 0;
   }
@@ -511,6 +546,22 @@ export class Uplink {
     if (detail) this.deps.log?.(`Cloud uplink: ${detail}`);
     await this.setError(error);
     return retryAfter ?? backoffMs(this.failures);
+  }
+
+  /**
+   * Retries after a backoff that keeps growing, past the usual minute, while
+   * the cloud refuses the batch from the same entry
+   */
+  private async refuse(
+    stream: UplinkStream,
+    batch: BuiltBatch,
+    error: string,
+    detail?: string,
+  ) {
+    const refused = `${stream.streamId}:${batch.fromSeq}`;
+    this.refusals = refused === this.refusedBatch ? this.refusals + 1 : 1;
+    this.refusedBatch = refused;
+    return this.fail(error, refusedBackoffMs(this.refusals), detail);
   }
 
   /** Stops until an hour has passed */
