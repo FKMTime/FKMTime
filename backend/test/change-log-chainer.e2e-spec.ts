@@ -271,29 +271,31 @@ describe('Change log chainer (e2e)', () => {
     const markers = (await allEntries())
       .filter((entry) => entry.entity === 'snapshot')
       .map((entry) => entry.entityId);
-    expect((await second).written).toBe(true);
+    expect((await second).outcome).toBe('written');
     expect(markers.slice(-4)).toEqual(['begin', 'end', 'begin', 'end']);
   });
 
   it('skips a resend for a stream replaced while it waited', async () => {
-    const reading = gate();
+    const queued = gate();
     const release = gate();
     const before = await currentStream();
-    // An import starts a new stream; the resend for the old one queues
-    // behind its snapshot
+    // An import's new stream is next in the queue, but not written yet
     const imported = startStream(db, {
-      afterRead: async () => {
-        reading.open();
+      beforeBegin: async () => {
+        queued.open();
         await release.opened;
       },
     });
-    await reading.opened;
+    await queued.opened;
+    // The resend is asked for while its stream is still the current one
     const resendId = randomUUID();
     const resend = resendSnapshot(db, resendId, before);
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(await currentStream()).toBe(before);
     release.open();
     const after = await imported;
 
-    expect(await resend).toEqual({ seq: null, written: false });
+    expect(await resend).toEqual({ seq: null, outcome: 'replaced' });
     expect(after).not.toBe(before);
     expect(await currentStream()).toBe(after);
     await chainAll(db);

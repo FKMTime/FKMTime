@@ -524,7 +524,11 @@ const chainThrough = async (db: DbService, id: bigint) => {
   }
 };
 
+export type ResendOutcome = 'written' | 'answered' | 'replaced';
+
 export interface SnapshotHooks {
+  /** Runs once the snapshot is at the front of the queue, before its begin */
+  beforeBegin?: () => Promise<void>;
   /** Runs in each chunk's transaction, after it read its records */
   afterRead?: (entity: ChangeLogEntity) => Promise<void>;
 }
@@ -599,6 +603,7 @@ const writeSnapshot = async (
   begin: { streamId: string | null; resendId: string | null },
   hooks: SnapshotHooks = {},
 ) => {
+  await hooks.beforeBegin?.();
   // The backlog in batches first, so the transaction writing begin is short
   while ((await chainPending(db)) === CHAIN_BATCH);
   await chainPending(db, CHAIN_BATCH, {
@@ -659,30 +664,31 @@ const resendBegin = async (db: DbService, resendId: string) => {
 
 /**
  * Answers a resend request on the stream it was asked for: writes a snapshot
- * and sends from it, keeping the stream id. Returns the seq of its `begin`,
- * and whether it wrote it: a request already answered gets the seq of its
- * snapshot, and nothing changes. A request for a stream that has since been
- * replaced gets no snapshot and a null seq: the new stream began with one.
+ * and sends from it, keeping the stream id. Returns the seq of its `begin`:
+ * - `written`: it wrote the snapshot;
+ * - `answered`: the request was already answered, nothing changes;
+ * - `replaced`: the stream was replaced while the request waited, so it gets
+ *   no snapshot and a null seq; the new stream began with one.
  */
 export const resendSnapshot = (
   db: DbService,
   resendId: string,
   streamId: string,
   hooks?: SnapshotHooks,
-): Promise<{ seq: bigint | null; written: boolean }> =>
+): Promise<{ seq: bigint | null; outcome: ResendOutcome }> =>
   oneSnapshotAtATime(async () => {
     const stream = await db.cloudUplink.findUnique({ where: { id: 1 } });
     if (!stream) throw new Error('No change log stream to resend on');
     if (stream.streamId !== streamId) {
       logger.log(`Skipped resend ${resendId}: its stream was replaced`);
-      return { seq: null, written: false };
+      return { seq: null, outcome: 'replaced' };
     }
     const answered = await resendBegin(db, resendId);
-    if (answered !== null) return { seq: answered, written: false };
+    if (answered !== null) return { seq: answered, outcome: 'answered' };
     await writeSnapshot(db, { streamId: null, resendId }, hooks);
     const seq = await resendBegin(db, resendId);
     if (seq === null) throw new Error('The resend snapshot was not written');
-    return { seq, written: true };
+    return { seq, outcome: 'written' };
   });
 
 /**

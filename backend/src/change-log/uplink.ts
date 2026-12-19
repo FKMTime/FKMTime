@@ -1,5 +1,10 @@
 import type { ChangeAck } from '../cloud-contract/types';
-import { canonicalJson, EntryJson, FIRST_PREVIOUS_CHAIN } from './changeLog';
+import {
+  canonicalJson,
+  EntryJson,
+  FIRST_PREVIOUS_CHAIN,
+  ResendOutcome,
+} from './changeLog';
 
 /** At most this many entries per batch */
 export const MAX_BATCH_ENTRIES = 500;
@@ -43,10 +48,10 @@ export interface UplinkStore {
   /** Starts a new stream from a snapshot */
   startStream(): Promise<void>;
   /**
-   * Writes a snapshot answering a resend request for `streamId`; false if
-   * the request was already answered or the stream has changed
+   * Writes a snapshot answering a resend request for `streamId`, unless the
+   * request was already answered or the stream has been replaced
    */
-  resend(resendId: string, streamId: string): Promise<boolean>;
+  resend(resendId: string, streamId: string): Promise<ResendOutcome>;
 }
 
 export interface UplinkAuth {
@@ -406,9 +411,11 @@ export class Uplink {
         this.deps.log?.(
           'Cloud uplink: the cloud asked for a resend again too soon',
         );
-      } else if (await store.resend(answer.resend.id, stream.streamId)) {
-        this.resentAt = now();
-        progressed = true;
+      } else {
+        const outcome = await store.resend(answer.resend.id, stream.streamId);
+        if (outcome === 'written') this.resentAt = now();
+        // A replaced stream began with its own snapshot
+        if (outcome !== 'answered') progressed = true;
       }
     }
     if (batch.entries > 0 && !progressed) {

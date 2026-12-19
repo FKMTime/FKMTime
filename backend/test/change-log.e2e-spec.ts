@@ -175,12 +175,12 @@ describe('Change log (e2e)', () => {
 
   it('answers a resend with a snapshot on the same stream', async () => {
     const before = await db.cloudUplink.findUniqueOrThrow({ where: { id: 1 } });
-    const { seq, written } = await resendSnapshot(
+    const { seq, outcome } = await resendSnapshot(
       db,
       RESEND_ID,
       before.streamId,
     );
-    expect(written).toBe(true);
+    expect(outcome).toBe('written');
     const begin = found(seq, 'resend begin');
     const after = await db.cloudUplink.findUniqueOrThrow({ where: { id: 1 } });
     expect(after.streamId).toBe(before.streamId);
@@ -195,7 +195,7 @@ describe('Change log (e2e)', () => {
 
     const count = await (await chainedLog(db)).count();
     const again = await resendSnapshot(db, RESEND_ID, before.streamId);
-    expect(again).toEqual({ seq: begin, written: false });
+    expect(again).toEqual({ seq: begin, outcome: 'answered' });
     expect(await db.changeLogEntry.count()).toBe(count);
     expect(firstBrokenLink(await entries())).toBeNull();
   });
