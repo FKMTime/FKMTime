@@ -105,6 +105,7 @@ describe('change-log records', () => {
       wcaRegistrationId: 1017,
       name: 'Ola Mockowska',
       wcaId: '2019MOCK01',
+      wcaUserId: null,
       countryIso2: 'PL',
       gender: 'f',
       canCompete: true,
