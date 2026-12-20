@@ -12,6 +12,9 @@ name: Preview
 #   this repository.
 # Any other push to a labelled PR (a fork's, a bot's) removes the label, and
 # someone has to look at the new commits and add it again.
+#
+# main needs no approval: it took a reviewed pull request to get there. A
+# successful build of a push to main is deployed as the demo.
 
 on:
   pull_request_target:
@@ -176,6 +179,42 @@ jobs:
             -f ref=main -f 'inputs[action]=deploy' -f "inputs[pr]=$PR" \
             -f "inputs[sha]=$HEAD_SHA" -f "inputs[run_id]=$RUN_ID" > /dev/null
           echo "Requested a deploy of PR #$PR"
+
+  request-demo-deploy:
+    name: Request demo deploy
+    # A push to main in this repository; a fork's push starts nothing here
+    if: >-
+      github.event_name == 'workflow_run' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: preview
+    permissions: {}
+    steps:
+      - id: token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ secrets.PREVIEW_DISPATCHER_CLIENT_ID }}
+          private-key: ${{ secrets.PREVIEW_DISPATCHER_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ secrets.PREVIEW_DEPLOY_REPO }}
+          permission-actions: write
+      - name: Request deploy
+        env:
+          GH_TOKEN: ${{ steps.token.outputs.token }}
+          TARGET: ${{ github.repository_owner }}/${{ secrets.PREVIEW_DEPLOY_REPO }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        run: |
+          set -euo pipefail
+          [[ "$HEAD_SHA" =~ ^[0-9a-f]{40}$ && "$RUN_ID" =~ ^[0-9]+$ ]] || { echo "Unexpected event payload"; exit 1; }
+          gh api -X POST "repos/$TARGET/actions/workflows/preview-deploy.yml/dispatches" \
+            -f ref=main -f 'inputs[action]=deploy' -f 'inputs[pr]=demo' \
+            -f "inputs[sha]=$HEAD_SHA" -f "inputs[run_id]=$RUN_ID" > /dev/null
+          echo "Requested a deploy of main, ${HEAD_SHA:0:7}, to the demo"
 
   request-teardown:
     name: Request teardown
