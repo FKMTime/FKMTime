@@ -12,12 +12,11 @@ Documentation is available [here](https://fkmtime.github.io/docs).
 
 ## Upgrading panels to FKMTime team sign-in
 
-**Before upgrading, check that a local admin can sign in.** At the first
-start after this upgrade, the backend removes the admin role from every
-WCA-linked admin and signs those users out. Earlier versions did not
-record who granted that role. Other roles and local admin accounts stay
-in place. Check **Users** and restore any intended manual grants there.
-Restarting the panel leaves restored grants alone.
+WCA sign-in no longer grants admin access automatically. The upgrade
+keeps existing WCA roles and sessions, including admin access granted by
+earlier versions. Removing someone from the FKMTime team leaves their
+separate WCA access intact. Review **Users** on each panel and remove
+any admin roles that are no longer needed.
 
 To enable **FKMTime team sign-in**, register each panel in the team
 console under **Fleet → Venue panels**. Include the exact return address

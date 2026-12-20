@@ -2,7 +2,6 @@ import {
   BadRequestException,
   ForbiddenException,
   Injectable,
-  OnModuleInit,
   ServiceUnavailableException,
 } from '@nestjs/common';
 import * as oauth from 'oauth4webapi';
@@ -32,7 +31,7 @@ const restart = () =>
   new BadRequestException('Start team sign-in again from this tab.');
 
 @Injectable()
-export class TeamSignInService implements OnModuleInit {
+export class TeamSignInService {
   private readonly pending = new Map<string, PendingLogin>();
 
   constructor(
@@ -40,22 +39,6 @@ export class TeamSignInService implements OnModuleInit {
     private readonly db: DbService,
     private readonly auth: AuthService,
   ) {}
-
-  // Older panels kept no record of which WCA admins were granted manually.
-  // Concurrent starts contend for the same row. Only the winner resets roles.
-  async onModuleInit() {
-    await this.db.$executeRaw`
-      WITH first_start AS (
-        INSERT INTO data_upgrades (name) VALUES ('reset-wca-admins')
-        ON CONFLICT DO NOTHING RETURNING name
-      )
-      UPDATE users
-      SET roles = array_remove(roles, 'ADMIN'::"Role"),
-          token_version = token_version + 1, updated_at = NOW()
-      WHERE EXISTS (SELECT 1 FROM first_start)
-        AND wca_user_id IS NOT NULL AND 'ADMIN'::"Role" = ANY(roles)
-    `;
-  }
 
   enabled() {
     return this.cloud.isConfigured();

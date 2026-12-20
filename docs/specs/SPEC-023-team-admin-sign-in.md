@@ -82,17 +82,14 @@ a WCA token. Private WCA operations still require WCA authorization.
 
 ## Rollout
 
-Register each panel's callback in the team console and verify a local
-admin can sign in before upgrading. An unconfigured panel keeps local and
-WCA sign-in and has no global admin exception.
+Register each panel's callback in the team console. An unconfigured
+panel keeps local and WCA sign-in and has no global admin exception.
 
-The old data does not distinguish an automatic WCA admin grant from a
-manual one. On upgrade, once per database before serving requests, remove
-only `ADMIN` from existing WCA-linked users and increment their token
-versions atomically. Preserve other roles, local admins and history.
-An account left with no role must qualify again or be refused. A panel
-admin can explicitly restore a local grant through Users. Repeating startup
-must preserve restored grants. See the [upgrade notes](../../README.md#upgrading-panels-to-fkmtime-team-sign-in).
+Preserve existing WCA roles and sessions on upgrade. Earlier versions
+did not distinguish automatic admin grants from manual ones. Treat both
+as local grants that survive WCA sign-in. Removing a team member does
+not revoke a separate WCA grant. Panel admins can remove it in Users.
+See the [upgrade notes](../../README.md#upgrading-panels-to-fkmtime-team-sign-in).
 
 ## Acceptance criteria
 
@@ -105,8 +102,9 @@ must preserve restored grants. See the [upgrade notes](../../README.md#upgrading
 - [ ] A WCA session for the same person gains no extra rights. A WCA user
       outside the competition cannot import it. Organizers, delegates,
       assigned staff and local admins retain their ordinary access.
-- [ ] An upgrade test covers old sessions, mixed roles, a manually
-      restored grant and a second startup.
+- [ ] An existing WCA admin keeps their roles and session across a
+      restart. Signing in again preserves admin access until it is
+      removed locally. WCA sign-in cannot restore a revoked admin role.
 - [ ] Removal from the team prevents a new session. Expiry and local
       revocation end HTTP access and disconnect sockets on the next sweep.
 - [ ] Browser tests cover success, refusal, cancellation, an unavailable

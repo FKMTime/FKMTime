@@ -4,7 +4,6 @@ import { INestApplication } from '@nestjs/common';
 import { AppGateway } from 'src/app.gateway';
 import { AuthService } from 'src/auth/auth.service';
 import { SocketSessionSweepService } from 'src/auth/socketSessionSweep.service';
-import { TeamSignInService } from 'src/auth/teamSignIn.service';
 import { DbService } from 'src/db/db.service';
 import { Role } from 'src/generated/prisma/client';
 import { serverLogsRoom } from 'src/logging/serverLog.gateway';
@@ -239,55 +238,6 @@ describe('FKMTime team sign-in (SPEC-023)', () => {
       await me(token).expect(401);
     } finally {
       await db.user.delete({ where: { id: local.id } });
-    }
-  });
-
-  it('resets only legacy WCA admins, exactly once, including concurrent startup', async () => {
-    const {
-      accounts: { outsider },
-    } = await getGeneratedCompetition();
-    const old = await db.user.create({
-      data: {
-        wcaUserId: outsider.wcaUserId + 100000,
-        roles: [Role.ADMIN, Role.STAFF],
-      },
-    });
-    const only = await db.user.create({
-      data: { wcaUserId: outsider.wcaUserId, roles: [Role.ADMIN] },
-    });
-    try {
-      const token = await app
-        .get(AuthService)
-        .generateAuthJwt({ userId: old.id, roles: old.roles, tokenVersion: 0 });
-      await db.dataUpgrade.delete({ where: { name: 'reset-wca-admins' } });
-      const upgrade = () => app.get(TeamSignInService).onModuleInit();
-      await Promise.all([upgrade(), upgrade()]);
-      await me(token).expect(401);
-      await me(adminToken).expect(200);
-      const read = (id: string) => db.user.findUniqueOrThrow({ where: { id } });
-      expect(await read(old.id)).toMatchObject({
-        roles: ['STAFF'],
-        tokenVersion: 1,
-      });
-      expect(await read(only.id)).toMatchObject({ roles: [], tokenVersion: 1 });
-      await request(server())
-        .post('/auth/wca/login')
-        .send({
-          code: outsider.code,
-          redirectUri: 'http://localhost:5173/auth/login',
-        })
-        .expect(403);
-      await db.user.update({
-        where: { id: old.id },
-        data: { roles: [Role.ADMIN] },
-      });
-      await upgrade();
-      expect(await read(old.id)).toMatchObject({
-        roles: ['ADMIN'],
-        tokenVersion: 1,
-      });
-    } finally {
-      await db.user.deleteMany({ where: { id: { in: [old.id, only.id] } } });
     }
   });
 });

@@ -10,13 +10,6 @@ datasource db {
   provider = "postgresql"
 }
 
-/// One row per completed data upgrade, committed with the changes it records.
-model DataUpgrade {
-  name String @id
-
-  @@map("data_upgrades")
-}
-
 /// SPEC-023. A team sign-in never shares credentials with a panel or WCA user.
 model TeamIdentity {
   issuer  String

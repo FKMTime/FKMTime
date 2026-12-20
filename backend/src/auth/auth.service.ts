@@ -97,10 +97,12 @@ export class AuthService {
     const isDelegate = !!userInfo.me.delegate_status;
 
     const competition = await this.prisma.competition.findFirst();
+    // Admin access belongs to this panel. WCA sign-in cannot grant or revoke it.
+    const keepAdminRoles = existingUser?.roles.includes(Role.ADMIN);
     const newRoles: Role[] = [];
     if (!competition) {
       newRoles.push(isDelegate ? Role.DELEGATE : Role.ORGANIZER);
-    } else {
+    } else if (!keepAdminRoles) {
       const manageable =
         await this.wcaService.getUpcomingManageableCompetitions(token);
       const managed = manageable.find((c) => c.id === competition.wcaId);
@@ -122,8 +124,7 @@ export class AuthService {
     }
 
     if (existingUser) {
-      await this.removeDuplicatedRoles(existingUser.id);
-      await this.prisma.user.update({
+      const updated = await this.prisma.user.update({
         where: {
           id: existingUser.id,
         },
@@ -131,13 +132,13 @@ export class AuthService {
           fullName: userInfo.me.name,
           wcaAccessToken: token,
           avatarUrl: userInfo.me.avatar.thumb_url,
-          roles: newRoles,
+          roles: keepAdminRoles ? undefined : newRoles,
         },
       });
       const jwt = await this.generateAuthJwt({
         userId: existingUser.id,
-        roles: newRoles,
-        tokenVersion: existingUser.tokenVersion,
+        roles: updated.roles,
+        tokenVersion: updated.tokenVersion,
       });
       return {
         token: jwt,
@@ -145,7 +146,7 @@ export class AuthService {
           id: existingUser.id,
           username: existingUser.username,
           fullName: existingUser.fullName,
-          roles: newRoles,
+          roles: updated.roles,
           wcaAccessToken: token,
           avatarUrl: userInfo.me.avatar.thumb_url,
         },

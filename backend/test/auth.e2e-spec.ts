@@ -1,5 +1,7 @@
 import { INestApplication } from '@nestjs/common';
+import { AuthService } from 'src/auth/auth.service';
 import { DbService } from 'src/db/db.service';
+import { Role } from 'src/generated/prisma/client';
 import * as request from 'supertest';
 
 import { createTestApp } from './helpers/app.helper';
@@ -127,6 +129,47 @@ describe('AuthController (e2e)', () => {
         }),
       });
       wcaUserId = response.body.userInfo.id;
+    });
+
+    it('keeps WCA admin access across restarts and sign-ins until revoked locally', async () => {
+      const {
+        accounts: { delegate },
+      } = await getGeneratedCompetition();
+      const roles = [Role.ADMIN, Role.STAFF];
+      const user = await db.user.create({
+        data: { wcaUserId: delegate.wcaUserId, roles },
+      });
+      const signIn = () =>
+        request(app.getHttpServer())
+          .post('/auth/wca/login')
+          .send({
+            code: delegate.code,
+            redirectUri: 'http://localhost:5173/auth/login',
+          })
+          .expect(200);
+      try {
+        const token = await app.get(AuthService).generateAuthJwt({
+          userId: user.id,
+          roles,
+          tokenVersion: user.tokenVersion,
+        });
+        await app.close();
+        ({ app, db, adminToken } = await createTestApp());
+        const me = await request(app.getHttpServer())
+          .get('/auth/me')
+          .auth(token, { type: 'bearer' })
+          .expect(200);
+        expect(me.body.roles).toEqual(roles);
+        expect((await signIn()).body.userInfo.roles).toEqual(roles);
+
+        await db.user.update({
+          where: { id: user.id },
+          data: { roles: [Role.STAFF] },
+        });
+        expect((await signIn()).body.userInfo.roles).toEqual([Role.DELEGATE]);
+      } finally {
+        await db.user.delete({ where: { id: user.id } });
+      }
     });
   });
 });
