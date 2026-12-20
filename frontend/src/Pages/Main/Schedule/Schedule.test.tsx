@@ -203,6 +203,27 @@ describe("Schedule", () => {
         expect(timeLimit.className).not.toContain("truncate");
     });
 
+    it.each([false, true])(
+        "reserves room for full round names with links enabled: %s",
+        async (showLinks) => {
+            vi.mocked(isDelegate).mockReturnValue(showLinks);
+            vi.mocked(getRoomActivities).mockResolvedValue([
+                { ...round, activityCode: "333oh-r1" },
+            ]);
+            renderPage();
+
+            const header = (await screen.findByText("Scheduled"))
+                .parentElement!;
+            const row = header.nextElementSibling as HTMLElement;
+            expect(
+                within(row).getByText("3x3x3 One-Handed · Round 1")
+            ).toBeTruthy();
+            for (const element of [header, row]) {
+                expect(element.className).toContain("_minmax(18rem,1.6fr)_");
+            }
+        }
+    );
+
     it("shows long activity names in full in the mobile list", async () => {
         renderPage();
         await screen.findAllByText("Lunch");
