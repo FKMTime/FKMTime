@@ -75,8 +75,24 @@ model Person {
   h2hEntrants       H2hEntrant[]
   cachedAvatar      PersonAvatar?
   phoneKeys         PhoneKey[]
+  fkmTimeHistory    FKMTimeHistory?
 
   @@map("person")
+}
+
+/// How many earlier FKMTime competitions a person took part in, per role, as
+/// the FKMTime cloud counts them. No row means not fetched yet; zeros mean
+/// none.
+model FKMTimeHistory {
+  personId  String   @id @map("person_id")
+  person    Person   @relation(fields: [personId], references: [id], onDelete: Cascade)
+  competed  Int
+  judged    Int
+  scrambled Int
+  ran       Int
+  fetchedAt DateTime @map("fetched_at")
+
+  @@map("person_fkmtime_history")
 }
 
 /// A phone that is tapped on a station like a card, by its public key

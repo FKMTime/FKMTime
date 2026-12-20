@@ -281,6 +281,57 @@ describe("Person", () => {
         expect(getWarningsForPerson).toHaveBeenCalledTimes(2);
     });
 
+    describe("earlier FKMTime competitions", () => {
+        const counts = {
+            competed: 0,
+            judged: 0,
+            scrambled: 0,
+            ran: 0,
+            fetchedAt: "2026-04-17T12:00:00Z",
+        };
+
+        it("shows nothing while they are unknown", async () => {
+            vi.mocked(getPersonById).mockResolvedValue({
+                ...person,
+                fkmTimeHistory: null,
+            });
+            renderAt("/persons/p1");
+            expect(await screen.findByText("Not checked in")).toBeTruthy();
+            expect(screen.queryByText("First FKMTime competition")).toBeNull();
+            expect(
+                screen.queryByText(/Earlier FKMTime competitions/)
+            ).toBeNull();
+        });
+
+        it("marks a first FKMTime competition", async () => {
+            vi.mocked(getPersonById).mockResolvedValue({
+                ...person,
+                fkmTimeHistory: counts,
+            });
+            renderAt("/persons/p1");
+            expect(
+                await screen.findByText("First FKMTime competition")
+            ).toBeTruthy();
+            expect(
+                screen.queryByText(/Earlier FKMTime competitions/)
+            ).toBeNull();
+        });
+
+        it("lists the roles they had at earlier ones", async () => {
+            vi.mocked(getPersonById).mockResolvedValue({
+                ...person,
+                fkmTimeHistory: { ...counts, competed: 2, ran: 1 },
+            });
+            renderAt("/persons/p1");
+            expect(
+                await screen.findByText(
+                    "Earlier FKMTime competitions: Competitor at 2 · Runner at 1"
+                )
+            ).toBeTruthy();
+            expect(screen.queryByText("First FKMTime competition")).toBeNull();
+        });
+    });
+
     it("hides incidents and warnings from non-delegates", async () => {
         vi.mocked(isDelegate).mockReturnValue(false);
         renderAt("/persons/p1/warnings");

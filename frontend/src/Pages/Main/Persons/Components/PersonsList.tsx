@@ -5,6 +5,7 @@ import { getPersonFromWcif } from "wcif-helpers";
 import Avatar from "@/Components/Avatar/Avatar";
 import FlagIcon from "@/Components/Icons/FlagIcon";
 import RowActions, { RowAction } from "@/Components/shared/RowActions";
+import { StatusBadge } from "@/Components/shared/StatusBadge";
 import {
     Table,
     TableBody,
@@ -14,6 +15,7 @@ import {
     TableRow,
 } from "@/Components/ui/table";
 import { getEventIconClass } from "@/lib/events";
+import { isFirstFKMTimeCompetition } from "@/lib/fkmTimeHistory";
 import { Competition, Person } from "@/lib/interfaces";
 import {
     isDelegate,
@@ -157,6 +159,11 @@ const PersonsList = ({
                                         <span className="font-semibold">
                                             {name(person)}
                                         </span>
+                                        {isFirstFKMTimeCompetition(person) && (
+                                            <StatusBadge tone="primary">
+                                                First FKMTime competition
+                                            </StatusBadge>
+                                        )}
                                     </div>
                                 </TableCell>
                                 <TableCell>{wcaId(person)}</TableCell>
@@ -264,6 +271,8 @@ const PersonsList = ({
                                         person.hasPhone &&
                                         "Phone linked",
                                     !person.checkedInAt && "Not checked in",
+                                    isFirstFKMTimeCompetition(person) &&
+                                        "First FKMTime competition",
                                 ]
                                     .filter(Boolean)
                                     .join(" · ")}

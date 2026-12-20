@@ -182,6 +182,30 @@ describe('PersonService', () => {
       });
     });
 
+    it('counts only people whose earlier FKMTime competitions are known and none', async () => {
+      await service.getPersons(
+        1,
+        10,
+        undefined,
+        undefined,
+        false,
+        undefined,
+        false,
+        false,
+        true,
+      );
+
+      expect(whereOf('findMany')).toEqual({
+        AND: [
+          {
+            fkmTimeHistory: {
+              is: { competed: 0, judged: 0, scrambled: 0, ran: 0 },
+            },
+          },
+        ],
+      });
+    });
+
     it('filters persons without a card when there is no search term', async () => {
       await service.getPersons(1, 10, undefined, undefined, true);
 

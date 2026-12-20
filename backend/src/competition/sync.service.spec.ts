@@ -102,6 +102,7 @@ describe('SyncService', () => {
       const competitionService = {
         refreshWcaScoretakingSoftware: jest.fn().mockResolvedValue(null),
       };
+      const personHistoryService = { refreshQuietly: jest.fn() };
       const service = new SyncService(
         prisma as never,
         { getWcif: jest.fn().mockResolvedValue(wcif) } as never,
@@ -109,9 +110,10 @@ describe('SyncService', () => {
         { invalidateCardCache: jest.fn() } as never,
         { refreshQuietly: jest.fn() } as never,
         { refreshQuietly: jest.fn() } as never,
+        personHistoryService as never,
       );
       jest.spyOn(service, 'addUnofficialEventsToWcif').mockResolvedValue();
-      return { prisma, service, competitionService };
+      return { prisma, service, competitionService, personHistoryService };
     };
 
     it('reads the WCA scoretaking software, and a failed read does not fail the sync', async () => {
@@ -126,6 +128,14 @@ describe('SyncService', () => {
       expect(
         competitionService.refreshWcaScoretakingSoftware,
       ).toHaveBeenCalled();
+    });
+
+    it('fetches earlier FKMTime competitions after the sync', async () => {
+      const { service, personHistoryService } = setup([]);
+
+      await service.updateWcif('TestOpen2026', 'user-1');
+
+      expect(personHistoryService.refreshQuietly).toHaveBeenCalledTimes(1);
     });
 
     it('removes assignments that are no longer in the WCIF', async () => {
@@ -208,6 +218,7 @@ describe('SyncService', () => {
         prisma as never,
         {} as never,
         competitionService as never,
+        {} as never,
         {} as never,
         {} as never,
         {} as never,

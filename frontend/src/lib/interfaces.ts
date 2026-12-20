@@ -299,6 +299,17 @@ export interface Person {
     hasPhone?: boolean;
     /** On one person: the phones linked to them */
     phoneKeys?: PersonPhone[];
+    /** Earlier FKMTime competitions per role; null until the cloud sent them */
+    fkmTimeHistory?: FKMTimeHistory | null;
+}
+
+/** How many earlier FKMTime competitions a person had each role at */
+export interface FKMTimeHistory {
+    competed: number;
+    judged: number;
+    scrambled: number;
+    ran: number;
+    fetchedAt: string;
 }
 
 /** A phone tapped on stations like a card */

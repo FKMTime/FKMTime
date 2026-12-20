@@ -9,6 +9,7 @@ import { Changes, logChanges } from 'src/change-log/changeLog';
 import { DbService, runInTransaction } from 'src/db/db.service';
 import { isUnofficialEvent } from 'src/events';
 import { PersonService } from 'src/person/person.service';
+import { PersonHistoryService } from 'src/person-history/person-history.service';
 import { PhoneKeyService } from 'src/phone-key/phone-key.service';
 import { assertWcaCompetitionFound, WcaService } from 'src/wca/wca.service';
 import { avatarUrlFromWcif, wcifRoleToAttendanceRole } from 'src/wcif-helpers';
@@ -58,6 +59,7 @@ export class SyncService {
     private readonly personService: PersonService,
     private readonly avatarCacheService: AvatarCacheService,
     private readonly phoneKeyService: PhoneKeyService,
+    private readonly personHistoryService: PersonHistoryService,
   ) {}
 
   async updateWcif(wcaId: string, userId: string) {
@@ -367,6 +369,8 @@ export class SyncService {
     // Not awaited: phones of people the sync added are linked in the
     // background
     void this.phoneKeyService.refreshQuietly();
+    // Likewise the earlier FKMTime competitions of people the sync added
+    void this.personHistoryService.refreshQuietly();
   }
 
   /**

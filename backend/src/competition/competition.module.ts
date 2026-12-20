@@ -5,6 +5,7 @@ import { AvatarModule } from 'src/avatar/avatar.module';
 import { DbModule } from 'src/db/db.module';
 import { DeviceModule } from 'src/device/device.module';
 import { PersonModule } from 'src/person/person.module';
+import { PersonHistoryModule } from 'src/person-history/person-history.module';
 import { PhoneKeyModule } from 'src/phone-key/phone-key.module';
 import { RecordsModule } from 'src/records/records.module';
 import { ResultModule } from 'src/result/result.module';
@@ -45,6 +46,7 @@ import { SyncService } from './sync.service';
     AvatarModule,
     DbModule,
     PhoneKeyModule,
+    PersonHistoryModule,
     forwardRef(() => SocketModule),
     forwardRef(() => ResultModule),
     forwardRef(() => PersonModule),
