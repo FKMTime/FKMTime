@@ -12,6 +12,7 @@ import {
   buildBatch,
   HEARTBEAT_MS,
   MAX_BACKOFF_MS,
+  MAX_REFUSED_BACKOFF_MS,
   RESEND_GAP_MS,
   Uplink,
   UplinkRow,
@@ -388,6 +389,92 @@ describe('Uplink', () => {
     expect(state.ackedSeq).toBe(3n);
   });
 
+  it("retries a 400 without the cloud's code instead of stopping", async () => {
+    const { uplink, state, sent, answers } = setUp();
+    // A proxy on the way answers with its own page
+    answers.push({ status: 400, body: '<html>Bad Request</html>' });
+    expect(await uplink.step()).toBe(1_000);
+    expect(state.error).toBe('the FKMTime cloud refused the changes');
+    expect(uplink.canRetry).toBe(true);
+    expect(await uplink.step()).toBe(0);
+    expect(sent).toHaveLength(2);
+    expect(state.ackedSeq).toBe(3n);
+  });
+
+  it('backs off further while the cloud refuses the same changes', async () => {
+    const { uplink, state, sent, answers } = setUp(3);
+    const refuse = {
+      status: 422,
+      body: { statusCode: 422, code: 'SOMETHING_NEW', message: '' },
+    };
+    const delays: number[] = [];
+    for (let i = 0; i < 12; i++) {
+      answers.push(refuse);
+      delays.push(await uplink.step());
+    }
+    expect(delays).toEqual([
+      1_000,
+      2_000,
+      4_000,
+      8_000,
+      16_000,
+      32_000,
+      64_000,
+      128_000,
+      256_000,
+      512_000,
+      MAX_REFUSED_BACKOFF_MS,
+      MAX_REFUSED_BACKOFF_MS,
+    ]);
+    expect(sent.every((s) => s.batch.fromSeq === 1)).toBe(true);
+    expect(state.error).toBe('the FKMTime cloud refused the changes');
+  });
+
+  it('backs off further while the cloud keeps not taking the same changes', async () => {
+    const { uplink, answers } = setUp(3);
+    const delays: number[] = [];
+    for (let i = 0; i < 8; i++) {
+      answers.push({ status: 200, body: { ack: null, resend: null } });
+      delays.push(await uplink.step());
+    }
+    expect(delays.at(-1)).toBe(128_000);
+  });
+
+  it('starts the backoff again when the cloud refuses other changes', async () => {
+    const { uplink, state, answers } = setUp(3);
+    const refuse = { status: 422, body: { code: 'SOMETHING_NEW' } };
+    answers.push(refuse, refuse, refuse);
+    await uplink.step();
+    await uplink.step();
+    expect(await uplink.step()).toBe(4_000);
+    // The cloud takes these, then refuses the next one
+    expect(await uplink.step()).toBe(0);
+    expect(state.ackedSeq).toBe(3n);
+    state.rows.push(...chainedRows(4).slice(3));
+    answers.push(refuse);
+    expect(await uplink.step()).toBe(1_000);
+  });
+
+  it('starts the backoff for refused changes again on a retry', async () => {
+    const { uplink, answers } = setUp(3);
+    const refuse = { status: 422, body: { code: 'SOMETHING_NEW' } };
+    answers.push(refuse, refuse, refuse);
+    await uplink.step();
+    expect(await uplink.step()).toBe(2_000);
+    uplink.retry();
+    expect(await uplink.step()).toBe(1_000);
+  });
+
+  it('keeps the usual minute between attempts while the cloud has problems', async () => {
+    const { uplink, answers } = setUp(3);
+    const delays: number[] = [];
+    for (let i = 0; i < 9; i++) {
+      answers.push({ status: 503 });
+      delays.push(await uplink.step());
+    }
+    expect(delays.at(-1)).toBe(MAX_BACKOFF_MS);
+  });
+
   it('stops for an hour when the token endpoint refuses the credentials', async () => {
     const { uplink, state, sent } = setUp();
     state.tokenError = new Error('The token request failed with status 401');
@@ -593,6 +680,25 @@ describe('Uplink', () => {
     uplink.retry();
     expect(await uplink.step()).toBeGreaterThan(0);
     expect(sent).toHaveLength(1);
+  });
+
+  it("says a retry can't help only while stopped for a batch the cloud couldn't read", async () => {
+    const { uplink, answers, advance } = setUp(3);
+    expect(uplink.canRetry).toBe(true);
+    answers.push({
+      status: 400,
+      body: { statusCode: 400, code: 'INVALID_BATCH', message: '' },
+    });
+    await uplink.step();
+    expect(uplink.canRetry).toBe(false);
+    advance(BLOCKED_RETRY_MS);
+    expect(uplink.canRetry).toBe(true);
+    answers.push({
+      status: 409,
+      body: { statusCode: 409, code: 'COMPETITION_MISMATCH', message: '' },
+    });
+    await uplink.step();
+    expect(uplink.canRetry).toBe(true);
   });
 
   it('ends a later stop on a retry once the cloud read a batch again', async () => {

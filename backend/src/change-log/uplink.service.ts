@@ -20,6 +20,8 @@ export interface UplinkStatus {
   problem: string | null;
   /** Entries the cloud refused since the server started */
   rejected: number;
+  /** Whether retrying would send sooner than waiting */
+  canRetry: boolean;
 }
 
 /** The uplink's reads and writes. It sees only chained entries. */
@@ -157,7 +159,13 @@ export class UplinkService
 
   async status(): Promise<UplinkStatus> {
     if (!this.cloudAuth.isConfigured()) {
-      return { state: 'off', lastSentAt: null, problem: null, rejected: 0 };
+      return {
+        state: 'off',
+        lastSentAt: null,
+        problem: null,
+        rejected: 0,
+        canRetry: false,
+      };
     }
     const uplink = await this.prisma.cloudUplink.findUnique({
       where: { id: 1 },
@@ -179,6 +187,7 @@ export class UplinkService
       lastSentAt: uplink?.lastAckAt?.toISOString() ?? null,
       problem: uplink?.lastError ?? null,
       rejected: this.uplink.rejected,
+      canRetry: this.uplink.canRetry,
     };
   }
 }

@@ -24,6 +24,7 @@ const status = (overrides: object) => ({
     lastSentAt: null,
     problem: null,
     rejected: 0,
+    canRetry: true,
     ...overrides,
 });
 
@@ -124,6 +125,18 @@ describe("CloudStatus", () => {
 
         state.data = status({ state: "off" });
         rerender(<CloudStatus />);
+        expect(screen.queryByRole("button")).toBeNull();
+    });
+
+    it("offers no retry when a retry can't send sooner", () => {
+        state.data = status({
+            problem: "FKMTime sent changes the cloud could not read",
+            canRetry: false,
+        });
+        render(<CloudStatus />);
+        expect(
+            screen.getByText(/FKMTime sent changes the cloud could not read/)
+        ).toBeTruthy();
         expect(screen.queryByRole("button")).toBeNull();
     });
 });

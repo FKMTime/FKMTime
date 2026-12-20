@@ -185,7 +185,7 @@ const FillGroupForm = ({
                 message: `Giving cards: ${index + 1}/${missing.length}`,
             });
             const cardId = generateCardId();
-            const status = await assignCard(person.id, cardId);
+            const { status } = await assignCard(person.id, cardId);
             if (status !== 200) {
                 setError(`Couldn't give ${person.name} a card (${status}).`);
                 return null;

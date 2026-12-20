@@ -21,12 +21,14 @@ const AddPersonModal = ({ isOpen, onClose }: AddPersonModalProps) => {
     const [isLoading, setIsLoading] = useState(false);
 
     const handleSubmit = async (data: AddPerson) => {
-        const status = await addPerson(data);
+        const { status, isPhone } = await addPerson(data);
         if (status === 201) {
             toast({
                 title: "Successfully added new person",
             });
             onClose();
+        } else if (isPhone) {
+            setError("That is a phone, not a card");
         } else {
             setError("Something went wrong");
         }

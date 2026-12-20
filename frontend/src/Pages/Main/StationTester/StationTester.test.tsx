@@ -160,7 +160,10 @@ describe("StationTester", () => {
     });
 
     it("gives a picked person without a card a new one", async () => {
-        vi.mocked(assignCard).mockResolvedValue(200);
+        vi.mocked(assignCard).mockResolvedValue({
+            status: 200,
+            isPhone: false,
+        });
         const user = userEvent.setup();
         await renderPage();
 
