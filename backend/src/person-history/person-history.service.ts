@@ -22,8 +22,8 @@ const isCount = (value: unknown): value is number =>
 /**
  * Fetches how many earlier FKMTime competitions each person took part in,
  * per role, from the FKMTime cloud. Runs after an import and after every
- * sync with the WCA. A failed fetch leaves the counts stored before, and
- * people the cloud doesn't list stay unknown.
+ * sync with the WCA. A failed fetch leaves the counts stored before; after
+ * a successful one, people the cloud doesn't list are unknown again.
  */
 @Injectable()
 export class PersonHistoryService {
@@ -83,8 +83,9 @@ export class PersonHistoryService {
   }
 
   /**
-   * Replaces the counts of the people listed. Entries without a whole,
-   * non-negative count for every role, or for people not here, are skipped.
+   * Replaces all stored counts with the ones listed, so nobody keeps counts
+   * the cloud no longer sends. Entries without a whole, non-negative count
+   * for every role, or for people not here, are skipped.
    */
   async store(entries: unknown[]): Promise<number> {
     const valid = new Map<number, CloudPersonHistory>();
@@ -123,9 +124,7 @@ export class PersonHistoryService {
       ];
     });
     await this.prisma.$transaction([
-      this.prisma.fKMTimeHistory.deleteMany({
-        where: { personId: { in: rows.map((row) => row.personId) } },
-      }),
+      this.prisma.fKMTimeHistory.deleteMany(),
       this.prisma.fKMTimeHistory.createMany({ data: rows }),
     ]);
     return rows.length;

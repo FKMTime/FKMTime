@@ -145,6 +145,18 @@ describe('Earlier FKMTime competitions from the cloud (e2e)', () => {
       });
     });
 
+    it('forgets the counts of people the cloud stops listing', async () => {
+      cloud.history = [none(newcomer), { ...none(regular), judged: 2 }];
+      await service.refreshQuietly();
+      cloud.history = [{ ...none(regular), judged: 3 }];
+
+      await service.refreshQuietly();
+
+      expect(await history(newcomer)).toBeNull();
+      expect(await history(regular)).toMatchObject({ judged: 3 });
+      expect(await listFirstFKMTimeCompetition()).toEqual([]);
+    });
+
     it('keeps the counts it has when the cloud cannot be reached', async () => {
       cloud.history = [none(newcomer)];
       await service.refreshQuietly();
