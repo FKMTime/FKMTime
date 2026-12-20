@@ -36,6 +36,8 @@ export class PersonController {
     @Query('cardId') cardId?: string,
     @Query('onlyNewcomers') onlyNewcomers?: boolean,
     @Query('onlyNotCheckedIn') onlyNotCheckedIn?: boolean,
+    @Query('onlyFirstFKMTimeCompetition')
+    onlyFirstFKMTimeCompetition?: boolean,
   ) {
     return await this.personService.getPersons(
       +page,
@@ -46,6 +48,7 @@ export class PersonController {
       cardId,
       onlyNewcomers,
       onlyNotCheckedIn,
+      onlyFirstFKMTimeCompetition,
     );
   }
 

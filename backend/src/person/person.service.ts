@@ -34,6 +34,7 @@ export class PersonService {
     cardId?: string,
     onlyNewcomers?: boolean,
     onlyNotCheckedIn?: boolean,
+    onlyFirstFKMTimeCompetition?: boolean,
   ) {
     // Each filter narrows the list on its own, so they combine the same way
     // with or without a search term
@@ -63,6 +64,14 @@ export class PersonService {
     if (onlyNotCheckedIn) {
       conditions.push({ checkedInAt: null });
     }
+    if (onlyFirstFKMTimeCompetition) {
+      // People whose counts the cloud hasn't sent aren't known to be new
+      conditions.push({
+        fkmTimeHistory: {
+          is: { competed: 0, judged: 0, scrambled: 0, ran: 0 },
+        },
+      });
+    }
     const whereParams: Prisma.PersonWhereInput = { AND: conditions };
 
     const persons = await this.prisma.person.findMany({
@@ -72,7 +81,10 @@ export class PersonService {
       // People added on site have no registrant id, so id breaks the tie;
       // without it Postgres may order them differently on each page
       orderBy: [{ registrantId: 'asc' }, { id: 'asc' }],
-      include: { _count: { select: { phoneKeys: true } } },
+      include: {
+        _count: { select: { phoneKeys: true } },
+        fkmTimeHistory: { omit: { personId: true } },
+      },
     });
     const totalPersons = await this.prisma.person.count({
       where: whereParams,
@@ -354,6 +366,7 @@ export class PersonService {
         countryIso2: true,
         gender: true,
         canCompete: true,
+        fkmTimeHistory: { omit: { personId: true } },
         phoneKeys: {
           select: { id: true, source: true, createdAt: true, lastUsedAt: true },
           orderBy: { createdAt: 'asc' },

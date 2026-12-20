@@ -11,6 +11,7 @@ export interface PersonsPageParams {
     cardId?: string;
     onlyNewcomers?: boolean;
     onlyNotCheckedIn?: boolean;
+    onlyFirstFKMTimeCompetition?: boolean;
 }
 
 const personsPagePath = (params: PersonsPageParams) => {
@@ -26,6 +27,8 @@ const personsPagePath = (params: PersonsPageParams) => {
     if (params.onlyNewcomers) searchParams.append("onlyNewcomers", "true");
     if (params.onlyNotCheckedIn)
         searchParams.append("onlyNotCheckedIn", "true");
+    if (params.onlyFirstFKMTimeCompetition)
+        searchParams.append("onlyFirstFKMTimeCompetition", "true");
     return `person?${searchParams.toString()}`;
 };
 

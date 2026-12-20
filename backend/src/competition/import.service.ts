@@ -3,6 +3,7 @@ import { AvatarCacheService } from 'src/avatar/avatarCache.service';
 import { startStream } from 'src/change-log/changeLog';
 import { ADMIN_WCA_USER_IDS } from 'src/constants';
 import { DbService } from 'src/db/db.service';
+import { PersonHistoryService } from 'src/person-history/person-history.service';
 import { RecordsService } from 'src/records/records.service';
 import { SocketController } from 'src/socket/socket.controller';
 import { assertWcaCompetitionFound, WcaService } from 'src/wca/wca.service';
@@ -25,6 +26,7 @@ export class ImportService {
     private readonly socketController: SocketController,
     private readonly recordsService: RecordsService,
     private readonly avatarCacheService: AvatarCacheService,
+    private readonly personHistoryService: PersonHistoryService,
   ) {}
 
   async importCompetition(wcaId: string, userId: string) {
@@ -204,6 +206,9 @@ export class ImportService {
     void this.recordsService.refreshQuietly();
     // Likewise: until the copies are in, the boards link to the WCA's avatars
     void this.avatarCacheService.refreshQuietly();
+    // Until the cloud answers, nobody counts as at their first FKMTime
+    // competition
+    void this.personHistoryService.refreshQuietly();
     return competition;
   }
 }

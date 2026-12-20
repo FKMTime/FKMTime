@@ -12,6 +12,15 @@ export interface FakeCloudKey {
   createdAt: string;
 }
 
+/** One person's earlier FKMTime competitions as the cloud lists them */
+export interface FakeCloudPersonHistory {
+  wcaUserId: number;
+  competed: number;
+  judged: number;
+  scrambled: number;
+  ran: number;
+}
+
 /** A P-256 key pair and how the cloud would list its public half */
 export const newPhone = (
   wcaUserId: number,
@@ -38,7 +47,7 @@ export const compressedPublicKey = (publicKey: KeyObject) => {
 };
 
 /**
- * The FKMTime cloud's token and phone-keys endpoints on a local port, with
+ * The FKMTime cloud's token, phone-keys and person-history endpoints on a local port, with
  * the list, the answers and every request open to the test.
  */
 export class FakeCloud {
@@ -50,6 +59,12 @@ export class FakeCloud {
   unauthorizedResponses = 0;
   tokenRequests: URLSearchParams[] = [];
   keyRequests: http.IncomingHttpHeaders[] = [];
+  history: FakeCloudPersonHistory[] = [];
+  /** Status the person-history endpoint answers with instead of the list */
+  historyFailWith: number | null = null;
+  /** How many person-history requests still get 401 */
+  historyUnauthorizedResponses = 0;
+  historyRequests: http.IncomingHttpHeaders[] = [];
   private tokenCounter = 0;
 
   private constructor(private readonly server: http.Server) {}
@@ -136,6 +151,27 @@ export class FakeCloud {
       res.end(
         JSON.stringify({ competitionId: 'DummyCompetition', keys: this.keys }),
       );
+      return;
+    }
+    if (req.method === 'GET' && req.url === '/api/venue/v1/person-history') {
+      this.historyRequests.push(req.headers);
+      if (
+        this.historyUnauthorizedResponses > 0 ||
+        req.headers.authorization !== `Bearer token-${this.tokenCounter}`
+      ) {
+        this.historyUnauthorizedResponses = Math.max(
+          0,
+          this.historyUnauthorizedResponses - 1,
+        );
+        res.writeHead(401).end();
+        return;
+      }
+      if (this.historyFailWith) {
+        res.writeHead(this.historyFailWith).end();
+        return;
+      }
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ persons: this.history }));
       return;
     }
     res.writeHead(404).end();
