@@ -2,6 +2,7 @@ import { HttpException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 
 import { AppGateway } from '../app.gateway';
+import { logChanges } from '../change-log/changeLog';
 import { DbService } from '../db/db.service';
 import {
   DeviceType,
@@ -14,6 +15,11 @@ import { DeviceService } from './device.service';
 import { StationErrorService } from './stationError.service';
 import { StationSignalService } from './stationSignal.service';
 import { TutorialIncidentService } from './tutorialIncident.service';
+
+jest.mock('../change-log/changeLog', () => ({
+  ...jest.requireActual('../change-log/changeLog'),
+  logChanges: jest.fn(),
+}));
 
 describe('DeviceService', () => {
   let service: DeviceService;
@@ -30,6 +36,7 @@ describe('DeviceService', () => {
         {
           provide: DbService,
           useValue: {
+            $transaction: jest.fn(),
             device: {
               findMany: jest.fn(),
               findFirst: jest.fn(),
@@ -37,6 +44,7 @@ describe('DeviceService', () => {
               create: jest.fn(),
               update: jest.fn(),
               updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+              updateManyAndReturn: jest.fn().mockResolvedValue([]),
               delete: jest.fn(),
             },
             attempt: {
@@ -105,6 +113,10 @@ describe('DeviceService', () => {
     service = module.get<DeviceService>(DeviceService);
     stationErrors = module.get<StationErrorService>(StationErrorService);
     dbService = module.get<DbService>(DbService);
+    (dbService.$transaction as jest.Mock).mockImplementation((work) =>
+      work(dbService),
+    );
+    (logChanges as jest.Mock).mockClear();
     appGateway = module.get<AppGateway>(AppGateway);
     socketController = module.get<SocketController>(SocketController);
     cardAssign = module.get<CardAssignService>(CardAssignService);
@@ -631,6 +643,9 @@ describe('DeviceService', () => {
       expect(dbService.device.delete).toHaveBeenCalledWith({
         where: { id: 'device1' },
       });
+      expect(logChanges).toHaveBeenCalledWith(dbService, {
+        device: ['device1'],
+      });
       expect(appGateway.handleDeviceUpdated).toHaveBeenCalled();
       expect(socketController.sendServerStatus).toHaveBeenCalled();
     });
@@ -725,13 +740,15 @@ describe('DeviceService', () => {
     it('extends it only while it is still on', async () => {
       await service.extendTutorial('device1');
 
-      expect(dbService.device.updateMany).toHaveBeenCalledWith({
+      expect(dbService.device.updateManyAndReturn).toHaveBeenCalledWith({
         where: {
           id: 'device1',
           tutorialEndsAt: { gt: new Date('2026-11-17T10:00:00Z') },
         },
         data: { tutorialEndsAt: new Date('2026-11-17T10:15:00Z') },
+        select: { id: true },
       });
+      expect(logChanges).toHaveBeenCalledWith(dbService, { device: [] });
       // Nothing matched: it had already ended, so nobody is told
       expect(appGateway.handleDeviceUpdated).not.toHaveBeenCalled();
     });
@@ -746,6 +763,9 @@ describe('DeviceService', () => {
       expect(dbService.device.updateMany).toHaveBeenCalledWith({
         where: { id: { in: ['device1'] } },
         data: { tutorialEndsAt: null, tutorialStartedById: null },
+      });
+      expect(logChanges).toHaveBeenCalledWith(dbService, {
+        device: ['device1'],
       });
       expect(appGateway.handleTutorialNotice).toHaveBeenCalledWith({
         kind: 'endedByGroupStart',

@@ -38,9 +38,9 @@ import { cn } from "@/lib/utils";
 // Every flexible column has a fixed minimum, so rows sized with min-w-min all get
 // the same tracks whatever their content, and the columns line up across rows.
 const ROW_GRID =
-    "grid grid-cols-[110px_110px_minmax(180px,1.6fr)_minmax(110px,1fr)_minmax(110px,1fr)_minmax(110px,1fr)_minmax(100px,1fr)_60px] gap-4 px-5";
+    "grid grid-cols-[96px_96px_minmax(18rem,1.6fr)_minmax(90px,1fr)_minmax(96px,1fr)_minmax(90px,1fr)_minmax(84px,1fr)_60px] gap-4 px-5";
 const ROW_GRID_WITH_LINKS =
-    "grid grid-cols-[110px_110px_minmax(180px,1.6fr)_minmax(110px,1fr)_minmax(110px,1fr)_minmax(110px,1fr)_minmax(100px,1fr)_60px_180px] gap-4 px-5";
+    "grid grid-cols-[96px_96px_minmax(18rem,1.6fr)_minmax(90px,1fr)_minmax(96px,1fr)_minmax(90px,1fr)_minmax(84px,1fr)_60px_180px] gap-4 px-5";
 
 interface Loaded {
     /** Room and day the activities belong to */

@@ -1,7 +1,9 @@
 import { forwardRef, HttpException, Inject } from '@nestjs/common';
 import { AvatarCacheService } from 'src/avatar/avatarCache.service';
+import { startStream } from 'src/change-log/changeLog';
 import { ADMIN_WCA_USER_IDS } from 'src/constants';
 import { DbService } from 'src/db/db.service';
+import { PersonHistoryService } from 'src/person-history/person-history.service';
 import { RecordsService } from 'src/records/records.service';
 import { SocketController } from 'src/socket/socket.controller';
 import { assertWcaCompetitionFound, WcaService } from 'src/wca/wca.service';
@@ -24,6 +26,7 @@ export class ImportService {
     private readonly socketController: SocketController,
     private readonly recordsService: RecordsService,
     private readonly avatarCacheService: AvatarCacheService,
+    private readonly personHistoryService: PersonHistoryService,
   ) {}
 
   async importCompetition(wcaId: string, userId: string) {
@@ -194,12 +197,18 @@ export class ImportService {
     await this.prisma.room.createMany({
       data: rooms,
     });
+    // The import replaces the whole competition, so the change log starts a
+    // new stream from a snapshot of it rather than logging each write
+    await startStream(this.prisma);
     await this.socketController.sendServerStatus();
     // Not awaited: the import is done, and a WCA that's slow or down only
     // means the records come with the daily refresh or the Setup button
     void this.recordsService.refreshQuietly();
     // Likewise: until the copies are in, the boards link to the WCA's avatars
     void this.avatarCacheService.refreshQuietly();
+    // Until the cloud answers, nobody counts as at their first FKMTime
+    // competition
+    void this.personHistoryService.refreshQuietly();
     return competition;
   }
 }

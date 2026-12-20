@@ -68,6 +68,7 @@ import DesktopSidebar from "./DesktopSidebar";
 import EnterAttemptFab from "./EnterAttemptFab";
 import MobileHeader from "./MobileHeader";
 import MobileTabBar from "./MobileTabBar";
+import { prefetchMainTabs } from "./prefetchNavigation";
 import QuickEntryHost from "./QuickEntryHost";
 
 const Layout = () => {
@@ -280,6 +281,9 @@ interface AppShellProps {
 
 const AppShell = ({ competition, unresolvedIncidentsCount }: AppShellProps) => {
     const { items, activeItem, pathname } = useNavItems();
+    const firstRound = competition.wcif.events[0]?.rounds[0]?.id;
+    useEffect(() => prefetchMainTabs(items, firstRound), [items, firstRound]);
+
     const pageHeader = useAtomValue(pageHeaderAtom);
     const setQuickEntry = useSetAtom(quickEntryAtom);
     const delegateAccess = useDelegateAccess();

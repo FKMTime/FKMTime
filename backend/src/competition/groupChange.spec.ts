@@ -35,6 +35,11 @@ import {
 } from './groupChange';
 import { RoomsService } from './rooms.service';
 
+jest.mock('../change-log/changeLog', () => ({
+  ...jest.requireActual('../change-log/changeLog'),
+  logChanges: jest.fn(),
+}));
+
 // All times are on one day, around noon UTC
 const at = (hour: number, minute = 0, second = 0) =>
   new Date(Date.UTC(2026, 8, 30, hour, minute, second)).toISOString();
@@ -239,7 +244,9 @@ const setup = ({
       ),
       findFirst: jest.fn(readRoom),
       findUnique: jest.fn(readRoom),
-      update: jest.fn((args) => args),
+      update: jest.fn(async ({ where, data }) =>
+        Object.assign(roomById(where.id), data),
+      ),
       // Only writes while the room still runs the groups the caller read
       updateMany: jest.fn(async ({ where, data }) => {
         const room = findRoom(where.id);
@@ -298,11 +305,7 @@ const setup = ({
           })),
       ),
     },
-    $transaction: jest.fn(async (updates) => {
-      for (const { where, data } of updates) {
-        Object.assign(roomById(where.id), data);
-      }
-    }),
+    $transaction: jest.fn(async (work) => work(prisma)),
   };
   const emit = jest.fn();
   const appGateway = { server: { to: () => ({ emit }) } };

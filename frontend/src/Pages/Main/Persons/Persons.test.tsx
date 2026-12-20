@@ -32,7 +32,8 @@ vi.mock("@/lib/persons", () => ({
             !params.registrantId &&
             !params.cardId &&
             !params.onlyNewcomers &&
-            !params.onlyNotCheckedIn;
+            !params.onlyNotCheckedIn &&
+            !params.onlyFirstFKMTimeCompetition;
         if (isFirstPage) return firstPage;
         const key = JSON.stringify(params);
         const page = pages.get(key) ?? {
@@ -99,6 +100,52 @@ describe("Persons filters", () => {
     });
 });
 
+describe("Persons first FKMTime competition filter", () => {
+    it("asks for people at their first FKMTime competition and marks them", async () => {
+        const params = {
+            page: 1,
+            pageSize: 25,
+            onlyNewcomers: false,
+            onlyNotCheckedIn: false,
+            onlyFirstFKMTimeCompetition: true,
+        };
+        pages.set(JSON.stringify(params), {
+            key: JSON.stringify(params),
+            fetch: () =>
+                Promise.resolve({
+                    data: [
+                        {
+                            id: "person-new",
+                            name: "Robin Example",
+                            registrantId: 7,
+                            gender: "f",
+                            fkmTimeHistory: {
+                                competed: 0,
+                                judged: 0,
+                                scrambled: 0,
+                                ran: 0,
+                                fetchedAt: "2026-03-01T10:00:00.000Z",
+                            },
+                        },
+                    ],
+                    count: 1,
+                }),
+        });
+        renderAt(1280);
+
+        await userEvent.click(
+            await screen.findByRole("button", {
+                name: "First FKMTime competition",
+            })
+        );
+
+        expect(await screen.findAllByText("Robin Example")).not.toHaveLength(0);
+        expect(
+            screen.getAllByText("First FKMTime competition").length
+        ).toBeGreaterThan(1);
+    });
+});
+
 describe("Persons loading", () => {
     it("keeps the tabs and filters on screen while the list loads", async () => {
         vi.mocked(firstPersonsPageQuery.fetch).mockReturnValueOnce(
@@ -139,6 +186,7 @@ describe("Persons infinite scroll", () => {
                 pageSize: 50,
                 onlyNewcomers: false,
                 onlyNotCheckedIn: false,
+                onlyFirstFKMTimeCompetition: false,
             }),
             next
         );

@@ -34,6 +34,11 @@
       "type": ["string", "null"],
       "description": "The venue's chain at toSeq; null when toSeq is 0"
     },
+    "fromChain": {
+      "type": ["string", "null"],
+      "pattern": "^[0-9a-f]{64}$",
+      "description": "The venue's chain at its last entry before fromSeq (64 zeros when there is none). Required on a new stream's first batch; the cloud also compares it with its ack chain to notice a diverged history"
+    },
     "entries": {
       "type": "array",
       "items": {

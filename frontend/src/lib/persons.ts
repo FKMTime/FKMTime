@@ -11,6 +11,7 @@ export interface PersonsPageParams {
     cardId?: string;
     onlyNewcomers?: boolean;
     onlyNotCheckedIn?: boolean;
+    onlyFirstFKMTimeCompetition?: boolean;
 }
 
 const personsPagePath = (params: PersonsPageParams) => {
@@ -26,6 +27,8 @@ const personsPagePath = (params: PersonsPageParams) => {
     if (params.onlyNewcomers) searchParams.append("onlyNewcomers", "true");
     if (params.onlyNotCheckedIn)
         searchParams.append("onlyNotCheckedIn", "true");
+    if (params.onlyFirstFKMTimeCompetition)
+        searchParams.append("onlyFirstFKMTimeCompetition", "true");
     return `person?${searchParams.toString()}`;
 };
 
@@ -125,7 +128,7 @@ export const getPersonInfoByCardIdWithSensitiveData = async (
 
 export const addPerson = async (data: AddPerson) => {
     const response = await backendRequest("person", "POST", true, data);
-    return response.status;
+    return await cardSaveResult(response);
 };
 export const checkIn = async (id: string, cardId: string) => {
     const response = await backendRequest(
@@ -173,14 +176,24 @@ export const updatePerson = async (data: Person) => {
         true,
         data
     );
-    return response.status;
+    return await cardSaveResult(response);
 };
+
+/** Whether the server refused a card id because it is a phone's */
+export const isPhoneRefusal = (body: unknown) =>
+    (body as { code?: unknown } | null)?.code === "PHONE_NOT_CARD";
+
+/** The status of a request that saves a card, and whether it was a phone */
+const cardSaveResult = async (response: Response) => ({
+    status: response.status,
+    isPhone: isPhoneRefusal(await response.json().catch(() => null)),
+});
 
 export const assignCard = async (personId: string, cardId: string) => {
     const response = await backendRequest(`person/${personId}`, "PUT", true, {
         cardId,
     });
-    return response.status;
+    return await cardSaveResult(response);
 };
 
 export const getPersonNameAndRegistrantId = (person: Person) => {

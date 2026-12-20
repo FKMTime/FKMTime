@@ -146,7 +146,10 @@ describe("FillGroupForm", () => {
         clearQueryCache();
         vi.clearAllMocks();
         vi.mocked(getResultsByRoundId).mockResolvedValue([]);
-        vi.mocked(assignCard).mockResolvedValue(200);
+        vi.mocked(assignCard).mockResolvedValue({
+            status: 200,
+            isPhone: false,
+        });
         vi.mocked(setStationsGroup).mockResolvedValue(200);
         vi.mocked(createDevice).mockResolvedValue({
             status: 201,

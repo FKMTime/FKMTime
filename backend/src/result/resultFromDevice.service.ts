@@ -11,6 +11,7 @@ import {
   AttemptSnapshot,
 } from 'src/attempt-edit-log/attempt-edit-log.service';
 import { AttendanceService } from 'src/attendance/attendance.service';
+import { Changes, logChanges } from 'src/change-log/changeLog';
 import { CompetitionService } from 'src/competition/competition.service';
 import { DNS_VALUE } from 'src/constants';
 import { DbService, runInTransaction, Tx } from 'src/db/db.service';
@@ -37,8 +38,10 @@ import {
   Device,
   DeviceType,
   Person,
+  Prisma,
   Result,
   SendingResultsFrequency,
+  StaffRole,
 } from '../generated/prisma/client';
 import { EnterAttemptDto } from './dto/enterAttempt.dto';
 import {
@@ -80,6 +83,13 @@ class RefusedSolve extends Error {
   constructor(readonly reply: StationReply) {
     super(reply.message);
   }
+}
+
+/** What a station's solve wrote, for the change log */
+interface StationWrites {
+  results: Set<string>;
+  /** Staff activities marked present, by their unique key */
+  present: Prisma.StaffActivityPersonIdGroupIdRoleCompoundUniqueInput[];
 }
 
 export class ResultFromDeviceService {
@@ -124,7 +134,12 @@ export class ResultFromDeviceService {
     try {
       return await runInTransaction(
         this.prisma,
-        (tx) => this.enterAttemptInTransaction(data, tx),
+        async (tx) => {
+          const writes: StationWrites = { results: new Set(), present: [] };
+          const reply = await this.enterAttemptInTransaction(data, tx, writes);
+          await logChanges(tx.db, await this.stationChanges(tx, writes));
+          return reply;
+        },
         ENTER_ATTEMPT_TRANSACTION,
       );
     } catch (e) {
@@ -133,7 +148,28 @@ export class ResultFromDeviceService {
     }
   }
 
-  private async enterAttemptInTransaction(data: EnterAttemptDto, tx: Tx) {
+  private async stationChanges(
+    tx: Tx,
+    writes: StationWrites,
+  ): Promise<Changes> {
+    const activities =
+      writes.present.length === 0
+        ? []
+        : await tx.db.staffActivity.findMany({
+            where: { OR: writes.present },
+            select: { id: true },
+          });
+    return {
+      result: writes.results,
+      staffActivity: activities.map((activity) => activity.id),
+    };
+  }
+
+  private async enterAttemptInTransaction(
+    data: EnterAttemptDto,
+    tx: Tx,
+    writes: StationWrites,
+  ) {
     // A station resends a solve whose reply it lost. The first send's attempt
     // isn't visible until it commits, so the resend waits for it here and is
     // then answered as already entered, instead of entering it twice
@@ -259,6 +295,11 @@ export class ResultFromDeviceService {
         device.id,
         tx,
       );
+      writes.present.push({
+        personId: competitor.id,
+        groupId,
+        role: StaffRole.COMPETITOR,
+      });
     }
 
     const previousAttemptWithSameSessionId = await tx.db.attempt.findFirst({
@@ -271,6 +312,7 @@ export class ResultFromDeviceService {
     if (previousAttemptWithSameSessionId) {
       if (previousAttemptWithSameSessionId.status === AttemptStatus.RESOLVED) {
         if (data.judgeId) {
+          writes.results.add(previousAttemptWithSameSessionId.resultId);
           return this.updateResolvedIncident(
             previousAttemptWithSameSessionId.id,
             data.judgeId.toString(),
@@ -356,6 +398,11 @@ export class ResultFromDeviceService {
           device.id,
           tx,
         );
+        writes.present.push({
+          personId: judge.id,
+          groupId,
+          role: StaffRole.JUDGE,
+        });
       }
       locale = getReaderLocale(competitor, judge, defaultLocale);
     }
@@ -413,10 +460,13 @@ export class ResultFromDeviceService {
         },
       };
     }
+    // Possibly just created, and kept even if no attempt is entered below
+    if (result.attempts.length === 0) writes.results.add(result.id);
 
     // A head-to-head round has no attempt count: the solve races a point
     // of the competitor's playing match (SPEC-001)
     if (isH2hRound(currentRoundId, wcif)) {
+      writes.results.add(result.id);
       return this.enterH2hAttempt(data, tx, {
         device,
         competitor,
@@ -461,6 +511,7 @@ export class ResultFromDeviceService {
     let enteredAttemptNumber = 1;
     const [attemptToReplace] = getAttemptsWaitingForExtra(attempts);
     if (attemptToReplace) {
+      writes.results.add(result.id);
       enteredAttemptNumber = getNextExtraNumber(attempts);
       const extraAttempt =
         await this.createAnExtraAttemptAnReplaceTheOriginalOne(
@@ -517,6 +568,7 @@ export class ResultFromDeviceService {
         attemptNumber = lastAttempt.attemptNumber + 1;
       }
       enteredAttemptNumber = attemptNumber;
+      writes.results.add(result.id);
       const attempt = await this.createOrUpdateScrambledAttempt(
         data,
         AttemptType.STANDARD_ATTEMPT,
@@ -758,19 +810,22 @@ export class ResultFromDeviceService {
         if (count === 0) {
           throw alreadyEntered();
         }
-        return tx.db.attempt.findUniqueOrThrow({ where: { id: scrambled.id } });
       }
-      return tx.db.attempt.create({
-        data: {
-          ...signed,
-          resultId: result.id,
-          attemptNumber: data.attemptNumber,
-          value: 0,
-          penalty: 0,
-          status: AttemptStatus.SCRAMBLED,
-          type,
-        },
-      });
+      const attempt = scrambled
+        ? await tx.db.attempt.findUniqueOrThrow({ where: { id: scrambled.id } })
+        : await tx.db.attempt.create({
+            data: {
+              ...signed,
+              resultId: result.id,
+              attemptNumber: data.attemptNumber,
+              value: 0,
+              penalty: 0,
+              status: AttemptStatus.SCRAMBLED,
+              type,
+            },
+          });
+      await logChanges(tx.db, { result: [result.id] });
+      return attempt;
     });
   }
 

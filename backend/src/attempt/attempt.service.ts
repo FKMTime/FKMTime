@@ -26,6 +26,12 @@ import {
 } from 'wcif-helpers';
 
 import {
+  attemptDeletionChanges,
+  mergeChanges,
+  resultDeletionChanges,
+} from '../change-log/cascades';
+import { logChanges } from '../change-log/changeLog';
+import {
   DbService,
   INCLUDING_REMOVED,
   runInTransaction,
@@ -52,6 +58,7 @@ import { CreateAttemptDto } from './dto/createAttempt.dto';
 import { DnfAttemptsDto } from './dto/dnfAttempts.dto';
 import { EnterScorecardDto } from './dto/enterScorecard.dto';
 import { GiveExtrasDto } from './dto/giveExtras.dto';
+import { MAX_REORDERED_ATTEMPTS } from './dto/reorderAttempts.dto';
 import { UpdateAttemptDto } from './dto/updateAttempt.dto';
 
 const roundNumber = (roundId: string) => +roundId.split('-r')[1];
@@ -124,18 +131,28 @@ export class AttemptService {
       );
     }
 
-    const createdAttempt = await this.prisma.attempt.create({
-      data: {
-        ...this.attemptCreateData(data, userId, result.id, data.attemptNumber),
-        replacedBy: data.replacedBy ? data.replacedBy : null,
-      },
+    const createdAttempt = await runInTransaction(this.prisma, async (tx) => {
+      const created = await tx.db.attempt.create({
+        data: {
+          ...this.attemptCreateData(
+            data,
+            userId,
+            result.id,
+            data.attemptNumber,
+          ),
+          replacedBy: data.replacedBy ? data.replacedBy : null,
+        },
+      });
+      await this.attemptEditLogService.log(
+        created as AttemptSnapshot,
+        created.solvedAt ?? new Date(),
+        userId,
+        'Manually entered',
+        tx,
+      );
+      await logChanges(tx.db, { result: [result.id] });
+      return created;
     });
-    await this.attemptEditLogService.log(
-      createdAttempt as AttemptSnapshot,
-      createdAttempt.solvedAt ?? new Date(),
-      userId,
-      'Manually entered',
-    );
 
     await this.attendanceService.markCompetitorAsPresent(
       result.person.id,
@@ -277,6 +294,21 @@ export class AttemptService {
           data.deviceId ?? '',
           tx,
         );
+        // Created unassigned, so the person's groups stay as they were
+        const attendance = await tx.db.staffActivity.findUniqueOrThrow({
+          where: {
+            personId_groupId_role: {
+              personId: data.competitorId,
+              groupId,
+              role: StaffRole.COMPETITOR,
+            },
+          },
+          select: { id: true },
+        });
+        await logChanges(tx.db, {
+          result: [result.id],
+          staffActivity: [attendance.id],
+        });
         return { roundId: result.roundId, matchId: recorded.matchId };
       },
     );
@@ -326,19 +358,23 @@ export class AttemptService {
     extraNumber: number,
     userId: string,
   ) {
-    const replaced = await this.prisma.attempt.update({
-      where: { id: attemptId },
-      data: {
-        replacedBy: extraNumber,
-        updatedBy: { connect: { id: userId } },
-      },
+    await runInTransaction(this.prisma, async (tx) => {
+      const replaced = await tx.db.attempt.update({
+        where: { id: attemptId },
+        data: {
+          replacedBy: extraNumber,
+          updatedBy: { connect: { id: userId } },
+        },
+      });
+      await this.attemptEditLogService.log(
+        replaced as AttemptSnapshot,
+        new Date(),
+        userId,
+        `Replaced by extra ${extraNumber}`,
+        tx,
+      );
+      await logChanges(tx.db, { result: [replaced.resultId] });
     });
-    await this.attemptEditLogService.log(
-      replaced as AttemptSnapshot,
-      new Date(),
-      userId,
-      `Replaced by extra ${extraNumber}`,
-    );
   }
 
   /** Creates the result with the first new attempt, so a blank scorecard saves nothing */
@@ -396,29 +432,41 @@ export class AttemptService {
     resultId: string,
     userId: string,
   ) {
-    await this.h2hMatchService.assertNotRenumbered(this.prisma, attemptIds);
-    // Two-pass update to avoid any transient number conflicts
-    for (let i = 0; i < attemptIds.length; i++) {
-      await this.prisma.attempt.update({
-        where: { id: attemptIds[i] },
-        data: { attemptNumber: 1000 + i },
-      });
-    }
-    for (let i = 0; i < attemptIds.length; i++) {
-      const updated = await this.prisma.attempt.update({
-        where: { id: attemptIds[i] },
-        data: {
-          attemptNumber: i + 1,
-          updatedBy: { connect: { id: userId } },
-        },
-      });
-      await this.attemptEditLogService.log(
-        updated as AttemptSnapshot,
-        new Date(),
-        userId,
-        'Reordered',
+    if (attemptIds.length > MAX_REORDERED_ATTEMPTS) {
+      throw new HttpException(
+        `At most ${MAX_REORDERED_ATTEMPTS} attempts can be reordered at once`,
+        400,
       );
     }
+    await this.h2hMatchService.assertNotRenumbered(this.prisma, attemptIds);
+    await runInTransaction(this.prisma, async (tx) => {
+      const resultIds: string[] = [];
+      // Two-pass update to avoid any transient number conflicts
+      for (let i = 0; i < attemptIds.length; i++) {
+        await tx.db.attempt.update({
+          where: { id: attemptIds[i] },
+          data: { attemptNumber: 1000 + i },
+        });
+      }
+      for (let i = 0; i < attemptIds.length; i++) {
+        const updated = await tx.db.attempt.update({
+          where: { id: attemptIds[i] },
+          data: {
+            attemptNumber: i + 1,
+            updatedBy: { connect: { id: userId } },
+          },
+        });
+        await this.attemptEditLogService.log(
+          updated as AttemptSnapshot,
+          new Date(),
+          userId,
+          'Reordered',
+          tx,
+        );
+        resultIds.push(updated.resultId);
+      }
+      await logChanges(tx.db, { result: resultIds });
+    });
     await this.resultService.sendResult(resultId);
     this.appGateway.handleAttemptUpdated();
     return { message: 'Attempts reordered successfully' };
@@ -467,6 +515,7 @@ export class AttemptService {
         });
       }
       await this.resultService.settleWaitingExtras(result.id, tx);
+      await logChanges(tx.db, { result: [result.id] });
     });
 
     await this.resultService.sendResult(result.id);
@@ -488,22 +537,26 @@ export class AttemptService {
         ? AttemptStatus.EXTRA_GIVEN
         : AttemptStatus.STANDARD;
 
-    const updated = await this.prisma.attempt.update({
-      where: { id },
-      data: {
-        status: newStatus,
-        replacedBy: replacedByExtraNumber,
-        updatedBy: { connect: { id: userId } },
-      },
+    await runInTransaction(this.prisma, async (tx) => {
+      const updated = await tx.db.attempt.update({
+        where: { id },
+        data: {
+          status: newStatus,
+          replacedBy: replacedByExtraNumber,
+          updatedBy: { connect: { id: userId } },
+        },
+      });
+      await this.attemptEditLogService.log(
+        updated as AttemptSnapshot,
+        new Date(),
+        userId,
+        replacedByExtraNumber !== null
+          ? 'Replacement set'
+          : 'Replacement cleared',
+        tx,
+      );
+      await logChanges(tx.db, { result: [updated.resultId] });
     });
-    await this.attemptEditLogService.log(
-      updated as AttemptSnapshot,
-      new Date(),
-      userId,
-      replacedByExtraNumber !== null
-        ? 'Replacement set'
-        : 'Replacement cleared',
-    );
     await this.resultService.settleWaitingExtras(attempt.resultId);
 
     await this.resultService.sendResult(attempt.resultId);
@@ -529,21 +582,21 @@ export class AttemptService {
       data.attemptIds.includes(attempt.id),
     );
 
-    const replaced = await this.prisma.$transaction(async (tx) => {
-      const grant = await tx.extraGrant.create({
+    const replaced = await runInTransaction(this.prisma, async (tx) => {
+      const grant = await tx.db.extraGrant.create({
         data: {
           useFreshSet: data.useFreshSet,
           result: { connect: { id: result.id } },
           createdBy: { connect: { id: userId } },
         },
       });
-      await tx.result.update({
+      await tx.db.result.update({
         where: { id: result.id },
         data: this.doubleCheckCleared,
       });
-      return Promise.all(
+      const updated = await Promise.all(
         attempts.map((attempt) =>
-          tx.attempt.update({
+          tx.db.attempt.update({
             where: { id: attempt.id },
             data: {
               status: AttemptStatus.EXTRA_GIVEN,
@@ -556,8 +609,10 @@ export class AttemptService {
           }),
         ),
       );
+      await this.logAll(updated, userId, 'Extras given for all attempts', tx);
+      await logChanges(tx.db, { result: [result.id] });
+      return updated;
     });
-    await this.logAll(replaced, userId, 'Extras given for all attempts');
 
     if (data.removeFromLive) {
       await this.sendScorecardUnlessNever(result.id, competition);
@@ -588,18 +643,18 @@ export class AttemptService {
       }
       return { ...attempt, statusBeforeGrant: attempt.statusBeforeGrant };
     });
-    const restored = await this.prisma.$transaction(async (tx) => {
-      await tx.extraGrant.update({
+    const restored = await runInTransaction(this.prisma, async (tx) => {
+      await tx.db.extraGrant.update({
         where: { id: grant.id },
         data: { restoredAt: new Date() },
       });
-      await tx.result.update({
+      await tx.db.result.update({
         where: { id: grant.resultId },
         data: this.doubleCheckCleared,
       });
-      return Promise.all(
+      const updated = await Promise.all(
         toRestore.map((attempt) =>
-          tx.attempt.update({
+          tx.db.attempt.update({
             where: { id: attempt.id },
             data: {
               status: attempt.statusBeforeGrant,
@@ -612,8 +667,10 @@ export class AttemptService {
           }),
         ),
       );
+      await this.logAll(updated, userId, 'Original attempt restored', tx);
+      await logChanges(tx.db, { result: [grant.resultId] });
+      return updated;
     });
-    await this.logAll(restored, userId, 'Original attempt restored');
 
     const competition = await this.prisma.competition.findFirstOrThrow();
     await this.sendScorecardUnlessNever(grant.resultId, competition);
@@ -643,18 +700,18 @@ export class AttemptService {
       }
       return { ...attempt, statusInGrant: attempt.statusInGrant };
     });
-    const reapplied = await this.prisma.$transaction(async (tx) => {
-      await tx.extraGrant.update({
+    const reapplied = await runInTransaction(this.prisma, async (tx) => {
+      await tx.db.extraGrant.update({
         where: { id: grant.id },
         data: { restoredAt: null },
       });
-      await tx.result.update({
+      await tx.db.result.update({
         where: { id: grant.resultId },
         data: this.doubleCheckCleared,
       });
-      return Promise.all(
+      const updated = await Promise.all(
         toReapply.map((attempt) =>
-          tx.attempt.update({
+          tx.db.attempt.update({
             where: { id: attempt.id },
             data: {
               status: attempt.statusInGrant,
@@ -666,8 +723,10 @@ export class AttemptService {
           }),
         ),
       );
+      await this.logAll(updated, userId, 'Extras in use again', tx);
+      await logChanges(tx.db, { result: [grant.resultId] });
+      return updated;
     });
-    await this.logAll(reapplied, userId, 'Extras in use again');
     await this.resultService.settleWaitingExtras(grant.resultId);
 
     const competition = await this.prisma.competition.findFirstOrThrow();
@@ -730,76 +789,83 @@ export class AttemptService {
       ? this.getRemainingAttempts(remainingResult, targets, wcif)
       : { numbers: [], scrambled: [] };
 
-    // Scrambled attempts have no history yet; this keeps them restorable
-    for (const attempt of remaining.scrambled) {
-      await this.attemptEditLogService.log(
-        attempt as AttemptSnapshot,
-        attempt.scrambledAt ?? new Date(Date.now() - 1000),
-        null,
-        'Scrambled',
-      );
-    }
-    const { updated, added } = await this.prisma.$transaction(async (tx) => {
-      for (const resultId of resultIds) {
-        await tx.result.update({
-          where: { id: resultId },
-          data: this.doubleCheckCleared,
-        });
-      }
-      const changed = await Promise.all(
-        [...targets, ...remaining.scrambled].map((attempt) =>
-          tx.attempt.update({
-            where: { id: attempt.id },
-            data: {
-              penalty: DNF_VALUE,
-              // A scrambled attempt now has its result
-              ...(attempt.status === AttemptStatus.SCRAMBLED && {
-                status: AttemptStatus.STANDARD,
-              }),
-              comment: data.comment,
-              updatedBy: { connect: { id: userId } },
-            },
-          }),
-        ),
-      );
-      const solvedAt = new Date();
-      const created = remainingResult
-        ? await Promise.all(
-            remaining.numbers.map((attemptNumber) =>
-              tx.attempt.create({
-                data: {
-                  attemptNumber,
-                  type: AttemptType.STANDARD_ATTEMPT,
-                  status: AttemptStatus.STANDARD,
-                  penalty: DNF_VALUE,
-                  value: 0,
-                  solvedAt,
-                  comment: data.comment,
-                  result: { connect: { id: remainingResult.id } },
-                  updatedBy: { connect: { id: userId } },
-                },
-              }),
-            ),
-          )
-        : [];
-      // Later rounds are found from a trigger, so there are none without one
-      if (trigger) {
-        for (const later of laterResults) {
-          await tx.result.update({
-            where: { id: later.id },
-            data: {
-              removedAt: new Date(),
-              removedBy: { connect: { id: userId } },
-              removedReason: data.comment,
-              removedByRulingOf: { connect: { id: trigger.id } },
-            },
+    const { updated, added } = await runInTransaction(
+      this.prisma,
+      async (tx) => {
+        // Scrambled attempts have no history yet; this keeps them restorable
+        for (const attempt of remaining.scrambled) {
+          await this.attemptEditLogService.log(
+            attempt as AttemptSnapshot,
+            attempt.scrambledAt ?? new Date(Date.now() - 1000),
+            null,
+            'Scrambled',
+            tx,
+          );
+        }
+        for (const resultId of resultIds) {
+          await tx.db.result.update({
+            where: { id: resultId },
+            data: this.doubleCheckCleared,
           });
         }
-      }
-      return { updated: changed, added: created };
-    });
-    await this.logAll(updated, userId, RULED_DNF);
-    await this.logAll(added, userId, REMAINING_RULED_DNF);
+        const changed = await Promise.all(
+          [...targets, ...remaining.scrambled].map((attempt) =>
+            tx.db.attempt.update({
+              where: { id: attempt.id },
+              data: {
+                penalty: DNF_VALUE,
+                // A scrambled attempt now has its result
+                ...(attempt.status === AttemptStatus.SCRAMBLED && {
+                  status: AttemptStatus.STANDARD,
+                }),
+                comment: data.comment,
+                updatedBy: { connect: { id: userId } },
+              },
+            }),
+          ),
+        );
+        const solvedAt = new Date();
+        const created = remainingResult
+          ? await Promise.all(
+              remaining.numbers.map((attemptNumber) =>
+                tx.db.attempt.create({
+                  data: {
+                    attemptNumber,
+                    type: AttemptType.STANDARD_ATTEMPT,
+                    status: AttemptStatus.STANDARD,
+                    penalty: DNF_VALUE,
+                    value: 0,
+                    solvedAt,
+                    comment: data.comment,
+                    result: { connect: { id: remainingResult.id } },
+                    updatedBy: { connect: { id: userId } },
+                  },
+                }),
+              ),
+            )
+          : [];
+        // Later rounds are found from a trigger, so there are none without one
+        if (trigger) {
+          for (const later of laterResults) {
+            await tx.db.result.update({
+              where: { id: later.id },
+              data: {
+                removedAt: new Date(),
+                removedBy: { connect: { id: userId } },
+                removedReason: data.comment,
+                removedByRulingOf: { connect: { id: trigger.id } },
+              },
+            });
+          }
+        }
+        await this.logAll(changed, userId, RULED_DNF, tx);
+        await this.logAll(created, userId, REMAINING_RULED_DNF, tx);
+        await logChanges(tx.db, {
+          result: [...resultIds, ...laterResults.map((later) => later.id)],
+        });
+        return { updated: changed, added: created };
+      },
+    );
 
     // A removed result goes out empty, taking its times off WCA Live
     for (const resultId of [...resultIds, ...laterResults.map((r) => r.id)]) {
@@ -986,23 +1052,25 @@ export class AttemptService {
     const toRestore = ruled.filter((attempt) => !attempt.addedByRuling);
     const toRemove = ruled.filter((attempt) => attempt.addedByRuling);
 
-    const restored = await this.prisma.$transaction(async (tx) => {
-      await tx.result.update({
+    const restored = await runInTransaction(this.prisma, async (tx) => {
+      await tx.db.result.update({
         where: { id: resultId },
         data: this.doubleCheckCleared,
       });
-      await tx.attempt.deleteMany({
-        where: { id: { in: toRemove.map((attempt) => attempt.id) } },
+      const removeIds = toRemove.map((attempt) => attempt.id);
+      const deletion = await attemptDeletionChanges(tx.db, removeIds);
+      await tx.db.attempt.deleteMany({
+        where: { id: { in: removeIds } },
       });
       for (const removed of removedResults) {
-        await tx.result.update({
+        await tx.db.result.update({
           where: { id: removed.id },
           data: this.resultService.notRemoved,
         });
       }
-      return Promise.all(
+      const updated = await Promise.all(
         toRestore.map((attempt) =>
-          tx.attempt.update({
+          tx.db.attempt.update({
             where: { id: attempt.id },
             data: {
               penalty: attempt.penaltyBeforeDnf,
@@ -1012,8 +1080,15 @@ export class AttemptService {
           }),
         ),
       );
+      await this.logAll(updated, userId, DNF_RULING_UNDONE, tx);
+      await logChanges(
+        tx.db,
+        mergeChanges(deletion, {
+          result: [resultId, ...removedResults.map((removed) => removed.id)],
+        }),
+      );
+      return updated;
     });
-    await this.logAll(restored, userId, DNF_RULING_UNDONE);
 
     const competition = await this.prisma.competition.findFirstOrThrow();
     for (const id of [resultId, ...removedResults.map((r) => r.id)]) {
@@ -1103,7 +1178,12 @@ export class AttemptService {
     );
   }
 
-  private async logAll(attempts: unknown[], userId: string, comment: string) {
+  private async logAll(
+    attempts: unknown[],
+    userId: string,
+    comment: string,
+    tx: Tx,
+  ) {
     const now = new Date();
     for (const attempt of attempts) {
       await this.attemptEditLogService.log(
@@ -1111,6 +1191,7 @@ export class AttemptService {
         now,
         userId,
         comment,
+        tx,
       );
     }
   }
@@ -1148,33 +1229,40 @@ export class AttemptService {
       secondAttemptId,
     ]);
 
-    const updatedFirst = await this.prisma.attempt.update({
-      where: { id: attemptId },
-      data: {
-        attemptNumber: secondAttempt.attemptNumber,
-        updatedBy: { connect: { id: userId } },
-      },
+    await runInTransaction(this.prisma, async (tx) => {
+      const updatedFirst = await tx.db.attempt.update({
+        where: { id: attemptId },
+        data: {
+          attemptNumber: secondAttempt.attemptNumber,
+          updatedBy: { connect: { id: userId } },
+        },
+      });
+      const updatedSecond = await tx.db.attempt.update({
+        where: { id: secondAttemptId },
+        data: {
+          attemptNumber: firstAttempt.attemptNumber,
+          updatedBy: { connect: { id: userId } },
+        },
+      });
+      const now = new Date();
+      await this.attemptEditLogService.log(
+        updatedFirst as AttemptSnapshot,
+        now,
+        userId,
+        `Swapped with attempt ${firstAttempt.attemptNumber}`,
+        tx,
+      );
+      await this.attemptEditLogService.log(
+        updatedSecond as AttemptSnapshot,
+        now,
+        userId,
+        `Swapped with attempt ${secondAttempt.attemptNumber}`,
+        tx,
+      );
+      await logChanges(tx.db, {
+        result: [updatedFirst.resultId, updatedSecond.resultId],
+      });
     });
-    const updatedSecond = await this.prisma.attempt.update({
-      where: { id: secondAttemptId },
-      data: {
-        attemptNumber: firstAttempt.attemptNumber,
-        updatedBy: { connect: { id: userId } },
-      },
-    });
-    const now = new Date();
-    await this.attemptEditLogService.log(
-      updatedFirst as AttemptSnapshot,
-      now,
-      userId,
-      `Swapped with attempt ${firstAttempt.attemptNumber}`,
-    );
-    await this.attemptEditLogService.log(
-      updatedSecond as AttemptSnapshot,
-      now,
-      userId,
-      `Swapped with attempt ${secondAttempt.attemptNumber}`,
-    );
     return {
       message: 'Attempts swapped successfully',
     };
@@ -1274,8 +1362,8 @@ export class AttemptService {
       comment: data.comment,
     };
 
-    const write = async (tx?: Tx) => {
-      const updated = await (tx?.db ?? this.prisma).attempt.update({
+    const write = async (tx: Tx) => {
+      const updated = await tx.db.attempt.update({
         where: { id: id },
         data: {
           ...dataToUpdate,
@@ -1322,9 +1410,14 @@ export class AttemptService {
           tx.afterCommit(() =>
             this.appGateway.handleH2hUpdated(match.bracket.roundId, match.id),
           );
+          await logChanges(tx.db, { result: [updated.resultId] });
           return updated;
         })
-      : await write();
+      : await runInTransaction(this.prisma, async (tx) => {
+          const updated = await write(tx);
+          await logChanges(tx.db, { result: [updated.resultId] });
+          return updated;
+        });
     if (data.updateReplacedBy) {
       const attemptToReplace = await this.prisma.attempt.findFirst({
         where: {
@@ -1416,6 +1509,7 @@ export class AttemptService {
     if (race) {
       await runInTransaction(this.prisma, async (tx) => {
         const point = await this.h2hMatchService.releaseFromPoint(tx.db, id);
+        const deletion = await attemptDeletionChanges(tx.db, [id]);
         await tx.db.attempt.delete({ where: { id } });
         if (point) {
           const { match } = point.set;
@@ -1424,10 +1518,15 @@ export class AttemptService {
             this.appGateway.handleH2hUpdated(match.bracket.roundId, match.id),
           );
         }
+        await logChanges(tx.db, deletion);
       });
     } else {
-      await this.prisma.attempt.delete({
-        where: { id: id },
+      await runInTransaction(this.prisma, async ({ db }) => {
+        const deletion = await attemptDeletionChanges(db, [id]);
+        await db.attempt.delete({
+          where: { id: id },
+        });
+        await logChanges(db, deletion);
       });
     }
     if (attempt.status === AttemptStatus.UNRESOLVED && attempt.device) {
@@ -1448,8 +1547,12 @@ export class AttemptService {
       },
     });
     if (allAttempts === 0) {
-      await this.prisma.result.delete({
-        where: { id: attempt.resultId },
+      await runInTransaction(this.prisma, async ({ db }) => {
+        const deletion = await resultDeletionChanges(db, [attempt.resultId]);
+        await db.result.delete({
+          where: { id: attempt.resultId },
+        });
+        await logChanges(db, deletion);
       });
     }
     this.appGateway.handleAttemptUpdated();

@@ -1,11 +1,22 @@
 import { HttpException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 
+import { userDeletionChanges } from '../change-log/cascades';
+import { logChanges } from '../change-log/changeLog';
 import { DbService } from '../db/db.service';
 import { Prisma, Role } from '../generated/prisma/client';
 import { WcaService } from '../wca/wca.service';
 import { CreateUserDto } from './dto/createUser.dto';
 import { UserService } from './user.service';
+
+jest.mock('../change-log/changeLog', () => ({
+  ...jest.requireActual('../change-log/changeLog'),
+  logChanges: jest.fn(),
+}));
+jest.mock('../change-log/cascades', () => ({
+  ...jest.requireActual('../change-log/cascades'),
+  userDeletionChanges: jest.fn(),
+}));
 
 describe('UserService', () => {
   let service: UserService;
@@ -13,26 +24,30 @@ describe('UserService', () => {
   let wcaService: WcaService;
 
   beforeEach(async () => {
+    jest.mocked(logChanges).mockReset();
+    const db = {
+      // Runs the work against the same mocks, as one transaction would
+      $transaction: jest.fn((work: (tx: unknown) => unknown) => work(db)),
+      competition: {
+        findFirst: jest.fn().mockResolvedValue({ id: 'comp1' }),
+      },
+      room: {
+        findMany: jest.fn().mockResolvedValue([{ id: 'room1' }]),
+      },
+      user: {
+        findMany: jest.fn(),
+        findUnique: jest.fn(),
+        create: jest.fn(),
+        update: jest.fn(),
+        delete: jest.fn(),
+      },
+    };
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         UserService,
         {
           provide: DbService,
-          useValue: {
-            competition: {
-              findFirst: jest.fn().mockResolvedValue({ id: 'comp1' }),
-            },
-            room: {
-              findMany: jest.fn().mockResolvedValue([{ id: 'room1' }]),
-            },
-            user: {
-              findMany: jest.fn(),
-              findUnique: jest.fn(),
-              create: jest.fn(),
-              update: jest.fn(),
-              delete: jest.fn(),
-            },
-          },
+          useValue: db,
         },
         {
           provide: WcaService,
@@ -361,6 +376,8 @@ describe('UserService', () => {
         .spyOn(dbService.user, 'findUnique')
         .mockResolvedValue({ roles: [Role.ADMIN] } as any);
       jest.spyOn(dbService.user, 'delete').mockResolvedValue({} as any);
+      const cleared = { result: ['result1'], device: ['device1'] };
+      jest.mocked(userDeletionChanges).mockResolvedValue(cleared);
 
       await service.deleteUser(userId, 'admin1');
 
@@ -368,6 +385,10 @@ describe('UserService', () => {
         where: { id: userId },
         select: { id: true },
       });
+      expect(userDeletionChanges).toHaveBeenCalledWith(expect.anything(), [
+        userId,
+      ]);
+      expect(logChanges).toHaveBeenCalledWith(expect.anything(), cleared);
     });
   });
 

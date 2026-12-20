@@ -42,6 +42,7 @@ interface Filters {
     cardId: string;
     onlyNewcomers: boolean;
     onlyNotCheckedIn: boolean;
+    onlyFirstFKMTimeCompetition: boolean;
 }
 
 const Persons = () => {
@@ -54,6 +55,7 @@ const Persons = () => {
         cardId: "",
         onlyNewcomers: false,
         onlyNotCheckedIn: false,
+        onlyFirstFKMTimeCompetition: false,
     });
     // Rows asked for; scrolling to the end asks for one page more
     const [limit, setLimit] = useState(PERSONS_PAGE_SIZE);
@@ -82,6 +84,7 @@ const Persons = () => {
             cardId: filters.cardId || undefined,
             onlyNewcomers: filters.onlyNewcomers,
             onlyNotCheckedIn: filters.onlyNotCheckedIn,
+            onlyFirstFKMTimeCompetition: filters.onlyFirstFKMTimeCompetition,
         }),
         SEARCH_DEBOUNCE_MS
     );
@@ -124,6 +127,7 @@ const Persons = () => {
         filters.cardId,
         filters.onlyNewcomers,
         filters.onlyNotCheckedIn,
+        filters.onlyFirstFKMTimeCompetition,
     ].filter(Boolean).length;
 
     const filterControls = (
@@ -150,6 +154,14 @@ const Persons = () => {
                 onPressedChange={(value) => setFilter("onlyNewcomers", value)}
             >
                 Newcomers
+            </ToggleChip>
+            <ToggleChip
+                pressed={filters.onlyFirstFKMTimeCompetition}
+                onPressedChange={(value) =>
+                    setFilter("onlyFirstFKMTimeCompetition", value)
+                }
+            >
+                First FKMTime competition
             </ToggleChip>
             <ToggleChip
                 pressed={filters.onlyNotCheckedIn}
@@ -311,6 +323,7 @@ const Persons = () => {
                                     cardId: "",
                                     onlyNewcomers: false,
                                     onlyNotCheckedIn: false,
+                                    onlyFirstFKMTimeCompetition: false,
                                 }));
                                 setLimit(PERSONS_PAGE_SIZE);
                             }}

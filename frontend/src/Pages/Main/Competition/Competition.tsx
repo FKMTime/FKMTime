@@ -21,6 +21,7 @@ import { QueryError, setQueryData } from "@/lib/queryCache";
 import { getGitCommitValue } from "@/lib/utils";
 import SetupTabs from "@/Pages/Main/Setup/SetupTabs";
 
+import CloudStatus from "./Components/CloudStatus";
 import CompetitionForm, { SettingsParts } from "./Components/CompetitionForm";
 import ServerLogsButton from "./Components/ServerLogsButton";
 
@@ -154,6 +155,7 @@ const Competition = () => {
                     <p className="text-[13px] text-muted-foreground">
                         Version {getGitCommitValue()}
                     </p>
+                    <CloudStatus />
                 </div>
                 <Button
                     variant="outline"

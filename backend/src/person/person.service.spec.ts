@@ -1,10 +1,16 @@
 import { HttpException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 
+import { logChanges } from '../change-log/changeLog';
 import { DbService } from '../db/db.service';
 import { Prisma } from '../generated/prisma/client';
 import { WcaService } from '../wca/wca.service';
 import { PersonService } from './person.service';
+
+jest.mock('../change-log/changeLog', () => ({
+  ...jest.requireActual('../change-log/changeLog'),
+  logChanges: jest.fn(),
+}));
 
 describe('PersonService', () => {
   let service: PersonService;
@@ -12,34 +18,38 @@ describe('PersonService', () => {
   let wcaService: WcaService;
 
   beforeEach(async () => {
+    jest.mocked(logChanges).mockReset();
+    const db = {
+      // Runs the work against the same mocks, as one transaction would
+      $transaction: jest.fn((work: (tx: unknown) => unknown) => work(db)),
+      person: {
+        findMany: jest.fn(),
+        findUnique: jest.fn(),
+        count: jest.fn(),
+        update: jest.fn(),
+        delete: jest.fn(),
+      },
+      staffActivity: {
+        findFirst: jest.fn(),
+        findMany: jest.fn(),
+        deleteMany: jest.fn(),
+        update: jest.fn(),
+        delete: jest.fn(),
+        create: jest.fn(),
+      },
+      user: {
+        findUnique: jest.fn(),
+      },
+      competition: {
+        findFirstOrThrow: jest.fn(),
+      },
+    };
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         PersonService,
         {
           provide: DbService,
-          useValue: {
-            person: {
-              findMany: jest.fn(),
-              findUnique: jest.fn(),
-              count: jest.fn(),
-              update: jest.fn(),
-              delete: jest.fn(),
-            },
-            staffActivity: {
-              findFirst: jest.fn(),
-              findMany: jest.fn(),
-              deleteMany: jest.fn(),
-              update: jest.fn(),
-              delete: jest.fn(),
-              create: jest.fn(),
-            },
-            user: {
-              findUnique: jest.fn(),
-            },
-            competition: {
-              findFirstOrThrow: jest.fn(),
-            },
-          },
+          useValue: db,
         },
         {
           provide: WcaService,
@@ -169,6 +179,30 @@ describe('PersonService', () => {
 
       expect(whereOf('findMany')).toEqual({
         AND: [searchCondition, { wcaId: null, canCompete: true }],
+      });
+    });
+
+    it('counts only people whose earlier FKMTime competitions are known and none', async () => {
+      await service.getPersons(
+        1,
+        10,
+        undefined,
+        undefined,
+        false,
+        undefined,
+        false,
+        false,
+        true,
+      );
+
+      expect(whereOf('findMany')).toEqual({
+        AND: [
+          {
+            fkmTimeHistory: {
+              is: { competed: 0, judged: 0, scrambled: 0, ran: 0 },
+            },
+          },
+        ],
       });
     });
 
@@ -538,6 +572,10 @@ describe('PersonService', () => {
         });
         expect(dbService.staffActivity.delete).toHaveBeenCalledWith({
           where: { id: 'row-assigned' },
+        });
+        expect(logChanges).toHaveBeenCalledWith(expect.anything(), {
+          staffActivity: ['row-assigned', 'row-walk-in'],
+          person: ['person-1'],
         });
       });
     });

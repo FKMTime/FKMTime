@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
-import { DbService, Tx } from 'src/db/db.service';
+import { DbService, runInTransaction, Tx } from 'src/db/db.service';
 
+import { logChanges } from '../change-log/changeLog';
 import { AttemptStatus, AttemptType } from '../generated/prisma/client';
 
 export interface AttemptSnapshot {
@@ -28,7 +29,18 @@ export class AttemptEditLogService {
     logComment: string,
     tx?: Tx,
   ) {
-    await (tx?.db ?? this.prisma).attemptEditLog.create({
+    // In a caller's transaction, the caller logs the attempt's result
+    if (!tx) {
+      return runInTransaction(this.prisma, async (own) => {
+        await this.log(snapshot, editedAt, editedById, logComment, own);
+        const { resultId } = await own.db.attempt.findUniqueOrThrow({
+          where: { id: snapshot.id },
+          select: { resultId: true },
+        });
+        await logChanges(own.db, { result: [resultId] });
+      });
+    }
+    await tx.db.attemptEditLog.create({
       data: {
         attemptId: snapshot.id,
         editedAt,

@@ -268,6 +268,17 @@ describe('AttemptController (e2e)', () => {
   });
 
   describe('PUT /attempt/reorder', () => {
+    it('rejects more attempts than a result can have', async () => {
+      await request(app.getHttpServer())
+        .put('/attempt/reorder')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({
+          attemptIds: Array.from({ length: 101 }, () => attemptId),
+          resultId,
+        })
+        .expect(400);
+    });
+
     it('reorders attempts', async () => {
       await request(app.getHttpServer())
         .put('/attempt/reorder')

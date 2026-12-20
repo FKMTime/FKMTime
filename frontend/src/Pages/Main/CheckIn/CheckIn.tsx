@@ -18,6 +18,7 @@ import {
     checkIn,
     checkInCountsQuery,
     getPersonInfoByCardIdWithSensitiveData,
+    isPhoneRefusal,
     personsPageQuery,
     undoCheckIn,
 } from "@/lib/persons";
@@ -187,6 +188,9 @@ const CheckIn = () => {
         } else if (response.status === 409) {
             playScanSound("error");
             setCheckInError("This card is already assigned to someone else.");
+        } else if (isPhoneRefusal(response.data)) {
+            playScanSound("error");
+            setCheckInError("That is a phone, not a card.");
         } else {
             setCheckInError("Something went wrong. Try again.");
         }

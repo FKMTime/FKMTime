@@ -22,6 +22,10 @@ import { useNow } from "@/hooks/useNow";
 import { usePageHeader } from "@/hooks/usePageHeader";
 import { competitionAtom } from "@/lib/atoms";
 import { noShowGroupIds, personStaffActivitiesQuery } from "@/lib/attendance";
+import {
+    earlierFKMTimeRoles,
+    isFirstFKMTimeCompetition,
+} from "@/lib/fkmTimeHistory";
 import { personIncidentsQuery } from "@/lib/incidents";
 import {
     Person as PersonData,
@@ -305,6 +309,17 @@ const Person = () => {
                         {!person.wcaId && (
                             <StatusBadge tone="primary">Newcomer</StatusBadge>
                         )}
+                        {person.fkmTimeHistory &&
+                            (isFirstFKMTimeCompetition(person) ? (
+                                <StatusBadge tone="primary">
+                                    First FKMTime competition
+                                </StatusBadge>
+                            ) : (
+                                <StatusBadge tone="neutral">
+                                    Earlier FKMTime competitions:{" "}
+                                    {earlierFKMTimeRoles(person.fkmTimeHistory)}
+                                </StatusBadge>
+                            ))}
                     </div>
                 </div>
                 {(canAssignCard || canIssueWarning) && (

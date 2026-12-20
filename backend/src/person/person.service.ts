@@ -1,11 +1,12 @@
 import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
 import { activityName } from 'src/activityName';
-import { personWhereCardId } from 'src/phone-key/phoneKey';
+import { isPhoneId, personWhereCardId } from 'src/phone-key/phoneKey';
 import { WcaService } from 'src/wca/wca.service';
 import { Assignment, Competition } from 'wcif-helpers';
 import { getActivityInfoFromSchedule, getPersonFromWcif } from 'wcif-helpers';
 
-import { DbService, Tx } from '../db/db.service';
+import { logChanges } from '../change-log/changeLog';
+import { DbService, runInTransaction, Tx } from '../db/db.service';
 import { Prisma, StaffRole } from '../generated/prisma/client';
 import { LIVE_LOOKUP_TTL_MS, TtlCache } from '../ttl-cache';
 import { AddPersonDto } from './dto/addPerson.dto';
@@ -33,6 +34,7 @@ export class PersonService {
     cardId?: string,
     onlyNewcomers?: boolean,
     onlyNotCheckedIn?: boolean,
+    onlyFirstFKMTimeCompetition?: boolean,
   ) {
     // Each filter narrows the list on its own, so they combine the same way
     // with or without a search term
@@ -62,6 +64,14 @@ export class PersonService {
     if (onlyNotCheckedIn) {
       conditions.push({ checkedInAt: null });
     }
+    if (onlyFirstFKMTimeCompetition) {
+      // People whose counts the cloud hasn't sent aren't known to be new
+      conditions.push({
+        fkmTimeHistory: {
+          is: { competed: 0, judged: 0, scrambled: 0, ran: 0 },
+        },
+      });
+    }
     const whereParams: Prisma.PersonWhereInput = { AND: conditions };
 
     const persons = await this.prisma.person.findMany({
@@ -71,7 +81,10 @@ export class PersonService {
       // People added on site have no registrant id, so id breaks the tie;
       // without it Postgres may order them differently on each page
       orderBy: [{ registrantId: 'asc' }, { id: 'asc' }],
-      include: { _count: { select: { phoneKeys: true } } },
+      include: {
+        _count: { select: { phoneKeys: true } },
+        fkmTimeHistory: { omit: { personId: true } },
+      },
     });
     const totalPersons = await this.prisma.person.count({
       where: whereParams,
@@ -191,13 +204,17 @@ export class PersonService {
   }
 
   async checkIn(personId: string, data: UpdatePersonDto) {
+    rejectPhoneId(data.cardId);
     try {
-      await this.prisma.person.update({
-        where: { id: personId },
-        data: {
-          checkedInAt: new Date(),
-          cardId: data.cardId,
-        },
+      await runInTransaction(this.prisma, async ({ db }) => {
+        await db.person.update({
+          where: { id: personId },
+          data: {
+            checkedInAt: new Date(),
+            cardId: data.cardId,
+          },
+        });
+        await logChanges(db, { person: [personId] });
       });
       this.personsByCardId.clear();
     } catch (e) {
@@ -230,12 +247,15 @@ export class PersonService {
 
   /** Reverts a check-in; also clears the card when it was assigned then */
   async undoCheckIn(personId: string, removeCard: boolean) {
-    await this.prisma.person.update({
-      where: { id: personId },
-      data: {
-        checkedInAt: null,
-        ...(removeCard ? { cardId: null } : {}),
-      },
+    await runInTransaction(this.prisma, async ({ db }) => {
+      await db.person.update({
+        where: { id: personId },
+        data: {
+          checkedInAt: null,
+          ...(removeCard ? { cardId: null } : {}),
+        },
+      });
+      await logChanges(db, { person: [personId] });
     });
     this.personsByCardId.clear();
   }
@@ -305,7 +325,9 @@ export class PersonService {
       throw new HttpException('cardId is required', HttpStatus.BAD_REQUEST);
     }
     const cardId = data.cardId ? data.cardId.toString() : null;
+    rejectPhoneId(cardId);
     try {
+      // Card ids stay out of the change log, so this is not logged
       await this.prisma.person.update({
         where: { id },
         data: {
@@ -344,6 +366,7 @@ export class PersonService {
         countryIso2: true,
         gender: true,
         canCompete: true,
+        fkmTimeHistory: { omit: { personId: true } },
         phoneKeys: {
           select: { id: true, source: true, createdAt: true, lastUsedAt: true },
           orderBy: { createdAt: 'asc' },
@@ -382,6 +405,7 @@ export class PersonService {
   }
 
   async addPerson(data: AddPersonDto) {
+    rejectPhoneId(data.cardId);
     if (data.canCompete && !data.countryIso2) {
       throw new HttpException(
         {
@@ -390,15 +414,19 @@ export class PersonService {
         400,
       );
     }
-    const person = await this.prisma.person.create({
-      data: {
-        name: data.name,
-        wcaId: data.wcaId,
-        countryIso2: data.countryIso2,
-        cardId: data.cardId || null,
-        canCompete: data.canCompete,
-        gender: data.gender,
-      },
+    const person = await runInTransaction(this.prisma, async ({ db }) => {
+      const created = await db.person.create({
+        data: {
+          name: data.name,
+          wcaId: data.wcaId,
+          countryIso2: data.countryIso2,
+          cardId: data.cardId || null,
+          canCompete: data.canCompete,
+          gender: data.gender,
+        },
+      });
+      await logChanges(db, { person: [created.id] });
+      return created;
     });
     this.personsByCardId.clear();
     return person;
@@ -500,13 +528,19 @@ export class PersonService {
         response.statusCode || 500,
       );
     }
-    await this.prisma.staffActivity.create({
-      data: {
-        personId,
-        groupId,
-        role: StaffRole.COMPETITOR,
-        isAssigned: true,
-      },
+    await runInTransaction(this.prisma, async ({ db }) => {
+      const created = await db.staffActivity.create({
+        data: {
+          personId,
+          groupId,
+          role: StaffRole.COMPETITOR,
+          isAssigned: true,
+        },
+      });
+      await logChanges(db, {
+        staffActivity: [created.id],
+        person: [personId],
+      });
     });
     return { message: `Put in ${activityName(groupId)}` };
   }
@@ -615,35 +649,46 @@ export class PersonService {
       user.wcaAccessToken,
     );
     if (response.statusCode === 200) {
-      await this.prisma.staffActivity.deleteMany({
-        where: {
+      await runInTransaction(this.prisma, async ({ db }) => {
+        const overlapping = {
           personId: currentGroup.personId,
           groupId: data.newGroupId,
           role: { not: StaffRole.COMPETITOR },
-        },
+        };
+        const deleted = await db.staffActivity.findMany({
+          where: overlapping,
+          select: { id: true },
+        });
+        await db.staffActivity.deleteMany({ where: overlapping });
+        const changed = [currentGroup.id, ...deleted.map((row) => row.id)];
+        if (targetRow && targetRow.id !== currentGroup.id) {
+          // They already have a row in the new group (a walk-in). Keep that
+          // one, since it holds the attendance taken in that group, mark it
+          // assigned, and drop the moved row: (person, group, role) is unique.
+          await db.staffActivity.update({
+            where: { id: targetRow.id },
+            data: { isAssigned: true },
+          });
+          await db.staffActivity.delete({
+            where: { id: currentGroup.id },
+          });
+          changed.push(targetRow.id);
+        } else {
+          await db.staffActivity.update({
+            where: {
+              id: currentGroup.id,
+            },
+            data: {
+              groupId: data.newGroupId,
+              isAssigned: true,
+            },
+          });
+        }
+        await logChanges(db, {
+          staffActivity: changed,
+          person: [currentGroup.personId],
+        });
       });
-      if (targetRow && targetRow.id !== currentGroup.id) {
-        // They already have a row in the new group (a walk-in). Keep that
-        // one, since it holds the attendance taken in that group, mark it
-        // assigned, and drop the moved row: (person, group, role) is unique.
-        await this.prisma.staffActivity.update({
-          where: { id: targetRow.id },
-          data: { isAssigned: true },
-        });
-        await this.prisma.staffActivity.delete({
-          where: { id: currentGroup.id },
-        });
-      } else {
-        await this.prisma.staffActivity.update({
-          where: {
-            id: currentGroup.id,
-          },
-          data: {
-            groupId: data.newGroupId,
-            isAssigned: true,
-          },
-        });
-      }
       return {
         message: 'Successfully moved the competitor to another group',
       };
@@ -659,3 +704,16 @@ export class PersonService {
     }
   }
 }
+
+/**
+ * A phone's id is in the range card ids never reach. Lookups take it to the
+ * phone's key, so saved as a card it would never match.
+ */
+const rejectPhoneId = (cardId: string | number | null | undefined) => {
+  if (cardId != null && isPhoneId(String(cardId).trim())) {
+    throw new HttpException(
+      { code: 'PHONE_NOT_CARD', message: 'That is a phone, not a card' },
+      HttpStatus.BAD_REQUEST,
+    );
+  }
+};

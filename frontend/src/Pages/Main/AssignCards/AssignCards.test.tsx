@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { assignCard } from "@/lib/persons";
 import { clearQueryCache } from "@/lib/queryCache";
 import { renderWithQueryClient } from "@/test/queryClient";
 
@@ -36,7 +37,7 @@ vi.mock("@/lib/persons", () => ({
         key: "person?page=1&pageSize=25",
         fetch: () => new Promise(() => {}),
     },
-    assignCard: vi.fn(() => Promise.resolve(200)),
+    assignCard: vi.fn(() => Promise.resolve({ status: 200, isPhone: false })),
     checkedInCount: vi.fn(() => Promise.resolve({ totalPersonsCount: 1 })),
     getPersonsWithoutCardAssigned: vi.fn(() => Promise.resolve({ count: 1 })),
 }));
@@ -159,6 +160,34 @@ describe("AssignCards", () => {
         await waitFor(() => expect(document.activeElement).toBe(search));
         expect((search as HTMLInputElement).value).toBe("");
         expect(screen.queryByLabelText("Card ID")).toBeNull();
+    });
+
+    it("says a phone is not a card and keeps the person picked", async () => {
+        vi.mocked(assignCard).mockResolvedValueOnce({
+            status: 400,
+            isPhone: true,
+        });
+        renderWithQueryClient(
+            <MemoryRouter>
+                <AssignCards />
+            </MemoryRouter>
+        );
+        await userEvent.type(
+            screen.getByLabelText("Search persons without a card"),
+            "Alex"
+        );
+        await userEvent.click(
+            await screen.findByRole("option", { name: /Alex Example/ })
+        );
+        await userEvent.type(
+            screen.getByLabelText("Card ID"),
+            "9223372036854788153{Enter}"
+        );
+
+        expect(
+            await screen.findByText("That is a phone, not a card.")
+        ).toBeTruthy();
+        expect(screen.getByLabelText("Card ID")).toBeTruthy();
     });
 
     it("picks a person from the search with the arrow keys and Enter", async () => {

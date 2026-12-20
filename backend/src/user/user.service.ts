@@ -2,7 +2,9 @@ import { HttpException, Injectable } from '@nestjs/common';
 import * as bcrypt from 'bcrypt';
 import { WcaService } from 'src/wca/wca.service';
 
-import { DbService } from '../db/db.service';
+import { userDeletionChanges } from '../change-log/cascades';
+import { logChanges } from '../change-log/changeLog';
+import { DbService, runInTransaction } from '../db/db.service';
 import { Prisma, Role } from '../generated/prisma/client';
 import { CreateUserDto } from './dto/createUser.dto';
 import { UpdateUserDto } from './dto/updateUser.dto';
@@ -184,9 +186,15 @@ export class UserService {
 
   async deleteUser(id: string, userId: string) {
     await this.assertCanManage(userId, id);
-    return this.prisma.user.delete({
-      where: { id: id },
-      select: { id: true },
+    return runInTransaction(this.prisma, async ({ db }) => {
+      // Results and devices that name them are cleared with them
+      const changes = await userDeletionChanges(db, [id]);
+      const deleted = await db.user.delete({
+        where: { id: id },
+        select: { id: true },
+      });
+      await logChanges(db, changes);
+      return deleted;
     });
   }
 

@@ -75,8 +75,24 @@ model Person {
   h2hEntrants       H2hEntrant[]
   cachedAvatar      PersonAvatar?
   phoneKeys         PhoneKey[]
+  fkmTimeHistory    FKMTimeHistory?
 
   @@map("person")
+}
+
+/// How many earlier FKMTime competitions a person took part in, per role, as
+/// the FKMTime cloud counts them. No row means not fetched yet; zeros mean
+/// none.
+model FKMTimeHistory {
+  personId  String   @id @map("person_id")
+  person    Person   @relation(fields: [personId], references: [id], onDelete: Cascade)
+  competed  Int
+  judged    Int
+  scrambled Int
+  ran       Int
+  fetchedAt DateTime @map("fetched_at")
+
+  @@map("person_fkmtime_history")
 }
 
 /// A phone that is tapped on a station like a card, by its public key
@@ -372,6 +388,7 @@ model Attempt {
   h2hExtraAsA        H2hPointExtra?       @relation("h2h_extra_attempt_a")
   h2hExtraAsB        H2hPointExtra?       @relation("h2h_extra_attempt_b")
 
+  @@index([resultId])
   @@map("attempt")
 }
 
@@ -386,6 +403,7 @@ model ExtraGrant {
   restoredAt  DateTime? @map("restored_at")
   attempts    Attempt[]
 
+  @@index([resultId])
   @@map("extra_grant")
 }
 
@@ -411,6 +429,7 @@ model AttemptEditLog {
   device         Device?       @relation(fields: [deviceId], references: [id], onDelete: Restrict)
   attemptComment String?       @map("attempt_comment")
 
+  @@index([attemptId])
   @@map("attempt_edit_log")
 }
 
@@ -953,8 +972,9 @@ model DelegateGrantAction {
   @@map("delegate_grant_action")
 }
 
-/// Every change to the records the change log covers, in commit order:
-/// the whole record as it then stood, or null data once it is gone
+/// Every change to the records the change log covers, numbered and chained
+/// by the chainer: the whole record as it then stood, or null data once it
+/// is gone
 model ChangeLogEntry {
   seq      BigInt   @id @default(autoincrement())
   format   Int
@@ -964,9 +984,32 @@ model ChangeLogEntry {
   at       DateTime @default(now())
   /// Lowercase hex SHA-256 over the previous entry's chain and this entry
   chain    String
+  /// The transaction that wrote the data; null for a snapshot's entries
+  xid      BigInt?
 
   @@index([entity, entityId])
   @@map("change_log_entry")
+}
+
+/// Entries written but not yet numbered and chained, in the order they were
+/// written. The chainer moves them to change_log_entry.
+model ChangeLogPending {
+  id       BigInt   @id @default(autoincrement())
+  entity   String
+  entityId String   @map("entity_id")
+  data     Json?
+  at       DateTime @default(now())
+  /// The writing transaction (pg_current_xact_id); null for a snapshot's
+  /// entries
+  xid      BigInt?
+  /// The database snapshot a snapshot's entry was read in
+  /// (pg_current_snapshot); null for a write's entries
+  readAt   String?  @map("read_at")
+  /// On a snapshot's begin: the new stream it starts; null for a resend on
+  /// the current stream
+  streamId String?  @map("stream_id")
+
+  @@map("change_log_pending")
 }
 
 /// The change log's stream and how far it has been acknowledged; one row

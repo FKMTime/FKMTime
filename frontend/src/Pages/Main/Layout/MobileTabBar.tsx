@@ -9,6 +9,7 @@ import {
     NavItem,
 } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
+import { navPrefetchHandlers } from "@/Pages/Main/Layout/prefetchNavigation";
 
 interface MobileTabBarProps {
     items: NavItem[];
@@ -44,56 +45,50 @@ const MobileTabBar = ({
             {tabs.map((item) => (
                 <TabLink
                     key={item.id}
-                    to={item.to}
-                    label={item.label}
-                    icon={item.icon}
+                    item={item}
                     isActive={!isMoreActive && item.id === activeItem?.id}
                     badge={
                         item.id === "incidents" ? unresolvedIncidentsCount : 0
                     }
                 />
             ))}
-            <TabLink
-                to={MORE_PATH}
-                label="More"
-                icon={Menu}
-                isActive={isMoreActive}
-                badge={0}
-            />
+            <TabLink isActive={isMoreActive} badge={0} />
         </nav>
     );
 };
 
 interface TabLinkProps {
-    to: string;
-    label: string;
-    icon: NavItem["icon"];
+    item?: NavItem;
     isActive: boolean;
     badge: number;
 }
 
-const TabLink = ({ to, label, icon: Icon, isActive, badge }: TabLinkProps) => (
-    <Link
-        to={to}
-        aria-current={isActive ? "page" : undefined}
-        className={cn(
-            "flex h-[52px] flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-semibold",
-            isActive ? "text-primary" : "text-muted-foreground"
-        )}
-    >
-        <span className="relative">
-            <Icon
-                className={cn("size-6", isActive && "fill-primary/20")}
-                strokeWidth={isActive ? 2.25 : 2}
-            />
-            {badge > 0 && (
-                <span className="absolute -right-2.5 -top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-destructive px-[5px] text-[11px] font-bold text-destructive-foreground">
-                    {badge}
-                </span>
+const TabLink = ({ item, isActive, badge }: TabLinkProps) => {
+    const Icon = item?.icon ?? Menu;
+    return (
+        <Link
+            to={item?.to ?? MORE_PATH}
+            {...(item && navPrefetchHandlers(item))}
+            aria-current={isActive ? "page" : undefined}
+            className={cn(
+                "flex h-[52px] flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-semibold",
+                isActive ? "text-primary" : "text-muted-foreground"
             )}
-        </span>
-        {label}
-    </Link>
-);
+        >
+            <span className="relative">
+                <Icon
+                    className={cn("size-6", isActive && "fill-primary/20")}
+                    strokeWidth={isActive ? 2.25 : 2}
+                />
+                {badge > 0 && (
+                    <span className="absolute -right-2.5 -top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-destructive px-[5px] text-[11px] font-bold text-destructive-foreground">
+                        {badge}
+                    </span>
+                )}
+            </span>
+            {item?.label ?? "More"}
+        </Link>
+    );
+};
 
 export default MobileTabBar;
