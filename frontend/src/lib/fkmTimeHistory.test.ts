@@ -34,8 +34,13 @@ describe("isFirstFKMTimeCompetition", () => {
 
 describe("earlierFKMTimeRoles", () => {
     it("lists the roles they had at earlier competitions", () => {
+        expect(
+            earlierFKMTimeRoles(
+                history({ competed: 2, judged: 1, scrambled: 1, ran: 1 })
+            )
+        ).toBe("Competitor at 2 · Judge at 1 · Scrambler at 1 · Runner at 1");
         expect(earlierFKMTimeRoles(history({ competed: 2, ran: 1 }))).toBe(
-            "Competed at 2 · Ran at 1"
+            "Competitor at 2 · Runner at 1"
         );
     });
 });

@@ -16,13 +16,13 @@ export const isFirstFKMTimeCompetition = (person: Person) => {
 };
 
 const ROLES: [keyof Omit<FKMTimeHistory, "fetchedAt">, string][] = [
-    ["competed", "Competed"],
-    ["judged", "Judged"],
-    ["scrambled", "Scrambled"],
-    ["ran", "Ran"],
+    ["competed", "Competitor"],
+    ["judged", "Judge"],
+    ["scrambled", "Scrambler"],
+    ["ran", "Runner"],
 ];
 
-/** "Competed at 2 · Judged at 1", the roles they had at earlier ones */
+/** "Competitor at 2 · Judge at 1", the roles they had at earlier ones */
 export const earlierFKMTimeRoles = (history: FKMTimeHistory) =>
     ROLES.filter(([role]) => history[role] > 0)
         .map(([role, label]) => `${label} at ${history[role]}`)
