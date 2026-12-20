@@ -72,12 +72,16 @@ const ResultsChecks = () => {
 
     const liveRoundIds = useMemo(() => getLiveRoundIds(rooms), [rooms]);
 
-    if (!competition) return <SectionLoading label="Loading checks" />;
-    if (!checks) {
-        return isError ? (
-            <RequestError onRetry={() => void refetch()} />
-        ) : (
-            <SectionLoading label="Loading checks" />
+    if (!competition || !checks) {
+        return (
+            <div className="flex flex-col gap-4">
+                <ResultsTabs value="checks" roundId={roundId} />
+                {isError ? (
+                    <RequestError onRetry={() => void refetch()} />
+                ) : (
+                    <SectionLoading label="Loading checks" />
+                )}
+            </div>
         );
     }
 

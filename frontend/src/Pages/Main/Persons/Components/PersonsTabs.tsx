@@ -10,6 +10,7 @@ import {
     personsWithoutCardQuery,
 } from "@/lib/persons";
 import { LIVE_MAX_AGE, prefetchQuery } from "@/lib/queryCache";
+import { preloadPage, tabPages } from "@/tabPages";
 
 interface PersonsTabsProps {
     value: "all" | "cards";
@@ -42,6 +43,7 @@ const PersonsTabs = ({ value, refreshKey }: PersonsTabsProps) => {
     // Load the other tab's list, so switching doesn't wait
     useEffect(() => {
         if (!useDevices) return;
+        preloadPage(value === "all" ? tabPages.AssignCards : tabPages.Persons);
         const options = { maxAge: LIVE_MAX_AGE };
         if (value === "all") prefetchQuery(personsWithoutCardQuery, options);
         else prefetchQuery(firstPersonsPageQuery, options);

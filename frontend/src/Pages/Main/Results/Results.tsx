@@ -265,7 +265,12 @@ const Results = () => {
     };
 
     if (!competition || !rooms)
-        return <SectionLoading label="Loading results" />;
+        return (
+            <div className="flex flex-col gap-4">
+                <ResultsTabs value="rounds" roundId={roundId} />
+                <SectionLoading label="Loading results" />
+            </div>
+        );
 
     const wcif = competition.wcif;
     const maxAttempts = roundId
@@ -425,8 +430,12 @@ const Results = () => {
                                     />
                                 )}
                                 <RefreshingRegion isRefreshing={isPreviousData}>
-                                    {rows.length === 0 &&
-                                    !liveTable?.onlyInWca.length ? (
+                                    {!data ? (
+                                        !isError && (
+                                            <SectionLoading label="Loading results" />
+                                        )
+                                    ) : rows.length === 0 &&
+                                      !liveTable?.onlyInWca.length ? (
                                         <p className="p-8 text-center text-sm text-muted-foreground">
                                             {search
                                                 ? "No results match."

@@ -21,68 +21,45 @@ import Layout from "./Pages/Main/Layout/Layout";
 import EnterScorecard from "./Pages/Main/Results/EnterScorecard/EnterScorecard";
 import PublicLayout from "./Pages/Public/PublicLayout";
 import ScramblingDeviceLayout from "./Pages/ScramblingDevice/ScramblingDeviceLayout";
-const CompetitionStatistics = lazy(
-    () => import("./Components/CompetitionStatistics/CompetitionStatistics")
-);
+import { tabPages } from "./tabPages";
+
+const CompetitionStatistics = lazy(tabPages.CompetitionStatistics);
 const Login = lazy(() => import("./Pages/Auth/Login/Login"));
 const WcaLiveConnect = lazy(
     () => import("./Pages/Main/Competition/WcaLiveConnect/WcaLiveConnect")
 );
-const AssignCards = lazy(() => import("./Pages/Main/AssignCards/AssignCards"));
-const Attendance = lazy(() => import("./Pages/Main/Attendance/Attendance"));
-const AttendanceStatistics = lazy(
-    () =>
-        import("./Pages/Main/Attendance/AttendanceStatistics/AttendanceStatistics")
-);
-const MostMissedAssignments = lazy(
-    () =>
-        import("./Pages/Main/Attendance/MostMissedAssignments/MostMissedAssignments")
-);
-const CheckIn = lazy(() => import("./Pages/Main/CheckIn/CheckIn"));
-const Competition = lazy(() => import("./Pages/Main/Competition/Competition"));
-const Devices = lazy(() => import("./Pages/Main/Devices/Devices"));
-const Screens = lazy(() => import("./Pages/Main/Screens/Screens"));
+const AssignCards = lazy(tabPages.AssignCards);
+const Attendance = lazy(tabPages.Attendance);
+const AttendanceStatistics = lazy(tabPages.AttendanceStatistics);
+const MostMissedAssignments = lazy(tabPages.MostMissedAssignments);
+const CheckIn = lazy(tabPages.CheckIn);
+const Competition = lazy(tabPages.Competition);
+const Devices = lazy(tabPages.Devices);
+const Screens = lazy(tabPages.Screens);
 const DeviceSolves = lazy(
     () => import("./Pages/Main/Devices/DeviceSolves/DeviceSolves")
 );
-const Home = lazy(() => import("./Pages/Main/Home/Home"));
+const Home = lazy(tabPages.Home);
 const ImportCompetition = lazy(
     () => import("./Pages/Main/ImportCompetition/ImportCompetition")
 );
-const IncidentsLayout = lazy(
-    () => import("./Pages/Main/Incidents/IncidentsLayout")
-);
-const OpenIncidents = lazy(
-    () => import("./Pages/Main/Incidents/OpenIncidents/OpenIncidents")
-);
-const ResolvedIncidents = lazy(
-    () => import("./Pages/Main/Incidents/ResolvedIncidents/ResolvedIncidents")
-);
-const NoteworthyIncidents = lazy(
-    () =>
-        import("./Pages/Main/Incidents/NoteworthyIncidents/NoteworthyIncidents")
-);
-const Warnings = lazy(() => import("./Pages/Main/Incidents/Warnings/Warnings"));
-const DelegateAccess = lazy(
-    () => import("./Pages/Main/Incidents/DelegateAccess/DelegateAccess")
-);
+const IncidentsLayout = lazy(tabPages.IncidentsLayout);
+const OpenIncidents = lazy(tabPages.OpenIncidents);
+const ResolvedIncidents = lazy(tabPages.ResolvedIncidents);
+const NoteworthyIncidents = lazy(tabPages.NoteworthyIncidents);
+const Warnings = lazy(tabPages.Warnings);
+const DelegateAccess = lazy(tabPages.DelegateAccess);
 const NotFound = lazy(() => import("./Pages/Main/NotFound/NotFound"));
 const ServerLogs = lazy(() => import("./Pages/Main/ServerLogs/ServerLogs"));
 const DoubleCheck = lazy(
     () => import("./Pages/Main/Results/DoubleCheck/DoubleCheck")
 );
-const ResultsChecks = lazy(
-    () => import("./Pages/Main/Results/ResultsChecks/ResultsChecks")
-);
-const ScramblesAdmin = lazy(
-    () => import("./Pages/Main/ScramblesAdmin/ScramblesAdmin")
-);
-const Schedule = lazy(() => import("./Pages/Main/Schedule/Schedule"));
-const Settings = lazy(() => import("./Pages/Main/Settings/Settings"));
-const UnofficialEvents = lazy(
-    () => import("./Pages/Main/UnofficialEvents/UnofficialEvents")
-);
-const Users = lazy(() => import("./Pages/Main/Users/Users"));
+const ResultsChecks = lazy(tabPages.ResultsChecks);
+const ScramblesAdmin = lazy(tabPages.ScramblesAdmin);
+const Schedule = lazy(tabPages.Schedule);
+const Settings = lazy(tabPages.Settings);
+const UnofficialEvents = lazy(tabPages.UnofficialEvents);
+const Users = lazy(tabPages.Users);
 const AllScrambles = lazy(
     () => import("./Pages/ScramblingDevice/AllScrambles/AllScrambles")
 );
@@ -92,23 +69,17 @@ const ScramblingDeviceHome = lazy(
 const ScrambleSet = lazy(
     () => import("./Pages/ScramblingDevice/ScrambleSet/ScrambleSet")
 );
-const More = lazy(() => import("./Pages/Main/More/More"));
-const Persons = lazy(() => import("./Pages/Main/Persons/Persons"));
-const Results = lazy(() => import("./Pages/Main/Results/Results"));
-const Rounds = lazy(() => import("./Pages/Main/Rounds/Rounds"));
-const PublicView = lazy(
-    () => import("./Pages/Main/Results/PublicView/PublicView")
-);
+const More = lazy(tabPages.More);
+const Persons = lazy(tabPages.Persons);
+const Results = lazy(tabPages.Results);
+const Rounds = lazy(tabPages.Rounds);
+const PublicView = lazy(tabPages.PublicView);
 const SingleResult = lazy(
     () => import("./Pages/Main/Results/SingleResult/SingleResult")
 );
-const LiveSolving = lazy(
-    () => import("./Pages/Main/Results/LiveSolving/LiveSolving")
-);
+const LiveSolving = lazy(tabPages.LiveSolving);
 const Person = lazy(() => import("./Pages/Main/Persons/Person/Person"));
-const ManualIncidents = lazy(
-    () => import("./Pages/Main/Incidents/ManualIncidents/ManualIncidents")
-);
+const ManualIncidents = lazy(tabPages.ManualIncidents);
 const PublicTv = lazy(() => import("./Pages/Public/Tv/PublicTv"));
 const ScreenPage = lazy(() => import("./Pages/Public/Screen/ScreenPage"));
 const PublicResults = lazy(() => import("./Pages/Public/PublicResults"));

@@ -7,6 +7,8 @@ import {
     mostMissedAssignmentsQuery,
 } from "@/lib/attendance";
 import { LIVE_MAX_AGE, prefetchQuery } from "@/lib/queryCache";
+import { prefetchAttendance } from "@/Pages/Main/Layout/prefetchNavigation";
+import { preloadPage, tabPages } from "@/tabPages";
 
 interface AttendanceTabsProps {
     value: "groups" | "missed" | "statistics";
@@ -18,8 +20,16 @@ const AttendanceTabs = ({ value }: AttendanceTabsProps) => {
     const missedCount = missed?.length;
 
     useEffect(() => {
-        prefetchQuery(attendanceStatisticsQuery, { maxAge: LIVE_MAX_AGE });
-    }, []);
+        if (value !== "groups") {
+            preloadPage(tabPages.Attendance);
+            void prefetchAttendance().catch(() => undefined);
+        }
+        if (value !== "missed") preloadPage(tabPages.MostMissedAssignments);
+        if (value !== "statistics") {
+            preloadPage(tabPages.AttendanceStatistics);
+            prefetchQuery(attendanceStatisticsQuery, { maxAge: LIVE_MAX_AGE });
+        }
+    }, [value]);
 
     return (
         <PageTabs

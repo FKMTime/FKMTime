@@ -7,25 +7,22 @@ import { competitionSettingsQuery } from "@/lib/competition";
 import { prefetchQuery } from "@/lib/queryCache";
 import { unofficialEventsQuery } from "@/lib/unofficialEvents";
 import { usersQuery } from "@/lib/user";
+import { preloadPage, tabPages } from "@/tabPages";
 
 export type SetupTab = "competition" | "events" | "users";
-
-const ignoreFailure = () => undefined;
 
 /** Loads a tab's code and data, so switching to it doesn't wait on either */
 const PRELOAD_TAB: Record<SetupTab, () => void> = {
     competition: () => {
-        import("@/Pages/Main/Competition/Competition").catch(ignoreFailure);
+        preloadPage(tabPages.Competition);
         prefetchQuery(competitionSettingsQuery);
     },
     events: () => {
-        import("@/Pages/Main/UnofficialEvents/UnofficialEvents").catch(
-            ignoreFailure
-        );
+        preloadPage(tabPages.UnofficialEvents);
         prefetchQuery(unofficialEventsQuery);
     },
     users: () => {
-        import("@/Pages/Main/Users/Users").catch(ignoreFailure);
+        preloadPage(tabPages.Users);
         prefetchQuery(usersQuery);
     },
 };

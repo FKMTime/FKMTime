@@ -19,6 +19,7 @@ import {
 import { LIVE_MAX_AGE } from "@/lib/queryCache";
 import { cn } from "@/lib/utils";
 import { warningsQuery } from "@/lib/warnings";
+import { preloadPage, tabPages } from "@/tabPages";
 
 import {
     IncidentsOutletContext,
@@ -62,6 +63,18 @@ const IncidentsLayout = () => {
     // An open incident takes the whole screen on mobile
     const isIncidentOpen =
         activeTab === "open" && pathname.replace(/\/$/, "") !== "/incidents";
+
+    useEffect(() => {
+        if (!isDelegate) return;
+        preloadPage(tabPages.ManualIncidents);
+        preloadPage(tabPages.Warnings);
+        if (useDevices) {
+            preloadPage(tabPages.OpenIncidents);
+            preloadPage(tabPages.ResolvedIncidents);
+            preloadPage(tabPages.NoteworthyIncidents);
+            preloadPage(tabPages.DelegateAccess);
+        }
+    }, [isDelegate, useDevices]);
 
     // The counts come from the full lists, the same cache entries the tabs
     // show, so a tab and its count can't disagree

@@ -3,6 +3,7 @@ import { Competition as WCIF } from "wcif-helpers";
 import {
     AttendanceStatistics,
     MissedAssignments,
+    Room,
     StaffActivity,
     StaffActivityStatus,
 } from "./interfaces";
@@ -29,7 +30,12 @@ export const roundStaffingQuery = queryFamily((roundId) =>
     )
 );
 
-/** Everyone assigned to a group, with their attendance */
+/** The group Attendance opens automatically, after filtering by scope. */
+export const getAutoSelectedGroup = (rooms: Room[]) => {
+    const running = rooms.filter((room) => room.currentGroupIds.length === 1);
+    return running.length === 1 ? running[0].currentGroupIds[0] : undefined;
+};
+
 /** Which groups the user takes attendance for (SPEC-016) */
 export interface AttendanceScope {
     allRooms: boolean;
@@ -40,6 +46,7 @@ export interface AttendanceScope {
 export const attendanceScopeQuery =
     backendQuery<AttendanceScope>("attendance/scope");
 
+/** Everyone assigned to a group, with their attendance */
 export const groupAttendanceQuery = queryFamily((groupId) =>
     backendQuery<StaffActivity[]>(`attendance/group/${groupId}`)
 );
