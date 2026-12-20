@@ -16,6 +16,7 @@ import { useSocketRoom } from "@/hooks/useSocketRoom";
 import { activityCodeToName } from "@/lib/activities";
 import { competitionAtom } from "@/lib/atoms";
 import {
+    getAutoSelectedGroup,
     getStaffActivitiesByPersonId,
     groupAttendanceQuery,
     groupDay,
@@ -99,10 +100,8 @@ const Attendance = () => {
     // Open the only running group straight away
     useEffect(() => {
         if (selectedGroup || !roomsData) return;
-        const running = rooms.filter(
-            (room) => room.currentGroupIds.length === 1
-        );
-        if (running.length === 1) selectGroup(running[0].currentGroupIds[0]);
+        const group = getAutoSelectedGroup(rooms);
+        if (group) selectGroup(group);
     }, [roomsData, rooms, selectGroup, selectedGroup]);
 
     const { shown: shownRoles, toggle: toggleRole } = useShownRoles(

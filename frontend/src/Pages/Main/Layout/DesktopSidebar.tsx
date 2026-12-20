@@ -9,6 +9,7 @@ import {
 } from "@/Components/ui/tooltip";
 import { NavGroup, NavItem } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
+import { navPrefetchHandlers } from "@/Pages/Main/Layout/prefetchNavigation";
 
 interface DesktopSidebarProps {
     items: NavItem[];
@@ -102,6 +103,7 @@ const SidebarLink = ({ item, isActive, badge }: SidebarLinkProps) => {
             <TooltipTrigger asChild>
                 <Link
                     to={item.to}
+                    {...navPrefetchHandlers(item)}
                     aria-current={isActive ? "page" : undefined}
                     className={cn(
                         "relative flex h-10 items-center justify-center gap-3 rounded-lg px-2.5 text-sm font-medium transition-colors lg:justify-start",

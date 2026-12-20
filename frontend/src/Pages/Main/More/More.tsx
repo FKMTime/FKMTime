@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import { useLogout } from "@/hooks/useLogout";
 import { useNavItems } from "@/hooks/useNavItems";
 import { isMobileTab, NavGroup } from "@/lib/navigation";
+import { navPrefetchHandlers } from "@/Pages/Main/Layout/prefetchNavigation";
 
 const MORE_GROUPS: NavGroup[] = [
     "Competition day",
@@ -39,6 +40,7 @@ const More = () => {
                                     <Link
                                         key={item.id}
                                         to={item.to}
+                                        {...navPrefetchHandlers(item)}
                                         className="flex h-[54px] items-center gap-3.5 border-b px-3.5 text-[15px] font-medium last:border-b-0 active:bg-accent"
                                     >
                                         <Icon className="size-[22px] text-muted-foreground" />
