@@ -47,9 +47,7 @@ const CreateUserModal = ({ isOpen, onClose, rooms }: CreateUserModalProps) => {
             <div className="flex flex-col gap-5">
                 <Tabs defaultValue="fkmtime">
                     <TabsList>
-                        <TabsTrigger value="fkmtime">
-                            FKMTime Account
-                        </TabsTrigger>
+                        <TabsTrigger value="fkmtime">Panel account</TabsTrigger>
                         <TabsTrigger value="wca">WCA Login</TabsTrigger>
                     </TabsList>
                     <TabsContent value="fkmtime">

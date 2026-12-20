@@ -65,6 +65,8 @@ export class FakeCloud {
   /** How many person-history requests still get 401 */
   historyUnauthorizedResponses = 0;
   historyRequests: http.IncomingHttpHeaders[] = [];
+  teamKey?: object;
+  teamToken?: (form: URLSearchParams) => string | null;
   private tokenCounter = 0;
 
   private constructor(private readonly server: http.Server) {}
@@ -109,8 +111,28 @@ export class FakeCloud {
     for await (const chunk of req) chunks.push(chunk as Buffer);
     const body = Buffer.concat(chunks).toString();
 
+    if (req.url === '/api/auth/jwks' && this.teamKey) {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ keys: [this.teamKey] }));
+      return;
+    }
     if (req.method === 'POST' && req.url === '/api/auth/oauth2/token') {
-      this.tokenRequests.push(new URLSearchParams(body));
+      const form = new URLSearchParams(body);
+      if (this.teamToken && form.get('grant_type') === 'authorization_code') {
+        const id_token = this.teamToken(form);
+        res.writeHead(id_token ? 200 : 400, {
+          'Content-Type': 'application/json',
+        });
+        res.end(
+          JSON.stringify(
+            id_token
+              ? { id_token, access_token: 'user-token', token_type: 'Bearer' }
+              : { error: 'invalid_grant' },
+          ),
+        );
+        return;
+      }
+      this.tokenRequests.push(form);
       this.tokenCounter++;
       res.writeHead(200, { 'Content-Type': 'application/json' });
       res.end(

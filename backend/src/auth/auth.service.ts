@@ -7,7 +7,6 @@ import {
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
 import { sha512 } from 'js-sha512';
-import { ADMIN_WCA_USER_IDS } from 'src/constants';
 
 import { DbService } from '../db/db.service';
 import { Role } from '../generated/prisma/client';
@@ -26,10 +25,10 @@ export class AuthService {
 
   async login(dto: LoginDto) {
     const user = await this.prisma.user.findFirst({
-      where: { username: dto.username },
+      where: { username: dto.username, teamIdentity: null },
     });
 
-    if (!user) {
+    if (!user || (user.wcaUserId != null && !user.roles.length)) {
       throw new HttpException('Wrong credentials!', HttpStatus.UNAUTHORIZED);
     }
 
@@ -98,41 +97,27 @@ export class AuthService {
     const isDelegate = !!userInfo.me.delegate_status;
 
     const competition = await this.prisma.competition.findFirst();
-    const isGlobalAdmin = ADMIN_WCA_USER_IDS.includes(userInfo.me.id);
     const newRoles: Role[] = [];
     if (!competition) {
-      if (isGlobalAdmin) {
-        newRoles.push(Role.ADMIN);
-      } else if (isDelegate) {
-        newRoles.push(Role.DELEGATE);
-      } else {
-        newRoles.push(Role.ORGANIZER);
-      }
+      newRoles.push(isDelegate ? Role.DELEGATE : Role.ORGANIZER);
     } else {
-      if (isGlobalAdmin) {
-        newRoles.push(Role.ADMIN);
+      const manageable =
+        await this.wcaService.getUpcomingManageableCompetitions(token);
+      const managed = manageable.find((c) => c.id === competition.wcaId);
+      if (managed) {
+        newRoles.push(
+          managed.delegates?.some((d) => d.id === userInfo.me.id)
+            ? Role.DELEGATE
+            : Role.ORGANIZER,
+        );
+      } else if (existingUser?.roles.length) {
+        // The Users page can grant access independently of the WCA.
+        newRoles.push(...new Set(existingUser.roles));
       } else {
-        const manageableCompetitions =
-          await this.wcaService.getUpcomingManageableCompetitions(token);
-        if (manageableCompetitions.some((c) => c.id === competition.wcaId)) {
-          const c = manageableCompetitions.find(
-            (comp) => comp.id === competition.wcaId,
-          );
-          if (c?.delegates?.some((d) => d.id === userInfo.me.id)) {
-            newRoles.push(Role.DELEGATE);
-          } else {
-            newRoles.push(Role.ORGANIZER);
-          }
-        } else if (existingUser) {
-          // Not a manager on the WCA website: access for this account is set
-          // on the Users page, so keep the roles it already has
-          newRoles.push(...new Set(existingUser.roles));
-        } else {
-          throw new HttpException(
-            'You are not allowed to manage this competition',
-            403,
-          );
-        }
+        throw new HttpException(
+          'You are not allowed to manage this competition',
+          403,
+        );
       }
     }
 
@@ -277,7 +262,7 @@ export class AuthService {
   }
 
   async getUserInfo(userId: string) {
-    return this.prisma.user.findFirst({
+    const user = await this.prisma.user.findFirst({
       where: {
         id: userId,
       },
@@ -288,8 +273,12 @@ export class AuthService {
         roles: true,
         wcaAccessToken: true,
         avatarUrl: true,
+        teamIdentity: { select: { userId: true } },
       },
     });
+    if (!user) throw new UnauthorizedException();
+    const { teamIdentity, ...profile } = user;
+    return teamIdentity ? { ...profile, teamAccount: true } : profile;
   }
 
   async changePassword(

@@ -75,3 +75,4 @@ Clickable design mockups, for trying options before building them, live in
 | [SPEC-020](SPEC-020-unfinished-scorecards-in-double-check.md) | Unfinished scorecards in double check | Implemented |
 | [SPEC-021](SPEC-021-station-as-card-scanner.md) | A station as the card scanner on Assign cards | Implemented |
 | [SPEC-022](SPEC-022-venue-screens.md) | Venue screens controlled from the panel | Implemented |
+| [SPEC-023](SPEC-023-team-admin-sign-in.md) | Team admin access through FKMTime Auth | Implemented |

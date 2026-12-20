@@ -7,6 +7,7 @@ import SectionLoading from "@/Components/shared/SectionLoading";
 import SwitchRow from "@/Components/shared/SwitchRow";
 import { Button } from "@/Components/ui/button";
 import { useToast } from "@/hooks/useToast";
+import { getUserInfo } from "@/lib/auth";
 import { Settings as SettingsInterface } from "@/lib/interfaces";
 import { isDelegate } from "@/lib/permissions";
 import { toQueryOptions } from "@/lib/queryCache";
@@ -76,7 +77,7 @@ const Settings = () => {
                     onCheckedChange={setIsScanSoundOn}
                 />
             </section>
-            {!settings.wcaUserId && (
+            {!settings.wcaUserId && !getUserInfo()?.teamAccount && (
                 <section
                     aria-labelledby="account"
                     className="flex max-w-[560px] flex-col gap-4 rounded-mobile-card border bg-card p-4 md:gap-[18px] md:rounded-2xl md:p-[22px]"

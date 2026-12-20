@@ -1,7 +1,6 @@
 import { forwardRef, HttpException, Inject } from '@nestjs/common';
 import { AvatarCacheService } from 'src/avatar/avatarCache.service';
 import { startStream } from 'src/change-log/changeLog';
-import { ADMIN_WCA_USER_IDS } from 'src/constants';
 import { DbService } from 'src/db/db.service';
 import { PersonHistoryService } from 'src/person-history/person-history.service';
 import { RecordsService } from 'src/records/records.service';
@@ -63,33 +62,26 @@ export class ImportService {
       );
     }
     if (user.wcaAccessToken) {
+      roles = [];
       if (
-        user.wcaUserId !== null &&
-        ADMIN_WCA_USER_IDS.includes(user.wcaUserId)
+        competitionInfo.delegates.some(
+          (delegate) => delegate.id === user.wcaUserId,
+        )
       ) {
-        roles = [...user.roles, Role.ADMIN];
-      } else {
-        roles = [];
-        if (
-          competitionInfo.delegates.some(
-            (delegate) => delegate.id === user.wcaUserId,
-          )
-        ) {
-          roles.push(Role.DELEGATE);
-        }
-        if (
-          competitionInfo.organizers.some(
-            (organizer) => organizer.id === user.wcaUserId,
-          )
-        ) {
-          roles.push(Role.ORGANIZER);
-        }
-        if (roles.length === 0) {
-          throw new HttpException(
-            'You are not allowed to import this competition',
-            403,
-          );
-        }
+        roles.push(Role.DELEGATE);
+      }
+      if (
+        competitionInfo.organizers.some(
+          (organizer) => organizer.id === user.wcaUserId,
+        )
+      ) {
+        roles.push(Role.ORGANIZER);
+      }
+      if (roles.length === 0) {
+        throw new HttpException(
+          'You are not allowed to import this competition',
+          403,
+        );
       }
     }
 

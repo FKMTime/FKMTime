@@ -1,4 +1,4 @@
-import { Shuffle } from "lucide-react";
+import { ShieldCheck, Shuffle } from "lucide-react";
 import { FormEvent, useState } from "react";
 
 import wca from "@/assets/wca.svg";
@@ -13,6 +13,7 @@ interface SignInFormProps {
     showScramblingDevice: boolean;
     onSubmit: (username: string, password: string) => void;
     onChange: () => void;
+    onTeamLogin?: () => void;
     onWcaLogin: () => void;
     onScramblingDevice: () => void;
 }
@@ -29,6 +30,7 @@ const SignInForm = ({
     showScramblingDevice,
     onSubmit,
     onChange,
+    onTeamLogin,
     onWcaLogin,
     onScramblingDevice,
 }: SignInFormProps) => {
@@ -105,6 +107,17 @@ const SignInForm = ({
                     <img src={wca} alt="" width={22} height={22} />
                     Sign in with WCA
                 </Button>
+                {onTeamLogin && (
+                    <Button
+                        variant="outline"
+                        onClick={onTeamLogin}
+                        disabled={isLoading}
+                        className={cn(largeButtonClassName, "gap-2.5")}
+                    >
+                        <ShieldCheck />
+                        FKMTime team sign-in
+                    </Button>
+                )}
                 {showScramblingDevice && (
                     <Button
                         variant="outline"

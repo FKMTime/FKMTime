@@ -4,6 +4,7 @@ import * as request from 'supertest';
 
 import { createTestApp } from './helpers/app.helper';
 import { loginWithFKMTimeAccount } from './helpers/auth.helper';
+import { getGeneratedCompetition } from './helpers/dummy-wca.helper';
 
 describe('AuthController (e2e)', () => {
   let app: INestApplication;
@@ -104,11 +105,14 @@ describe('AuthController (e2e)', () => {
   });
 
   describe('WCA Auth', () => {
-    it('should login with WCA', async () => {
+    it('signs the competition organizer in without team privileges', async () => {
+      const {
+        accounts: { organizer },
+      } = await getGeneratedCompetition();
       const response = await request(app.getHttpServer())
         .post('/auth/wca/login')
         .send({
-          code: 'code-2022GALA01',
+          code: organizer.code,
           redirectUri: 'http://localhost:5173/auth/login',
         })
         .expect(200);
@@ -118,7 +122,7 @@ describe('AuthController (e2e)', () => {
         userInfo: expect.objectContaining({
           id: expect.any(String),
           fullName: expect.any(String),
-          roles: expect.any(Array),
+          roles: ['ORGANIZER'],
           wcaAccessToken: expect.any(String),
         }),
       });

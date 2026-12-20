@@ -5,6 +5,45 @@ import { logoutScramblingDevice } from "./scramblingDevicesAuth";
 const TOKEN_NAME = "fkmtime-token";
 const USER_INFO_NAME = "fkmtime-userInfo";
 
+const saveSession = (data: { token: string; userInfo: unknown }) => {
+    logoutScramblingDevice();
+    localStorage.setItem(TOKEN_NAME, data.token);
+    localStorage.setItem(USER_INFO_NAME, JSON.stringify(data.userInfo));
+};
+
+const TEAM_PROOF = "fkmtime-team-proof";
+
+export const teamSignInEnabled = async () => {
+    const response = await backendRequest("auth/team", "GET", false);
+    return response.ok && (await response.json()).enabled === true;
+};
+
+export const startTeamSignIn = async () => {
+    const response = await backendRequest("auth/team/start", "POST", false);
+    const data = await response.json();
+    if (!response.ok) return loginErrorMessage(response.status, data.message);
+    sessionStorage.setItem(TEAM_PROOF, data.proof);
+    window.location.assign(data.url);
+};
+
+export const finishTeamSignIn = async (params: URLSearchParams) => {
+    const proof = sessionStorage.getItem(TEAM_PROOF);
+    sessionStorage.removeItem(TEAM_PROOF);
+    const code = params.get("code");
+    const state = params.get("state");
+    if (params.has("error")) return "Team sign-in was cancelled.";
+    if (!proof || !code || !state)
+        return "Start team sign-in again from this tab.";
+    const response = await backendRequest("auth/team/login", "POST", false, {
+        code,
+        state,
+        proof,
+    });
+    const data = await response.json();
+    if (!response.ok) return loginErrorMessage(response.status, data.message);
+    saveSession(data);
+};
+
 export const login = async (
     username: string,
     password: string
@@ -15,9 +54,7 @@ export const login = async (
     });
     const data = await response.json().catch(() => ({}));
     if (response.status === 200) {
-        logoutScramblingDevice();
-        localStorage.setItem(TOKEN_NAME, data.token);
-        localStorage.setItem(USER_INFO_NAME, JSON.stringify(data.userInfo));
+        saveSession(data);
     }
     return { status: response.status, message: data.message };
 };
@@ -37,9 +74,7 @@ export const loginWithWca = async (code: string, redirectUri: string) => {
     });
     const data = await response.json();
     if (response.status === 200) {
-        logoutScramblingDevice();
-        localStorage.setItem(TOKEN_NAME, data.token);
-        localStorage.setItem(USER_INFO_NAME, JSON.stringify(data.userInfo));
+        saveSession(data);
     }
     return {
         status: response.status,

@@ -86,7 +86,7 @@ describe('SettingsService', () => {
 
       expect(result).toEqual(mockUpdatedUser);
       expect(dbService.user.update).toHaveBeenCalledWith({
-        where: { id: 'user123' },
+        where: { id: 'user123', teamIdentity: null },
         data: updateData,
         select: {
           username: true,

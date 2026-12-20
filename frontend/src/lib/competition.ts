@@ -120,7 +120,7 @@ export const getUpcomingManageableCompetitions = async (): Promise<
     WCACompetition[]
 > => {
     const userInfo = getUserInfo();
-    if (!userInfo) {
+    if (!userInfo?.wcaAccessToken) {
         return [];
     }
     const token = userInfo.wcaAccessToken;

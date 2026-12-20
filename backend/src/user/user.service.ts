@@ -25,6 +25,7 @@ export class UserService {
         fullName: true,
         roles: true,
         wcaUserId: true,
+        teamIdentity: { select: { userId: true } },
         createdAt: true,
         updatedAt: true,
         avatarUrl: true,
@@ -35,7 +36,8 @@ export class UserService {
       },
     });
     // No rooms is all rooms (SPEC-016)
-    return users.map(({ stageLeadRooms, ...user }) => ({
+    return users.map(({ stageLeadRooms, teamIdentity, ...user }) => ({
+      ...(teamIdentity && { teamAccount: true }),
       ...user,
       stageLeadRoomIds: stageLeadRooms.map(({ roomId }) => roomId),
     }));
@@ -184,6 +186,14 @@ export class UserService {
     };
   }
 
+  async endTeamSessions(id: string) {
+    const { count } = await this.prisma.user.updateMany({
+      where: { id, teamIdentity: { isNot: null } },
+      data: { tokenVersion: { increment: 1 } },
+    });
+    if (!count) throw new HttpException('Team account not found', 404);
+  }
+
   async deleteUser(id: string, userId: string) {
     await this.assertCanManage(userId, id);
     return runInTransaction(this.prisma, async ({ db }) => {
@@ -206,8 +216,11 @@ export class UserService {
   private async assertCanManage(userId: string, targetId: string) {
     const target = await this.prisma.user.findUnique({
       where: { id: targetId },
-      select: { roles: true },
+      select: { roles: true, teamIdentity: { select: { userId: true } } },
     });
+    if (target?.teamIdentity) {
+      throw new HttpException('Manage team accounts in FKMTime Auth', 403);
+    }
     if (!target) {
       throw new HttpException('User not found', 404);
     }

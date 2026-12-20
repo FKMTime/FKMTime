@@ -1,4 +1,4 @@
-import { KeyRound, Pencil, ShieldCheck, Trash2 } from "lucide-react";
+import { KeyRound, LogOut, Pencil, ShieldCheck, Trash2 } from "lucide-react";
 import { useState } from "react";
 
 import GiveDelegateAccessModal from "@/Components/GiveDelegateAccessModal";
@@ -8,8 +8,9 @@ import { useConfirm } from "@/hooks/useConfirm";
 import { useToast } from "@/hooks/useToast";
 import { grantableUsers } from "@/lib/delegateGrants";
 import { Room, User } from "@/lib/interfaces";
+import { isAdmin } from "@/lib/permissions";
 import { stageLeadRoomsLabel } from "@/lib/stageLeadRooms";
-import { deleteUser } from "@/lib/user";
+import { deleteUser, endTeamSessions } from "@/lib/user";
 import { prettyUserRoleName } from "@/lib/utils";
 
 import EditUserModal from "./EditUserModal";
@@ -76,9 +77,42 @@ const UserRow = ({
             });
     };
 
-    const accountType = isWcaAccount ? "WCA" : "FKMTime";
+    const accountType = user.teamAccount
+        ? "FKMTime team"
+        : isWcaAccount
+          ? "WCA"
+          : "Panel account";
     const name = user.fullName ?? user.username ?? "User";
-    const actions = (
+    const handleEndSessions = async () => {
+        const accepted = await confirm({
+            title: "End team sessions",
+            description: `Sign ${name} out on every device using this panel? They can sign in again while still on the team.`,
+        }).then(
+            () => true,
+            () => false
+        );
+        if (!accepted) return;
+        const ended = await endTeamSessions(user.id).catch(() => false);
+        toast(
+            ended
+                ? { title: "Team sessions ended" }
+                : {
+                      title: "Could not end team sessions",
+                      variant: "destructive",
+                  }
+        );
+    };
+    const actions = user.teamAccount ? (
+        <RowActions
+            subject={name}
+            primary={{
+                label: "End team sessions",
+                icon: LogOut,
+                hidden: !isAdmin(),
+                onSelect: handleEndSessions,
+            }}
+        />
+    ) : (
         <RowActions
             subject={name}
             primary={{
@@ -119,7 +153,7 @@ const UserRow = ({
             {role === "STAGE_LEADER" && roomsLabel && ` · ${roomsLabel}`}
         </span>
     ));
-    const modals = (
+    const modals = !user.teamAccount && (
         <>
             <EditUserModal
                 isOpen={isOpenEditUserModal}

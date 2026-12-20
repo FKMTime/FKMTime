@@ -117,6 +117,7 @@ describe('AuthService', () => {
           roles: true,
           wcaAccessToken: true,
           avatarUrl: true,
+          teamIdentity: { select: { userId: true } },
         },
       });
     });

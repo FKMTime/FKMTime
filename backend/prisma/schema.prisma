@@ -10,7 +10,26 @@ datasource db {
   provider = "postgresql"
 }
 
+/// One row per completed data upgrade, committed with the changes it records.
+model DataUpgrade {
+  name String @id
+
+  @@map("data_upgrades")
+}
+
+/// SPEC-023. A team sign-in never shares credentials with a panel or WCA user.
+model TeamIdentity {
+  issuer  String
+  subject String
+  userId  String @unique @map("user_id")
+  user    User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([issuer, subject])
+  @@map("team_identities")
+}
+
 model User {
+  teamIdentity               TeamIdentity?
   id                         String               @id @default(uuid())
   password                   String?
   username                   String?              @unique

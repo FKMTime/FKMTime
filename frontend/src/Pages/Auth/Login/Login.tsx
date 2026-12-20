@@ -7,10 +7,13 @@ import { Button } from "@/Components/ui/button";
 import { useLiveQuery } from "@/hooks/useLiveQuery";
 import { useToast } from "@/hooks/useToast";
 import {
+    finishTeamSignIn,
     isUserLoggedIn,
     login,
     loginErrorMessage,
     loginWithWca,
+    startTeamSignIn,
+    teamSignInEnabled,
 } from "@/lib/auth";
 import { loginInfoQuery } from "@/lib/competition";
 import { createOAuthState, takeOAuthState } from "@/lib/oauthState";
@@ -26,7 +29,16 @@ type LoginMode = "signin" | "device";
 const deviceCodeErrorMessage = (status: number) =>
     status === 404 ? "Wrong code" : "Something went wrong";
 
-const Login = () => {
+const teamUnavailable =
+    "Cannot reach FKMTime Auth. Try again or use a panel account.";
+
+const Login = ({ teamCallback = false }: { teamCallback?: boolean }) => {
+    const [teamEnabled, setTeamEnabled] = useState(false);
+    useEffect(() => {
+        void teamSignInEnabled()
+            .then(setTeamEnabled)
+            .catch(() => setTeamEnabled(false));
+    }, []);
     const searchParams = new URLSearchParams(window.location.search);
     const code = searchParams.get("code");
     const navigate = useNavigate();
@@ -66,6 +78,16 @@ const Login = () => {
         }
     };
 
+    const handleTeamLogin = async () => {
+        setIsLoading(true);
+        setError("");
+        const message = await startTeamSignIn().catch(() => teamUnavailable);
+        if (message) {
+            setError(message);
+            setIsLoading(false);
+        }
+    };
+
     const handleWcaLogin = async () => {
         const queryParams = new URLSearchParams({
             redirect_uri: `${window.location.origin}/auth/login`,
@@ -86,7 +108,27 @@ const Login = () => {
     // sign-in this tab started
     const sent = useRef(false);
     useEffect(() => {
-        if (!code || sent.current) return;
+        if (sent.current) return;
+        if (teamCallback) {
+            sent.current = true;
+            const params = new URLSearchParams(window.location.search);
+            window.history.replaceState(
+                window.history.state,
+                "",
+                "/auth/login"
+            );
+            void finishTeamSignIn(params)
+                .catch(() => teamUnavailable)
+                .then((message) => {
+                    if (!message) navigate("/", { replace: true });
+                    else {
+                        setIsLoading(false);
+                        setError(message);
+                    }
+                });
+            return;
+        }
+        if (!code) return;
         sent.current = true;
         const callback = new URL(window.location.href);
         const state = callback.searchParams.get("state");
@@ -105,16 +147,17 @@ const Login = () => {
             }
             handleLoginResponse(res.status, res.data.message);
         });
-    }, [code, handleLoginResponse]);
+    }, [code, handleLoginResponse, navigate, teamCallback]);
 
     useEffect(() => {
+        if (teamCallback) return;
         const isLoggedIn = async () => {
             if (await isUserLoggedIn()) {
                 navigate("/");
             }
         };
         isLoggedIn();
-    }, [navigate]);
+    }, [navigate, teamCallback]);
 
     // No competition yet is a normal answer here, not a failure
     useEffect(() => {
@@ -150,7 +193,7 @@ const Login = () => {
                         <p className="text-pretty text-muted-foreground">
                             {isDeviceMode
                                 ? "Enter the 6-digit code shown for this device in the dashboard."
-                                : "Sign in with your FKMTime account or WCA account."}
+                                : "Sign in with your panel account or WCA account."}
                         </p>
                     </div>
                     {isDeviceMode ? (
@@ -171,6 +214,9 @@ const Login = () => {
                             onSubmit={handleSubmit}
                             onChange={() => setError("")}
                             onWcaLogin={handleWcaLogin}
+                            onTeamLogin={
+                                teamEnabled ? handleTeamLogin : undefined
+                            }
                             onScramblingDevice={() => switchMode("device")}
                         />
                     )}

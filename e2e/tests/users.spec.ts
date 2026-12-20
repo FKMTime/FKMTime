@@ -1,7 +1,7 @@
 import { Page } from "@playwright/test";
 
 import { expect, freshDatabase, signedInAs, test } from "../fixtures";
-import { createUserInDb } from "../helpers/db";
+import { createUserInDb, withDb } from "../helpers/db";
 import { confirm, expectToast } from "../helpers/ui";
 import { storageStatePath } from "../helpers/users";
 
@@ -33,17 +33,54 @@ test.describe("users", () => {
             "true"
         );
         const row = userRow(page, "Olive Organizer");
-        await expect(row).toContainText("FKMTime");
+        await expect(row).toContainText("Panel account");
         await expect(row).toContainText("Organizer");
         await expect(userRow(page, "Admin")).toContainText("Admin");
     });
 
-    test("creates an FKMTime account", async ({ page }) => {
+    test("only an admin can end team sessions and nobody edits the team account", async ({
+        page,
+        browser,
+    }) => {
+        await withDb((db) =>
+            db.query(`
+            WITH member AS (
+                INSERT INTO users (id, full_name, roles, updated_at)
+                VALUES (gen_random_uuid()::text, 'Team Tester', ARRAY['ADMIN']::"Role"[], now())
+                RETURNING id
+            )
+            INSERT INTO team_identities (issuer, subject, user_id)
+            SELECT 'https://auth.example.test', 'team-tester', id FROM member
+        `)
+        );
+        await page.goto("/users");
+        const row = userRow(page, "Team Tester");
+        await expect(row).toContainText("FKMTime team");
+        await expect(row.getByRole("button")).toHaveCount(0);
+        const context = await browser.newContext({
+            storageState: storageStatePath("admin"),
+        });
+        try {
+            const admin = await context.newPage();
+            await admin.goto("/users");
+            const adminRow = userRow(admin, "Team Tester");
+            await expect(adminRow.getByRole("button")).toHaveCount(1);
+            await adminRow
+                .getByRole("button", { name: "End team sessions" })
+                .click();
+            await confirm(admin);
+            await expectToast(admin, "Team sessions ended");
+        } finally {
+            await context.close();
+        }
+    });
+
+    test("creates a panel account", async ({ page }) => {
         await page.goto("/users");
         await page.getByRole("button", { name: "Create user" }).click();
         const dialog = page.getByRole("dialog", { name: "Create user" });
         await expect(
-            dialog.getByRole("tab", { name: "FKMTime Account" })
+            dialog.getByRole("tab", { name: "Panel account" })
         ).toHaveAttribute("aria-selected", "true");
         await dialog.getByLabel("Username").fill("e2e-new-runner");
         await dialog.getByLabel("Full name").fill("Rory Runner");
@@ -60,7 +97,7 @@ test.describe("users", () => {
 
         await expect(dialog).toBeHidden();
         const row = userRow(page, "Rory Runner");
-        await expect(row).toContainText("FKMTime");
+        await expect(row).toContainText("Panel account");
         await expect(row).toContainText("Staff");
         await expect(row).toContainText("Stage leader · Side Hall");
     });

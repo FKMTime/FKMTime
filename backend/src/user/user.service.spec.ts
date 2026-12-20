@@ -100,6 +100,7 @@ describe('UserService', () => {
           fullName: true,
           roles: true,
           wcaUserId: true,
+          teamIdentity: { select: { userId: true } },
           createdAt: true,
           updatedAt: true,
           avatarUrl: true,

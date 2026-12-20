@@ -36,8 +36,6 @@ export const roundFormatMap = {
   m: 3,
 };
 
-//FKMTime developers are always allowed to log in using their WCA accounts
-export const ADMIN_WCA_USER_IDS = [259132, 470248, 244611];
 export const SHOW_SECONDARY_TEXT_HW_VERSIONS: HardwareVersion[] = [
   HardwareVersion.V4,
   HardwareVersion.V5,
