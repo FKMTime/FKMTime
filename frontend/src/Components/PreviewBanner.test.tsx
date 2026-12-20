@@ -17,8 +17,17 @@ describe("PreviewBanner", () => {
         );
     });
 
+    it("says the demo is reset on every merge", () => {
+        render(<PreviewBanner prNumber="" prUrl="" demo />);
+        expect(screen.getByRole("status").textContent).toContain(
+            "reset every time a change is merged"
+        );
+    });
+
     it("renders nothing outside a preview build", () => {
-        const { container } = render(<PreviewBanner prNumber="" prUrl="" />);
+        const { container } = render(
+            <PreviewBanner prNumber="" prUrl="" demo={false} />
+        );
         expect(container.firstChild).toBeNull();
     });
 });

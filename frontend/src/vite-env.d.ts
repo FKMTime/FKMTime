@@ -4,6 +4,8 @@
 interface ImportMetaEnv {
     readonly VITE_PREVIEW_PR_NUMBER?: string;
     readonly VITE_PREVIEW_PR_URL?: string;
+    /** "true" in the demo's build: a preview of main, reset on every merge */
+    readonly VITE_PREVIEW_DEMO?: string;
     /** "true" puts the station tester in a production build (PR previews) */
     readonly VITE_STATION_TESTER?: string;
 }
