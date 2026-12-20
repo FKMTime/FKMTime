@@ -32,7 +32,7 @@ describe("MobileUserSheet", () => {
     it("shows the account and its actions without a close button", () => {
         renderSheet(true);
         expect(screen.getByText("Alex Doe")).toBeTruthy();
-        expect(screen.getByText("Delegate · FKMTime account")).toBeTruthy();
+        expect(screen.getByText("Delegate · Panel account")).toBeTruthy();
         expect(screen.getByRole("link", { name: /Settings/ })).toBeTruthy();
         expect(screen.getByRole("button", { name: /Log out/ })).toBeTruthy();
         expect(screen.queryByRole("button", { name: "Close" })).toBeNull();

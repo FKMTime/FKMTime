@@ -14,6 +14,10 @@ export const getAccountDescription = (userInfo: UserInfo) => {
     const role = ROLE_PRIORITY.find((r) =>
         userInfo.roles.map(String).includes(r)
     );
-    const account = userInfo.wcaAccessToken ? "WCA account" : "FKMTime account";
+    const account = userInfo.teamAccount
+        ? "FKMTime team"
+        : userInfo.wcaAccessToken
+          ? "WCA account"
+          : "Panel account";
     return role ? `${prettyUserRoleName(role)} · ${account}` : account;
 };

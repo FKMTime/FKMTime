@@ -10,6 +10,28 @@ Documentation is available [here](https://fkmtime.github.io/docs).
 
 **FKMTime is currently in the testing phase. For now, in accordance with WCA regulations, scorecards are still used in parallel with the system.**
 
+## Upgrading panels to FKMTime team sign-in
+
+WCA sign-in no longer grants admin access automatically. The upgrade
+keeps existing WCA roles and sessions, including admin access granted by
+earlier versions. Removing someone from the FKMTime team leaves their
+separate WCA access intact. Review **Users** on each panel and remove
+any admin roles that are no longer needed.
+
+To enable **FKMTime team sign-in**, register each panel in the team
+console under **Fleet → Venue panels**. Include the exact return address
+for each panel origin, for example `https://panel.example.test/auth/team`.
+Set `FKMTIME_AUTH_URL` to the cloud origin and configure that panel's
+`FKMTIME_AUTH_CLIENT_ID` and `FKMTIME_AUTH_CLIENT_SECRET` on the backend.
+A panel already using cloud sync reuses those credentials. Check its
+registered return addresses as well.
+
+Team members need a verified account with a passkey or two-factor sign-in.
+Removing a member blocks new team sign-ins. Sessions already open can last
+up to eight hours. To end them sooner on a panel, an admin can choose
+**Users → End team sessions** for that member. Panel accounts work offline.
+A team member importing without WCA credentials gets the public WCIF.
+
 ## Running the bundled demo (nginx reverse proxy, dummy WCA)
 This stack runs the production images behind nginx, but signs in against the dummy WCA services, which let anyone sign in as any of their accounts. Use it to try FKMTime, never for a real competition.
 

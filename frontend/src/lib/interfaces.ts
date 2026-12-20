@@ -5,6 +5,7 @@ import {
 } from "wcif-helpers";
 
 export interface UserInfo {
+    teamAccount?: boolean;
     id?: string;
     username: string;
     fullName?: string;
@@ -21,6 +22,7 @@ export interface PublicUser {
 }
 
 export interface User extends PublicUser {
+    teamAccount?: boolean;
     username?: string;
     wcaUserId?: number;
     roles: string[];

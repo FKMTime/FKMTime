@@ -10,7 +10,19 @@ datasource db {
   provider = "postgresql"
 }
 
+/// SPEC-023. A team sign-in never shares credentials with a panel or WCA user.
+model TeamIdentity {
+  issuer  String
+  subject String
+  userId  String @unique @map("user_id")
+  user    User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([issuer, subject])
+  @@map("team_identities")
+}
+
 model User {
+  teamIdentity               TeamIdentity?
   id                         String               @id @default(uuid())
   password                   String?
   username                   String?              @unique

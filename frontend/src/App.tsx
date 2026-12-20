@@ -101,6 +101,10 @@ const StationTester =
 const App = () => {
     const router = createBrowserRouter([
         {
+            path: "/auth/team",
+            element: <Login teamCallback />,
+        },
+        {
             path: "/auth/login",
             element: <Login />,
             errorElement: <ErrorPage />,

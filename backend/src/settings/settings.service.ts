@@ -22,7 +22,7 @@ export class SettingsService {
   }
   async updateSettings(userId: string, data: UpdateSettingsDto) {
     return this.prisma.user.update({
-      where: { id: userId },
+      where: { id: userId, teamIdentity: null },
       data: data,
       select: {
         username: true,

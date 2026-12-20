@@ -445,4 +445,34 @@ describe('Competition import & sync from WCA (e2e)', () => {
       expect(users[0].roles).toEqual([Role.DELEGATE]);
     });
   });
+  it('lets a team member import without WCA credentials and keeps their identity', async () => {
+    await clearCompetition();
+    const team = await db.user.create({
+      data: {
+        roles: [Role.ADMIN],
+        teamIdentity: {
+          create: { issuer: 'https://auth.example.test', subject: 'importer' },
+        },
+      },
+    });
+    const token = await app.get(AuthService).generateAuthJwt({
+      userId: team.id,
+      roles: team.roles,
+      tokenVersion: team.tokenVersion,
+    });
+    await request(server())
+      .get(`/competition/import/${IMPORTED_WCA_ID}`)
+      .auth(token, { type: 'bearer' })
+      .expect(200);
+    const me = await request(server())
+      .get('/auth/me')
+      .auth(token, { type: 'bearer' })
+      .expect(200);
+    expect(me.body).toMatchObject({
+      id: team.id,
+      teamAccount: true,
+      roles: ['ADMIN'],
+      wcaAccessToken: null,
+    });
+  });
 });

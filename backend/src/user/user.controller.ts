@@ -13,6 +13,7 @@ import {
 import { AuthGuard } from '@nestjs/passport';
 import { GetUser } from 'src/auth/decorator/getUser.decorator';
 import { JwtAuthDto } from 'src/auth/dto/jwt-auth.dto';
+import { AdminGuard } from 'src/auth/guards/admin.guard';
 import { OrganizerGuard } from 'src/auth/guards/organizer.guard';
 
 import { CreateUserDto } from './dto/createUser.dto';
@@ -35,6 +36,13 @@ export class UserController {
   @Post()
   async createUser(@Body() data: CreateUserDto, @GetUser() user: JwtAuthDto) {
     return await this.userService.createUser(data, user.userId);
+  }
+
+  @UseGuards(AdminGuard)
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @Post(':id/end-team-sessions')
+  async endTeamSessions(@Param('id') id: string) {
+    await this.userService.endTeamSessions(id);
   }
 
   @UseGuards(OrganizerGuard)

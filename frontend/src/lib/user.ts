@@ -32,3 +32,12 @@ export const updateUserPassword = async (id: string, password: string) => {
     });
     return response.status;
 };
+
+export const endTeamSessions = async (id: string) => {
+    const response = await backendRequest(
+        `user/${id}/end-team-sessions`,
+        "POST",
+        true
+    );
+    return response.ok;
+};

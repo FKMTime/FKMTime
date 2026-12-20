@@ -26,8 +26,8 @@ services:
       - DEVICE_LOGS_DIR=/device-logs
       # The backend's own log, for admins to read (SPEC-011)
       - BACKEND_LOGS_DIR=/backend-logs
-      # Optional: the FKMTime cloud, which phones tapped on stations come
-      # from. Without all three the backend doesn't contact it.
+      # Optional cloud sync and FKMTime team sign-in. Register this
+      # panel's /auth/team return address in the team console (see README).
       # - FKMTIME_AUTH_URL=https://cloud.example.com
       # - FKMTIME_AUTH_CLIENT_ID=
       # - FKMTIME_AUTH_CLIENT_SECRET=
