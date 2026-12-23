@@ -2,7 +2,11 @@ import { HttpException } from '@nestjs/common';
 import { AppGateway } from 'src/app.gateway';
 import { DbService } from 'src/db/db.service';
 
-import { DelegateGrant, Role } from '../generated/prisma/client';
+import {
+  DelegateGrant,
+  DelegateGrantPermission,
+  Role,
+} from '../generated/prisma/client';
 import { found } from '../test-utils/found';
 import { DelegateGrantService } from './delegateGrant.service';
 
@@ -257,6 +261,49 @@ describe('DelegateGrantService.authorize', () => {
     );
     expect(status).toBe(403);
     expect(message).toMatch(/doesn't include deleting attempts/);
+  });
+
+  it.each<{ permissions: DelegateGrantPermission[] }>([
+    { permissions: [] },
+    { permissions: ['GIVE_EXTRA'] },
+    { permissions: ['EDIT_ATTEMPT'] },
+  ])(
+    'allows editing attempts whatever was ticked: %j',
+    async ({ permissions }) => {
+      const { service } = setup({ grants: [grant({ permissions })] });
+      await expect(
+        service.authorize(helper, 'EDIT_ATTEMPT', { resultId: 'r-assigned' }),
+      ).resolves.toMatchObject({ id: 'grant-1' });
+    },
+  );
+
+  it('needs every action of a change in one grant, and names a missing one', async () => {
+    const { service } = setup({
+      grants: [grant({ permissions: ['REORDER_ATTEMPTS'] })],
+    });
+    const target = { resultId: 'r-assigned' };
+    await expect(
+      service.authorize(helper, ['EDIT_ATTEMPT', 'REORDER_ATTEMPTS'], target),
+    ).resolves.toMatchObject({ id: 'grant-1' });
+    const { status, message } = await refusal(
+      service.authorize(helper, ['REORDER_ATTEMPTS', 'DELETE_ATTEMPT'], target),
+    );
+    expect(status).toBe(403);
+    expect(message).toMatch(/doesn't include deleting attempts/);
+  });
+
+  it('refuses editing outside the group and the round', async () => {
+    const { service } = setup();
+    for (const target of [
+      { personId: 'other', roundId: ROUND },
+      { personId: 'assigned', roundId: '333-r2' },
+    ]) {
+      const { status, message } = await refusal(
+        service.authorize(helper, 'EDIT_ATTEMPT', target),
+      );
+      expect(status).toBe(403);
+      expect(message).toMatch(/doesn't cover this competitor/);
+    }
   });
 
   it('allows a ticked action', async () => {

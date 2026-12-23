@@ -20,6 +20,7 @@ import { DbService } from 'src/db/db.service';
 import { DelegateGrantService } from 'src/delegate-grant/delegateGrant.service';
 import {
   actionForAttemptUpdate,
+  actionsForAttemptUpdate,
   attemptLabel,
   describeAttemptUpdate,
   formatAttemptTime,
@@ -380,7 +381,11 @@ export class AttemptController {
     const target = { attemptId: id };
     const before = await this.findAttempt(id);
     const action = actionForAttemptUpdate(before, data);
-    const grant = await this.delegateGrants.authorize(user, action, target);
+    const grant = await this.delegateGrants.authorize(
+      user,
+      actionsForAttemptUpdate(before, data),
+      target,
+    );
     // Saving an incident as noteworthy stays with delegates
     if (grant && data.noteworthy) data.noteworthy = false;
     const updated = await this.attemptService.updateAttempt(

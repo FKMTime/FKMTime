@@ -13,16 +13,12 @@ import { DbService } from 'src/db/db.service';
 import { groupIdToRoundId } from 'src/device/stationRounds';
 import { Competition as Wcif } from 'wcif-helpers';
 
-import {
-  DelegateGrant,
-  DelegateGrantPermission,
-  Role,
-  StaffRole,
-} from '../generated/prisma/client';
+import { DelegateGrant, Role, StaffRole } from '../generated/prisma/client';
 import { findUncoveredGroups, UncoveredGroup } from './delegateCoverage';
 import {
   ACTION_LABELS,
   GrantAction,
+  grantIncludes,
   groupName,
   isGrantRunning,
   RESOLVE_INCIDENT,
@@ -365,13 +361,14 @@ export class DelegateGrantService {
   }
 
   /**
-   * Lets the action through, or refuses it saying why. Returns the grant it
-   * went through under, or null for a delegate, whose actions aren't logged
-   * here.
+   * Lets the action through, or refuses it saying why. A change that is
+   * several actions at once needs one grant with all of them. Returns the
+   * grant it went through under, or null for a delegate, whose actions
+   * aren't logged here.
    */
   async authorize(
     user: JwtAuthDto,
-    action: GrantAction,
+    action: GrantAction | GrantAction[],
     target: GrantTarget,
   ): Promise<ActiveGrant | null> {
     if (isDelegate(user)) return null;
@@ -389,18 +386,16 @@ export class DelegateGrantService {
         403,
       );
     }
-    const allowed = covering.find(
-      (grant) =>
-        action === RESOLVE_INCIDENT ||
-        grant.permissions.includes(action as DelegateGrantPermission),
+    const actions = Array.isArray(action) ? action : [action];
+    const missingIn = (grant: ActiveGrant) =>
+      actions.find((needed) => !grantIncludes(grant, needed));
+    const allowed = covering.find((grant) => !missingIn(grant));
+    if (allowed) return allowed;
+    const missing = missingIn(covering[0]) ?? actions[0];
+    throw new HttpException(
+      `Your delegate access for ${groupName(covering[0].groupId)} doesn't include ${ACTION_LABELS[missing]}`,
+      403,
     );
-    if (!allowed) {
-      throw new HttpException(
-        `Your delegate access for ${groupName(covering[0].groupId)} doesn't include ${ACTION_LABELS[action]}`,
-        403,
-      );
-    }
-    return allowed;
   }
 
   /**

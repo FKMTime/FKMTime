@@ -27,7 +27,12 @@ import {
 } from "@/lib/attemptOutcome";
 import { AVAILABLE_PENALTIES, DNF_VALUE, DNS_VALUE } from "@/lib/constants";
 import { getAvailablePenalties } from "@/lib/events";
-import { Attempt, AttemptData, AttemptType } from "@/lib/interfaces";
+import {
+    Attempt,
+    AttemptData,
+    AttemptStatus,
+    AttemptType,
+} from "@/lib/interfaces";
 import {
     getAttemptOptions,
     getNextAttemptValue,
@@ -48,6 +53,14 @@ interface AttemptFormProps {
     submitError?: string;
     roundId: string;
     timeLimit?: TimeLimit;
+    /** Off for a user whose delegate access has no extras (SPEC-013) */
+    canGiveExtra?: boolean;
+    /**
+     * Off for a user whose delegate access can't reorder attempts: a saved
+     * attempt keeps its number, type and replacement (SPEC-013). Resolving an
+     * incident may still correct its number.
+     */
+    canReorder?: boolean;
 }
 
 const LABEL = "text-[13px] font-semibold text-muted-foreground";
@@ -81,6 +94,8 @@ const AttemptForm = ({
     submitError,
     roundId,
     timeLimit,
+    canGiveExtra = true,
+    canReorder = true,
 }: AttemptFormProps) => {
     const formRef = useRef<HTMLFormElement>(null);
     const { toast } = useToast();
@@ -129,10 +144,12 @@ const AttemptForm = ({
     const hasDetails = !!(judgeId || scramblerId || deviceId || comment);
     const [showDetails, setShowDetails] = useState(false);
 
+    const hasExtra = !!attempt && outcomeFromStatus(attempt.status) === "extra";
     // Incident states are kept, never offered for a new attempt
     const outcomeOptions: AttemptOutcome[] = [
-        "counts",
-        ...(isH2h ? [] : (["extra"] as const)),
+        // Counting again takes the extra back
+        ...(canReorder || !hasExtra ? (["counts"] as const) : []),
+        ...(!isH2h && (canGiveExtra || hasExtra) ? (["extra"] as const) : []),
         ...(attempt && outcomeFromStatus(attempt.status) === "open"
             ? (["open"] as const)
             : []),
@@ -143,6 +160,20 @@ const AttemptForm = ({
             ? (["voided"] as const)
             : []),
     ];
+    const pickableOptions = attemptOptions.filter(
+        (option) =>
+            !attempt ||
+            canReorder ||
+            (option.type === attempt.type &&
+                (option.attemptNumber === attempt.attemptNumber ||
+                    (attempt.status === AttemptStatus.UNRESOLVED &&
+                        outcome === "counts")))
+    );
+    // A number picked before the picker was locked again doesn't count
+    const pickedOption = pickableOptions.find((o) => o.value === attemptValue);
+    // Waiting for another extra would give one more
+    const canUnsetReplacement =
+        canGiveExtra || !hasExtra || !attempt?.replacedBy;
     const isTimeless = penalty === DNF_VALUE || penalty === DNS_VALUE;
     const isTimeOptional = outcome === "extra" || isTimeless;
     const otherPenalties = getAvailablePenalties(
@@ -167,8 +198,7 @@ const AttemptForm = ({
                   type: attempt?.type ?? AttemptType.STANDARD_ATTEMPT,
                   attemptNumber: attempt?.attemptNumber ?? 1,
               }
-            : (attemptOptions.find((o) => o.value === attemptValue) ??
-              attemptOptions[0]);
+            : (pickedOption ?? attempt ?? attemptOptions[0]);
         const data: AttemptData = {
             roundId,
             competitorId,
@@ -224,10 +254,14 @@ const AttemptForm = ({
                         <span className={LABEL}>Attempt</span>
                         <SegmentedControl
                             label="Attempt"
-                            value={attemptValue}
+                            value={
+                                pickedOption?.value ??
+                                pickableOptions[0]?.value ??
+                                ""
+                            }
                             onValueChange={setAttemptValue}
                             className="[&>button]:min-w-8 [&>button]:px-1.5 [&>button]:font-bold"
-                            options={attemptOptions.map((option) => ({
+                            options={pickableOptions.map((option) => ({
                                 value: option.value,
                                 label: option.value,
                                 ariaLabel: option.title,
@@ -315,7 +349,7 @@ const AttemptForm = ({
             <div
                 className={cn(
                     "flex flex-col gap-2",
-                    outcomeOptions.length === 1 && "hidden"
+                    outcomeOptions.length <= 1 && "hidden"
                 )}
             >
                 <span className={LABEL}>Outcome</span>
@@ -328,7 +362,7 @@ const AttemptForm = ({
                         label: OUTCOME_LABELS[o],
                     }))}
                 />
-                {outcome === "extra" && (
+                {outcome === "extra" && canReorder && (
                     <div className="flex flex-wrap items-center gap-2.5">
                         <span className="text-[13px] text-muted-foreground">
                             Replaced by
@@ -338,7 +372,9 @@ const AttemptForm = ({
                             value={replacedBy}
                             onValueChange={setReplacedBy}
                             options={[
-                                { value: "0", label: "Not yet" },
+                                ...(canUnsetReplacement
+                                    ? [{ value: "0", label: "Not yet" }]
+                                    : []),
                                 ...extraOptions.map((o) => ({
                                     value: String(o.attemptNumber),
                                     label: o.value,

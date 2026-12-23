@@ -7,7 +7,8 @@ import { isNotificationsSupported } from "./utils";
 
 /**
  * Delegate access for one group (SPEC-013): a delegate lets a user resolve
- * incidents of the group while it runs, plus the actions ticked here.
+ * incidents and edit attempts of the group while it runs, plus the actions
+ * ticked here. EDIT_ATTEMPT was a tick once, so older access may list it.
  */
 export type DelegateGrantPermission =
     | "GIVE_EXTRA"
@@ -32,11 +33,6 @@ export const PERMISSION_OPTIONS: PermissionOption[] = [
         value: "REORDER_ATTEMPTS",
         label: "Reorder attempts",
         byDefault: true,
-    },
-    {
-        value: "EDIT_ATTEMPT",
-        label: "Edit an attempt that isn't an incident",
-        byDefault: false,
     },
     { value: "DELETE_ATTEMPT", label: "Delete an attempt", byDefault: false },
     {

@@ -39,14 +39,12 @@ const formatTime = (iso: string) =>
 const isToday = (iso: string) =>
     new Date(iso).toDateString() === new Date().toDateString();
 
-/** What a grant allows besides resolving incidents, in words */
+/** What a grant allows, in words */
 const allowedLabel = (grant: DelegateGrant) => {
     const labels = PERMISSION_OPTIONS.filter((option) =>
         grant.permissions.includes(option.value)
     ).map((option) => option.label.toLowerCase());
-    return labels.length
-        ? `Resolve incidents, ${labels.join(", ")}`
-        : "Resolve incidents";
+    return ["Resolve incidents", "edit attempts", ...labels].join(", ");
 };
 
 const GrantActions = ({ grantId }: { grantId: string }) => {
@@ -98,7 +96,8 @@ const GrantRow = ({ grant }: { grant: DelegateGrant }) => {
     const handleEnd = () =>
         confirm({
             title: `End ${name}'s delegate access?`,
-            description: "They can't resolve incidents from now on.",
+            description:
+                "They can't resolve incidents or edit attempts from now on.",
             confirmLabel: "End access",
             onConfirm: async () => {
                 const status = await endDelegateGrant(grant.id);
@@ -190,8 +189,9 @@ const DelegateAccess = () => {
             )}
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <p className="text-sm text-muted-foreground">
-                    Let someone resolve the incidents of one group while it
-                    runs, from a running group or a room's next one.
+                    Let someone resolve the incidents and edit the attempts of
+                    one group while it runs, from a running group or a room's
+                    next one.
                 </p>
                 <Button
                     onClick={() => setIsGiving(true)}
