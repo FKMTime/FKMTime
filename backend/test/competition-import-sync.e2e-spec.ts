@@ -16,7 +16,11 @@ import {
 } from '../src/generated/prisma/client';
 import { found } from '../src/test-utils/found';
 import { createTestApp } from './helpers/app.helper';
-import { getGeneratedCompetition } from './helpers/dummy-wca.helper';
+import {
+  createDummyCompetition,
+  deleteDummyCompetition,
+  getGeneratedCompetition,
+} from './helpers/dummy-wca.helper';
 import { listenOnLoopback } from './helpers/loopback.helper';
 
 const REDIRECT_URI = 'http://localhost:5173/auth/login';
@@ -157,7 +161,7 @@ describe('Competition import & sync from WCA (e2e)', () => {
     const usersBefore = await db.user.count();
 
     const res = await request(server())
-      .get(`/competition/import/${IMPORTED_WCA_ID}`)
+      .post(`/competition/import/${IMPORTED_WCA_ID}`)
       .set('Authorization', `Bearer ${adminToken}`)
       .expect(400);
 
@@ -183,7 +187,7 @@ describe('Competition import & sync from WCA (e2e)', () => {
     it('imports the competition, its persons, staff assignments and rooms', async () => {
       const importedAfter = new Date();
       const res = await request(server())
-        .get(`/competition/import/${IMPORTED_WCA_ID}`)
+        .post(`/competition/import/${IMPORTED_WCA_ID}`)
         .set('Authorization', `Bearer ${adminToken}`)
         .expect(200);
 
@@ -251,7 +255,7 @@ describe('Competition import & sync from WCA (e2e)', () => {
       const syncedAfter = new Date();
 
       await request(server())
-        .get(`/competition/sync/${IMPORTED_WCA_ID}`)
+        .post(`/competition/sync/${IMPORTED_WCA_ID}`)
         .set('Authorization', `Bearer ${adminToken}`)
         .expect(200);
 
@@ -292,7 +296,7 @@ describe('Competition import & sync from WCA (e2e)', () => {
       });
 
       await request(server())
-        .get(`/competition/sync/${IMPORTED_WCA_ID}`)
+        .post(`/competition/sync/${IMPORTED_WCA_ID}`)
         .set('Authorization', `Bearer ${adminToken}`)
         .expect(200);
 
@@ -308,12 +312,48 @@ describe('Competition import & sync from WCA (e2e)', () => {
       expect(recreated.StaffActivity.every((a) => a.isAssigned)).toBe(true);
     });
 
-    it('returns 404 when syncing a competition the WCA does not know', async () => {
-      await request(server())
-        .get('/competition/sync/NoSuchCompetition2099')
-        .set('Authorization', `Bearer ${adminToken}`)
-        .expect(404);
+    it('refuses to sync any other competition and changes nothing', async () => {
+      const other = await createDummyCompetition('Other Sync Test Open');
+      const stored = async () => ({
+        competitions: await db.competition.findMany(),
+        persons: await db.person.findMany({ orderBy: { id: 'asc' } }),
+        staffActivities: await db.staffActivity.findMany({
+          orderBy: { id: 'asc' },
+        }),
+        rooms: await db.room.findMany({ orderBy: { id: 'asc' } }),
+      });
+      try {
+        const before = await stored();
+        // Both competitions number their people from 1
+        expect(
+          before.persons.some((person) =>
+            other.registrantIds.includes(found(person.registrantId, 'id')),
+          ),
+        ).toBe(true);
+
+        const res = await request(server())
+          .post(`/competition/sync/${other.id}`)
+          .set('Authorization', `Bearer ${adminToken}`)
+          .expect(400);
+
+        expect(res.body.message).toBe(
+          'Only the imported competition can be synced',
+        );
+        expect(await stored()).toEqual(before);
+      } finally {
+        await deleteDummyCompetition(other.id);
+      }
     });
+
+    it.each(['import', 'sync'])(
+      'does not %s when the address is only opened',
+      async (action) => {
+        await request(server())
+          .get(`/competition/${action}/${IMPORTED_WCA_ID}`)
+          .set('Authorization', `Bearer ${adminToken}`)
+          .expect(404);
+      },
+    );
   });
 
   describe('as a WCA delegate of the competition', () => {
@@ -334,7 +374,7 @@ describe('Competition import & sync from WCA (e2e)', () => {
       });
 
       await request(server())
-        .get(`/competition/sync/${IMPORTED_WCA_ID}`)
+        .post(`/competition/sync/${IMPORTED_WCA_ID}`)
         .set('Authorization', `Bearer ${delegateToken}`)
         .expect(200);
 
@@ -363,7 +403,7 @@ describe('Competition import & sync from WCA (e2e)', () => {
 
     it('returns 404 for a competition the WCA does not know', async () => {
       await request(server())
-        .get('/competition/import/NoSuchCompetition2099')
+        .post('/competition/import/NoSuchCompetition2099')
         .set('Authorization', `Bearer ${outsiderToken}`)
         .expect(404);
       expect(await db.competition.count()).toBe(0);
@@ -371,7 +411,7 @@ describe('Competition import & sync from WCA (e2e)', () => {
 
     it('refuses the import for someone who does not manage the competition', async () => {
       const res = await request(server())
-        .get(`/competition/import/${IMPORTED_WCA_ID}`)
+        .post(`/competition/import/${IMPORTED_WCA_ID}`)
         .set('Authorization', `Bearer ${outsiderToken}`)
         .expect(403);
 
@@ -475,7 +515,7 @@ describe('Competition import & sync from WCA (e2e)', () => {
           .get(AuthService)
           .generateAuthJwt({ userId: local.id, roles: local.roles });
         const res = await request(server())
-          .get(`/competition/import/${IMPORTED_WCA_ID}`)
+          .post(`/competition/import/${IMPORTED_WCA_ID}`)
           .set('Authorization', `Bearer ${token}`)
           .expect(403);
         expect(res.body.message).toBe(
@@ -497,7 +537,7 @@ describe('Competition import & sync from WCA (e2e)', () => {
       const { token, userInfo } = await loginWithWca(DELEGATE_CODE);
 
       await request(server())
-        .get(`/competition/import/${IMPORTED_WCA_ID}`)
+        .post(`/competition/import/${IMPORTED_WCA_ID}`)
         .set('Authorization', `Bearer ${token}`)
         .expect(200);
 
@@ -523,7 +563,7 @@ describe('Competition import & sync from WCA (e2e)', () => {
       tokenVersion: team.tokenVersion,
     });
     await request(server())
-      .get(`/competition/import/${IMPORTED_WCA_ID}`)
+      .post(`/competition/import/${IMPORTED_WCA_ID}`)
       .auth(token, { type: 'bearer' })
       .expect(200);
     const me = await request(server())

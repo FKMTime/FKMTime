@@ -91,8 +91,10 @@ export class CompetitionController {
     return await this.competitionService.getCompetitionSettings();
   }
 
+  // POST, as opening an address must never import or sync
+  @HttpCode(HttpStatus.OK)
   @UseGuards(AuthGuard('jwt'), OrganizerGuard)
-  @Get('import/:id')
+  @Post('import/:id')
   async importCompetition(
     @Param('id') id: string,
     @GetUser() user: JwtAuthDto,
@@ -100,8 +102,9 @@ export class CompetitionController {
     return await this.importService.importCompetition(id, user.userId);
   }
 
+  @HttpCode(HttpStatus.OK)
   @UseGuards(AuthGuard('jwt'), OrganizerGuard)
-  @Get('sync/:id')
+  @Post('sync/:id')
   async syncCompetition(@Param('id') id: string, @GetUser() user: JwtAuthDto) {
     return await this.syncService.updateWcif(id, user.userId);
   }

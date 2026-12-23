@@ -38,6 +38,25 @@ export const WEBSOCKET_URL = import.meta.env.VITE_DOCKERBUILD
       ? "/"
       : `${import.meta.env.VITE_BACKEND_ORIGIN || "http://localhost:5000"}/`;
 
+/** Whether the path has a "." or ".." segment */
+const hasDotSegment = (path: string) =>
+    path
+        .replace(/\p{Cc}/gu, "")
+        .trim()
+        .split(/[?#]/)[0]
+        .split(/[/\\]|%2f|%5c/i)
+        .some((segment) => /^(\.|%2e){1,2}$/i.test(segment));
+
+/** Sends a request to the backend; refuses paths with "." or ".." segments */
+const fetchFromBackend = (
+    path: string,
+    init: RequestInit
+): Promise<Response> =>
+    hasDotSegment(path)
+        ? // Such an id belongs to nothing, so pages treat it as not found
+          Promise.reject(new QueryError(404))
+        : fetch(`${BACKEND_ORIGIN}/${path}`, init);
+
 export const backendRequest = (
     path: string,
     method: string,
@@ -50,7 +69,7 @@ export const backendRequest = (
     if (token && useAuth) {
         headers.append("Authorization", `Bearer ${token}`);
     }
-    return fetch(`${BACKEND_ORIGIN}/${path}`, {
+    return fetchFromBackend(path, {
         method: method,
         headers: headers,
         redirect: "follow",
@@ -88,7 +107,7 @@ export const scramblingDeviceBackendRequest = (
     const headers = new Headers();
     headers.append("Content-Type", "application/json");
     headers.append("Authorization", `Token ${token}`);
-    return fetch(`${BACKEND_ORIGIN}/${path}`, {
+    return fetchFromBackend(path, {
         method: method,
         headers: headers,
         redirect: "follow",

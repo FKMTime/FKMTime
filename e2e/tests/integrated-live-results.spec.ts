@@ -168,7 +168,7 @@ test.beforeAll(async () => {
     );
     const api = await apiAs("admin");
     try {
-        const imported = await api.get(`competition/import/${competitionId}`);
+        const imported = await api.post(`competition/import/${competitionId}`);
         expect(imported.ok(), await imported.text()).toBeTruthy();
         // Connect as the competition's Delegate (the dummy WCA's code for them)
         const connected = await api.post(

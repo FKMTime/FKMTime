@@ -158,7 +158,7 @@ describe('Change log of import and sync (e2e)', () => {
     const streamBefore = await db.cloudUplink.findUnique({ where: { id: 1 } });
 
     await request(server())
-      .get(`/competition/import/${wcaId}`)
+      .post(`/competition/import/${wcaId}`)
       .set('Authorization', `Bearer ${adminToken}`)
       .expect(200);
 
@@ -221,7 +221,7 @@ describe('Change log of import and sync (e2e)', () => {
     const before = await lastSeq();
 
     await request(server())
-      .get(`/competition/sync/${wcaId}`)
+      .post(`/competition/sync/${wcaId}`)
       .set('Authorization', `Bearer ${adminToken}`)
       .expect(200);
 

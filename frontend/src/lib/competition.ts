@@ -44,7 +44,7 @@ export const competitionSettingsQuery = backendQuery<Competition>(
 export const importCompetition = async (id: string) => {
     const response = await backendRequest(
         `competition/import/${id}`,
-        "GET",
+        "POST",
         true
     );
     const data = await response.json();
@@ -57,7 +57,7 @@ export const importCompetition = async (id: string) => {
 export const syncCompetition = async (id: string) => {
     const response = await backendRequest(
         `competition/sync/${id}`,
-        "GET",
+        "POST",
         true
     );
     return response.status;

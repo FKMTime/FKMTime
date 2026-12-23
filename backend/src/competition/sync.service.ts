@@ -62,6 +62,18 @@ export class SyncService {
     });
     // The signed-in account was removed since its token was issued
     if (!user) throw new HttpException('User not found', 404);
+    // People, rooms and assignments below belong to the whole instance, so
+    // only the competition it holds may be synced into them
+    const imported = await this.prisma.competition.findFirst({
+      select: { wcaId: true },
+    });
+    if (!imported) throw new HttpException('Competition not found', 404);
+    if (imported.wcaId !== wcaId) {
+      throw new HttpException(
+        'Only the imported competition can be synced',
+        400,
+      );
+    }
     const wcifPublic = await this.wcaService.getWcif(wcaId, undefined, true);
     assertWcaCompetitionFound(wcifPublic.statusCode);
     // The private WCIF has registration status, the public one only the
