@@ -285,6 +285,23 @@ describe('Competition setup (e2e)', () => {
       );
     });
 
+    it('removes the CubingContests token when it is sent empty', async () => {
+      await asOrganizer(
+        request(server()).put(`/competition/settings/${competition.id}`),
+      )
+        .send({
+          scoretakingToken: 'e2e-new-scoretaking-token',
+          cubingContestsToken: '',
+          sendingResultsFrequency: 'NEVER',
+          shouldChangeGroupsAutomatically: true,
+          useFkmTimeDevices: false,
+        })
+        .expect(200);
+
+      const after = found(await db.competition.findFirst(), 'competition');
+      expect(after.cubingContestsToken).toBe('');
+    });
+
     it('keeps the token timestamp when the token does not change', async () => {
       const before = found(await db.competition.findFirst(), 'competition');
 
