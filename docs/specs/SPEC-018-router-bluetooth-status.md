@@ -69,6 +69,11 @@ and never retries, so auto setup does nothing until the connector restarts.
   later. This spec only adds `bluetooth`.
 - A warning on Home or anywhere but the Devices page. Auto setup is only
   started from there.
+- A `powered_off` state. An adapter BlueZ lists but that is powered off
+  (rfkill, or `Powered: false`) counts as `ok` and its scans fail. That
+  hasn't been seen on the router.
+- A warning while auto setup is off. Organisers spend most of setup on the
+  Devices page, and a warning about a feature they aren't using is noise.
 
 ## Design
 
@@ -215,13 +220,6 @@ nothing.
 
 ## Open questions
 
-- Show the warning before auto setup is switched on as well? The state is
-  already known then, and the organiser could power-cycle before starting.
-  The proposal is no, since organisers spend most of setup on the Devices
-  page and a warning about a feature they aren't using is noise.
-- An adapter that BlueZ lists but that is powered off (rfkill, or
-  `Powered: false`) is `ok` here and its scans fail. Is it worth a `powered_off`
-  state with its own text? It hasn't been seen on the router.
 - Should the connector try a software reset (`hciconfig hci0 reset`, or
   rebinding the UART driver) once before reporting `no_adapter`? Only a power
   cycle has been seen to work so far, so this spec leaves it out.
