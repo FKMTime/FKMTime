@@ -947,7 +947,7 @@ export class ResultFromDeviceService {
     attemptId: string,
     judgeCardId: string,
     locale: string,
-    tx?: Tx,
+    tx: Tx,
   ) {
     const judge = await this.personService.getPersonByCardId(judgeCardId, tx);
     if (!judge) {
@@ -959,18 +959,42 @@ export class ResultFromDeviceService {
         errorDetails: { key: 'judgeNotFound', cardId: judgeCardId },
       };
     }
-    await (tx?.db ?? this.prisma).attempt.update({
-      where: {
-        id: attemptId,
-      },
-      data: {
-        judge: {
-          connect: {
-            id: judge.id,
-          },
+    const { judgeId, result } = await tx.db.attempt.findUniqueOrThrow({
+      where: { id: attemptId },
+      select: {
+        judgeId: true,
+        result: {
+          select: { person: { select: { id: true, name: true } } },
         },
       },
     });
+    // By person, not by card: a linked phone has an id of its own
+    if (judge.id === result.person.id) {
+      return {
+        message: getTranslation('judgeIsCompetitor', locale),
+        shouldResetTime: false,
+        status: 400,
+        error: true,
+        errorDetails: {
+          key: 'judgeIsCompetitor',
+          competitorName: result.person.name,
+        },
+      };
+    }
+    // A resend after a lost reply names the same judge: nothing changes
+    if (judge.id !== judgeId) {
+      const updated = await tx.db.attempt.update({
+        where: { id: attemptId },
+        data: { judge: { connect: { id: judge.id } } },
+      });
+      await this.attemptEditLogService.log(
+        updated as AttemptSnapshot,
+        new Date(),
+        null,
+        'Judge scanned after the incident',
+        tx,
+      );
+    }
     return {
       message: getTranslation('attemptEnteredAfterIncident', locale),
       status: 200,
