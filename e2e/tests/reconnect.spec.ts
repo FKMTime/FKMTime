@@ -109,7 +109,7 @@ test.describe("after the socket reconnects", () => {
 const recordSockets = (page: Page) => {
     const sockets: { isClosed: boolean; sent: string[] }[] = [];
     page.on("websocket", (ws) => {
-        if (!ws.url().includes("socket.io")) return;
+        if (!new URL(ws.url()).pathname.endsWith("/socket.io/")) return;
         const socket = { isClosed: false, sent: [] as string[] };
         sockets.push(socket);
         ws.on("framesent", ({ payload }) => socket.sent.push(String(payload)));
