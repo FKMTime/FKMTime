@@ -1,5 +1,6 @@
 import { HttpException, Injectable } from '@nestjs/common';
 import * as bcrypt from 'bcrypt';
+import { requireImportedCompetition } from 'src/competition/importedCompetition';
 import { WcaService } from 'src/wca/wca.service';
 
 import { userDeletionChanges } from '../change-log/cascades';
@@ -57,15 +58,7 @@ export class UserService {
     // Until a competition is imported, anyone who signs in with the WCA gets
     // a role (see AuthService.loginWithWca), so accounts made then could
     // outlive the import. Accounts can only be added once the instance is set up.
-    const competition = await this.prisma.competition.findFirst({
-      select: { id: true },
-    });
-    if (!competition) {
-      throw new HttpException(
-        'Import the competition before adding users',
-        409,
-      );
-    }
+    await requireImportedCompetition(this.prisma, 'users');
     const filteredRoles = await this.getFilteredRoles(userId, data.roles);
     if (filteredRoles.length !== data.roles.length) {
       throw new HttpException(

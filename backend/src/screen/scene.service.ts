@@ -3,6 +3,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { requireImportedCompetition } from 'src/competition/importedCompetition';
 import { DbService } from 'src/db/db.service';
 import { Activity, Competition as Wcif } from 'wcif-helpers';
 
@@ -99,20 +100,23 @@ export class SceneService {
   ) {}
 
   async list(): Promise<ScenesList> {
+    const competition = await this.prisma.competition.findFirst({
+      select: { activeSceneId: true },
+    });
+    // Like the saved messages, the first scene comes with the competition
+    if (!competition) return { scenes: [], activeSceneId: null };
     await this.ensureDefault();
-    const [scenes, competition] = await Promise.all([
-      this.prisma.scene.findMany({
-        orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
-      }),
-      this.prisma.competition.findFirst({ select: { activeSceneId: true } }),
-    ]);
+    const scenes = await this.prisma.scene.findMany({
+      orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
+    });
     return {
       scenes: scenes.map(toView),
-      activeSceneId: competition?.activeSceneId ?? null,
+      activeSceneId: competition.activeSceneId,
     };
   }
 
   async create(dto: CreateSceneDto) {
+    await requireImportedCompetition(this.prisma, 'scenes');
     const data = await this.parse(dto);
     const last = await this.prisma.scene.aggregate({
       _max: { sortOrder: true },

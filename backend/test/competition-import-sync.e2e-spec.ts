@@ -400,6 +400,68 @@ describe('Competition import & sync from WCA (e2e)', () => {
       ).toBeNull();
     });
 
+    it('refuses to add screens before the import', async () => {
+      const res = await request(server())
+        .post('/screens')
+        .set('Authorization', `Bearer ${outsiderToken}`)
+        .send({ code: 'ABCD', name: 'Stage' })
+        .expect(409);
+      expect(res.body.message).toBe(
+        'Import the competition before adding screens',
+      );
+    });
+
+    it.each([
+      {
+        what: 'announcements',
+        path: '/announcements',
+        body: { title: 'Lunch break', seconds: 60 },
+        stored: () => db.announcement.count(),
+      },
+      {
+        what: 'saved messages',
+        path: '/announcements/presets',
+        body: { title: 'Lunch break' },
+        stored: () => db.announcementPreset.count(),
+      },
+      {
+        what: 'scenes',
+        path: '/scenes',
+        body: { name: 'Awards', programs: {}, otherScreens: null },
+        stored: () => db.scene.count(),
+      },
+      {
+        what: 'unofficial events',
+        path: '/events',
+        body: { eventId: 'mirror', rounds: [] },
+        stored: () => db.unofficialEvent.count(),
+      },
+    ])(
+      'refuses to add $what before the import',
+      async ({ what, path, body, stored }) => {
+        const before = await stored();
+        const res = await request(server())
+          .post(path)
+          .set('Authorization', `Bearer ${outsiderToken}`)
+          .send(body)
+          .expect(409);
+        expect(res.body.message).toBe(
+          `Import the competition before adding ${what}`,
+        );
+        expect(await stored()).toBe(before);
+      },
+    );
+
+    it('lists no scenes before the import, and adds none', async () => {
+      const before = await db.scene.count();
+      const res = await request(server())
+        .get('/scenes')
+        .set('Authorization', `Bearer ${outsiderToken}`)
+        .expect(200);
+      expect(res.body).toEqual({ scenes: [], activeSceneId: null });
+      expect(await db.scene.count()).toBe(before);
+    });
+
     it('refuses an import by a local account that is not an admin', async () => {
       const local = await db.user.create({
         data: {

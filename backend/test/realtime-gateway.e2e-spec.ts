@@ -98,6 +98,16 @@ describe('socket.io gateways (e2e)', () => {
     await waitForRoomMembership(gateway, 'live-solving', socket, false);
   };
 
+  /** The rounds' results and head-to-head rooms the server has the socket in */
+  const publicRoundRooms = async (socket: Socket) => {
+    const connected = await gateway.server.fetchSockets();
+    const { rooms } = found(
+      connected.find((s) => s.id === socket.id),
+      'socket',
+    );
+    return [...rooms].filter((room) => /^(results|h2h)-/.test(room));
+  };
+
   beforeAll(async () => {
     ({ app, db, adminToken } = await createTestApp());
     url = await listenOnRandomPort(app);
@@ -154,6 +164,62 @@ describe('socket.io gateways (e2e)', () => {
       });
       socket.emit('leaveResults', { roundId: '333-r1' });
       await waitForRoomMembership(gateway, 'results-333-r1', socket, false);
+    });
+
+    it.each([
+      ['a number', 3331],
+      ['nothing', undefined],
+      ['a list', ['333-r1']],
+      ['text that is not a round', 'not a round'],
+      ['a round id that is too long', `${'a'.repeat(38)}-r1`],
+    ])('ignores %s in place of a round id', async (_, roundId) => {
+      const socket = await connect();
+
+      socket.emit('joinResults', { roundId });
+      socket.emit('joinH2h', { roundId });
+      await flush(socket);
+
+      expect(await publicRoundRooms(socket)).toEqual([]);
+    });
+
+    it('follows at most 20 rounds at once, results and head-to-head together', async () => {
+      const socket = await connect();
+      for (let round = 1; round <= 10; round++) {
+        // Asking twice takes one place
+        socket.emit('joinResults', { roundId: `333-r${round}` });
+        socket.emit('joinResults', { roundId: `333-r${round}` });
+        socket.emit('joinH2h', { roundId: `333-r${round}` });
+      }
+      socket.emit('joinResults', { roundId: '222-r1' });
+      socket.emit('joinH2h', { roundId: '222-r1' });
+      await flush(socket);
+
+      expect(await publicRoundRooms(socket)).toHaveLength(20);
+      expect(await publicRoundRooms(socket)).not.toContain('results-222-r1');
+      expect(await publicRoundRooms(socket)).not.toContain('h2h-222-r1');
+
+      // Leaving one makes room for another, whose events arrive
+      socket.emit('leaveH2h', { roundId: '333-r1' });
+      await joinRoom(gateway, socket, 'joinResults', 'results-222-r1', {
+        roundId: '222-r1',
+      });
+      const entered = waitForEvent(socket, 'resultEntered');
+      gateway.handleResultEntered('222-r1');
+      await entered;
+    });
+
+    it('counts none of the other rooms of a signed-in user', async () => {
+      const socket = await connect(adminTokenRef());
+      for (let i = 0; i < 25; i++)
+        socket.emit('joinCardAssign', { deviceId: `device-${i}` });
+      await joinRoom(gateway, socket, 'joinH2h', 'h2h-333-r1', {
+        roundId: '333-r1',
+      });
+      for (let round = 1; round <= 25; round++)
+        socket.emit('joinResults', { roundId: `333-r${round}` });
+      await joinRoom(gateway, socket, 'joinDevices', 'device');
+
+      expect(await publicRoundRooms(socket)).toHaveLength(20);
     });
 
     it('joins live solving and gets the current stations right away', async () => {

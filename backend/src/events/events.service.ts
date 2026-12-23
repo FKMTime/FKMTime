@@ -1,5 +1,6 @@
 import { HttpException, Injectable } from '@nestjs/common';
 import { logChanges } from 'src/change-log/changeLog';
+import { requireImportedCompetition } from 'src/competition/importedCompetition';
 import { SyncService } from 'src/competition/sync.service';
 import { DbService, runInTransaction } from 'src/db/db.service';
 
@@ -33,6 +34,7 @@ export class EventsService {
         400,
       );
     }
+    await requireImportedCompetition(this.prisma, 'unofficial events');
     const existingEvent = await this.prisma.unofficialEvent.findFirst({
       where: { eventId: eventId },
     });

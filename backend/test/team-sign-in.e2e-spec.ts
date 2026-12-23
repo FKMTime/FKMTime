@@ -1,12 +1,15 @@
 import { createHash, generateKeyPairSync, sign } from 'node:crypto';
 
 import { INestApplication } from '@nestjs/common';
+import { NestExpressApplication } from '@nestjs/platform-express';
 import { AppGateway } from 'src/app.gateway';
 import { AuthService } from 'src/auth/auth.service';
 import { SocketSessionSweepService } from 'src/auth/socketSessionSweep.service';
+import { TeamSignInService } from 'src/auth/teamSignIn.service';
 import { DbService } from 'src/db/db.service';
 import { Role } from 'src/generated/prisma/client';
 import { serverLogsRoom } from 'src/logging/serverLog.gateway';
+import { trustNginxProxy } from 'src/trust-proxy';
 import * as request from 'supertest';
 
 import { createTestApp } from './helpers/app.helper';
@@ -30,12 +33,15 @@ describe('FKMTime team sign-in (SPEC-023)', () => {
   let adminToken: string;
   let url: string;
   let cloud: FakeCloud;
+  // Each address may start and finish only so many sign-ins a minute
+  let address = '192.0.2.1';
   const server = () => app.getHttpServer();
   const me = (token: string) =>
     request(server()).get('/auth/me').auth(token, { type: 'bearer' });
 
   beforeAll(async () => {
     ({ app, db, adminToken } = await createTestApp());
+    trustNginxProxy(app as NestExpressApplication);
     url = await listenOnRandomPort(app);
     cloud = await FakeCloud.start();
     cloud.teamKey = {
@@ -61,6 +67,7 @@ describe('FKMTime team sign-in (SPEC-023)', () => {
     const { body } = await request(server())
       .post('/auth/team/start')
       .set('Origin', origin)
+      .set('X-Forwarded-For', address)
       .expect(200);
     const params = new URL(body.url).searchParams;
     expect(params.get('scope')).toBe('openid profile email');
@@ -103,7 +110,11 @@ describe('FKMTime team sign-in (SPEC-023)', () => {
     return { code: 'issued', state: params.get('state'), proof: body.proof };
   }
   const finish = (data: object) =>
-    request(server()).post('/auth/team/login').set('Origin', origin).send(data);
+    request(server())
+      .post('/auth/team/login')
+      .set('Origin', origin)
+      .set('X-Forwarded-For', address)
+      .send(data);
 
   it('hides team sign-in without configuration and never accepts a venue token', async () => {
     FakeCloud.unconfigure();
@@ -145,6 +156,23 @@ describe('FKMTime team sign-in (SPEC-023)', () => {
     const older = await start();
     await start(); // the provider now expects the second challenge
     await finish(older).expect(403);
+  });
+
+  it('drops only the oldest of 500 waiting sign-ins for a new one', async () => {
+    address = '192.0.2.2';
+    const oldest = await start();
+    const second = await start();
+    const answerSecond = cloud.teamToken;
+    // Straight from the service: the route limits how many one address starts
+    const team = app.get(TeamSignInService);
+    for (let i = 0; i < 498; i++) await team.start(origin);
+
+    const newest = await start();
+    await finish(newest).expect(200);
+    await finish(oldest).expect(400);
+    cloud.teamToken = answerSecond;
+    await finish(second).expect(200);
+    address = '192.0.2.1';
   });
 
   it('isolates WCA roles, protects credentials and ends HTTP and socket access', async () => {

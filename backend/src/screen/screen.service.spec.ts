@@ -1,4 +1,4 @@
-import { NotFoundException } from '@nestjs/common';
+import { ConflictException, NotFoundException } from '@nestjs/common';
 import { DbService } from 'src/db/db.service';
 
 import {
@@ -8,7 +8,10 @@ import {
 } from './screen.service';
 
 describe('ScreenService pairing codes', () => {
-  const service = () => new ScreenService({} as DbService);
+  const service = (competition: { id: string } | null = { id: 'c1' }) =>
+    new ScreenService({
+      competition: { findFirst: async () => competition },
+    } as unknown as DbService);
 
   it('gives each waiting screen its own code from letters nobody mixes up', () => {
     const screens = service();
@@ -36,6 +39,16 @@ describe('ScreenService pairing codes', () => {
     await expect(
       screens.add({ code, name: 'Stage' }, now + PAIRING_CODE_MS),
     ).rejects.toThrow(NotFoundException);
+  });
+
+  it('adds no screen before the competition is imported', async () => {
+    const screens = service(null);
+    const { code } = screens.requestCode('s1');
+    await expect(screens.add({ code, name: 'Stage' })).rejects.toThrow(
+      ConflictException,
+    );
+    // The code still works once the import is done
+    expect(screens.waiting().map((w) => w.code)).toEqual([code]);
   });
 
   it('forgets the code of a screen that went away', async () => {
