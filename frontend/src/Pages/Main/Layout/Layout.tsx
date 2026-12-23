@@ -231,7 +231,9 @@ const Layout = () => {
     });
 
     useEffect(() => {
+        let isUnmounted = false;
         isUserLoggedIn().then((isLoggedIn) => {
+            if (isUnmounted) return;
             if (isLoggedIn) {
                 socket.auth = { token: getToken() };
                 socket.connect();
@@ -240,6 +242,13 @@ const Layout = () => {
                 window.location.reload();
             }
         });
+        // The server knows a connection by the token it was opened with, so
+        // it ends with the panel: whoever signs in next opens their own
+        return () => {
+            isUnmounted = true;
+            socket.disconnect();
+            socket.auth = {};
+        };
     }, [navigate]);
 
     useEffect(() => {

@@ -79,6 +79,14 @@ describe("useCompetitionSocketEvents", () => {
         expect(socket.listenerCount("groupShouldBeChanged")).toBe(0);
     });
 
+    it("sends no leave once the connection is closed", () => {
+        const { unmount } = render("user-1");
+        socket.connected = false;
+        unmount();
+
+        expect(emitted()).toEqual(["joinIncidents", "joinCompetition"]);
+    });
+
     it("passes events to the latest handlers", () => {
         const first = vi.fn();
         const latest = vi.fn();

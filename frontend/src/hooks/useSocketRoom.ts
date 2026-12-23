@@ -67,6 +67,9 @@ export const useSocketRoom = (
                 return;
             }
             members.delete(key);
+            // A closed connection is in no room, and a buffered leave would
+            // reach the next connection and race with its join
+            if (!socket.connected) return;
             if (roomParams === undefined) socket.emit(`leave${room}`);
             else socket.emit(`leave${room}`, roomParams);
         };
