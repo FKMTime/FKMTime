@@ -330,11 +330,6 @@ describe('Round flow: from check-in to submitted results (e2e)', () => {
         type: AttemptType.EXTRA_ATTEMPT,
       })
       .expect(201);
-    await request(server())
-      .put(`/attempt/${incident.id}/replacement`)
-      .set(auth('DELEGATE'))
-      .send({ replacedByExtraNumber: 1 })
-      .expect(200);
 
     const incidents = await request(server())
       .get(`/incident/round/${ROUND_ID}`)

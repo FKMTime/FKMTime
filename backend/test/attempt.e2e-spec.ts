@@ -299,131 +299,113 @@ describe('AttemptController (e2e)', () => {
     });
   });
 
-  describe('PUT /attempt/swap', () => {
-    it('swaps two attempts', async () => {
-      await request(app.getHttpServer())
-        .put('/attempt/swap')
+  describe('PUT /attempt/arrangement', () => {
+    const arrange = (body: object) =>
+      request(app.getHttpServer())
+        .put('/attempt/arrangement')
         .set('Authorization', `Bearer ${adminToken}`)
-        .send({
-          firstAttemptId: attemptId,
-          secondAttemptId,
-        })
-        .expect(200);
+        .send({ resultId, ...body });
+    const stored = (id: string) =>
+      db.attempt.findUniqueOrThrow({ where: { id } });
 
-      const first = found(
-        await db.attempt.findUnique({ where: { id: attemptId } }),
-        'first attempt',
-      );
-      const second = found(
-        await db.attempt.findUnique({ where: { id: secondAttemptId } }),
-        'second attempt',
-      );
-      expect(first.attemptNumber).toBe(2);
-      expect(second.attemptNumber).toBe(1);
+    it('swaps two attempts and puts them back', async () => {
+      await arrange({
+        attempts: [{ chain: [secondAttemptId] }, { chain: [attemptId] }],
+        notCounted: [],
+      }).expect(200);
+      expect((await stored(secondAttemptId)).attemptNumber).toBe(1);
+      expect((await stored(attemptId)).attemptNumber).toBe(2);
 
-      // Swap back
-      await db.attempt.update({
-        where: { id: attemptId },
-        data: { attemptNumber: 1 },
+      await arrange({
+        attempts: [{ chain: [attemptId] }, { chain: [secondAttemptId] }],
+        notCounted: [],
+      }).expect(200);
+      expect((await stored(attemptId)).attemptNumber).toBe(1);
+      expect((await stored(secondAttemptId)).attemptNumber).toBe(2);
+    });
+
+    it('sets and clears the extra that replaces an attempt', async () => {
+      const extra = await db.attempt.create({
+        data: {
+          resultId: found(resultId, 'result id'),
+          attemptNumber: 1,
+          value: 900,
+          penalty: 0,
+          status: AttemptStatus.STANDARD,
+          type: AttemptType.EXTRA_ATTEMPT,
+          solvedAt: new Date(),
+        },
       });
-      await db.attempt.update({
-        where: { id: secondAttemptId },
-        data: { attemptNumber: 2 },
+
+      await arrange({
+        attempts: [
+          { chain: [attemptId, extra.id] },
+          { chain: [secondAttemptId] },
+        ],
+        notCounted: [],
+      }).expect(200);
+      expect(await stored(attemptId)).toMatchObject({
+        status: AttemptStatus.EXTRA_GIVEN,
+        replacedBy: 1,
       });
+
+      await arrange({
+        attempts: [{ chain: [attemptId] }, { chain: [secondAttemptId] }],
+        notCounted: [extra.id],
+      }).expect(200);
+      expect(await stored(attemptId)).toMatchObject({
+        status: AttemptStatus.STANDARD,
+        replacedBy: null,
+      });
+
+      await db.attempt.delete({ where: { id: extra.id } });
+    });
+
+    it('refuses attempts of another result', async () => {
+      const person = found(
+        await db.person.findFirst({
+          where: { canCompete: true, results: { none: { roundId: ROUND_ID } } },
+        }),
+        'person with no result in the round',
+      );
+      const other = await db.result.create({
+        data: {
+          personId: person.id,
+          eventId: '333',
+          roundId: ROUND_ID,
+          attempts: {
+            create: {
+              attemptNumber: 3,
+              value: 1200,
+              penalty: 0,
+              status: AttemptStatus.STANDARD,
+              type: AttemptType.STANDARD_ATTEMPT,
+              solvedAt: new Date(),
+            },
+          },
+        },
+        include: { attempts: true },
+      });
+      try {
+        await arrange({
+          attempts: [
+            { chain: [other.attempts[0].id] },
+            { chain: [secondAttemptId] },
+          ],
+          notCounted: [],
+        }).expect(409);
+        expect((await stored(other.attempts[0].id)).attemptNumber).toBe(3);
+        expect((await stored(secondAttemptId)).attemptNumber).toBe(2);
+      } finally {
+        await db.result.delete({ where: { id: other.id } });
+      }
     });
 
     it('returns 401 when not authenticated', async () => {
       await request(app.getHttpServer())
-        .put('/attempt/swap')
-        .send({ firstAttemptId: attemptId, secondAttemptId })
+        .put('/attempt/arrangement')
+        .send({ resultId, attempts: [], notCounted: [] })
         .expect(401);
-    });
-  });
-
-  describe('PUT /attempt/reorder', () => {
-    it('rejects more attempts than a result can have', async () => {
-      await request(app.getHttpServer())
-        .put('/attempt/reorder')
-        .set('Authorization', `Bearer ${adminToken}`)
-        .send({
-          attemptIds: Array.from({ length: 101 }, () => attemptId),
-          resultId,
-        })
-        .expect(400);
-    });
-
-    it('reorders attempts', async () => {
-      await request(app.getHttpServer())
-        .put('/attempt/reorder')
-        .set('Authorization', `Bearer ${adminToken}`)
-        .send({
-          attemptIds: [secondAttemptId, attemptId],
-          resultId,
-        })
-        .expect(200);
-
-      const first = found(
-        await db.attempt.findUnique({ where: { id: secondAttemptId } }),
-        'second attempt',
-      );
-      const second = found(
-        await db.attempt.findUnique({ where: { id: attemptId } }),
-        'first attempt',
-      );
-      expect(first.attemptNumber).toBe(1);
-      expect(second.attemptNumber).toBe(2);
-
-      // Restore order
-      await db.attempt.update({
-        where: { id: attemptId },
-        data: { attemptNumber: 1 },
-      });
-      await db.attempt.update({
-        where: { id: secondAttemptId },
-        data: { attemptNumber: 2 },
-      });
-    });
-  });
-
-  describe('PUT /attempt/:id/replacement', () => {
-    it('sets replacement extra number on attempt', async () => {
-      // First mark attempt as EXTRA_GIVEN so it can have a replacement
-      await db.attempt.update({
-        where: { id: attemptId },
-        data: { status: AttemptStatus.EXTRA_GIVEN },
-      });
-
-      await request(app.getHttpServer())
-        .put(`/attempt/${attemptId}/replacement`)
-        .set('Authorization', `Bearer ${adminToken}`)
-        .send({ replacedByExtraNumber: 1 })
-        .expect(200);
-
-      const updated = found(
-        await db.attempt.findUnique({ where: { id: attemptId } }),
-        'attempt',
-      );
-      expect(updated.replacedBy).toBe(1);
-    });
-
-    it('clears replacement', async () => {
-      await request(app.getHttpServer())
-        .put(`/attempt/${attemptId}/replacement`)
-        .set('Authorization', `Bearer ${adminToken}`)
-        .send({ replacedByExtraNumber: null })
-        .expect(200);
-
-      const updated = found(
-        await db.attempt.findUnique({ where: { id: attemptId } }),
-        'attempt',
-      );
-      expect(updated.replacedBy).toBeNull();
-
-      // Restore status
-      await db.attempt.update({
-        where: { id: attemptId },
-        data: { status: AttemptStatus.STANDARD },
-      });
     });
   });
 

@@ -33,17 +33,6 @@ export const getIncidentById = async (
     return await response.json();
 };
 
-export const swapAttempts = async (
-    firstAttemptId: string,
-    secondAttemptId: string
-) => {
-    const response = await backendRequest("attempt/swap", "PUT", true, {
-        firstAttemptId,
-        secondAttemptId,
-    });
-    return response.status;
-};
-
 export const updateAttempt = async (
     data: UpdateAttemptData,
     isNoteworthy?: boolean,
@@ -70,30 +59,6 @@ export const getRecentAttemptsByRoundId = async (roundId: string) => {
         true
     );
     return await response.json();
-};
-
-export const reorderAttempts = async (
-    attemptIds: string[],
-    resultId: string
-): Promise<number> => {
-    const response = await backendRequest("attempt/reorder", "PUT", true, {
-        attemptIds,
-        resultId,
-    });
-    return response.status;
-};
-
-export const setAttemptReplacement = async (
-    id: string,
-    replacedByExtraNumber: number | null
-): Promise<number> => {
-    const response = await backendRequest(
-        `attempt/${id}/replacement`,
-        "PUT",
-        true,
-        { replacedByExtraNumber }
-    );
-    return response.status;
 };
 
 export interface ExtraGrantState {
