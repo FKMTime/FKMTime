@@ -1042,12 +1042,22 @@ export class AttemptService {
    * Undo a DNF ruling: the attempts get their own penalty back, and remaining
    * attempts it recorded are removed so the competitor can do them
    */
-  async restoreDnfAttempts(resultId: string, userId: string) {
+  async restoreDnfAttempts(
+    resultId: string,
+    userId: string,
+    { mayBringBackLaterRounds = true } = {},
+  ) {
     const result = await this.getResultForExtras(resultId);
     const { attempts: ruled, removedResults } =
       await this.getDnfRuling(resultId);
     if (!ruled.length && !removedResults.length) {
       throw new HttpException('No attempts were ruled DNF', 400);
+    }
+    if (removedResults.length && !mayBringBackLaterRounds) {
+      throw new HttpException(
+        'Only delegates can bring back results in later rounds',
+        403,
+      );
     }
     const toRestore = ruled.filter((attempt) => !attempt.addedByRuling);
     const toRemove = ruled.filter((attempt) => attempt.addedByRuling);

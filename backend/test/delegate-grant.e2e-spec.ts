@@ -104,6 +104,17 @@ describe('Delegate access for one group (e2e)', () => {
         type: AttemptType.STANDARD_ATTEMPT,
         deviceId: device.id,
         solvedAt: new Date(),
+        editLogs: {
+          create: {
+            editedAt: new Date(),
+            comment: 'Entered on a station',
+            value: 1234,
+            penalty: 0,
+            status,
+            type: AttemptType.STANDARD_ATTEMPT,
+            attemptNumber,
+          },
+        },
       },
     });
   };
@@ -470,6 +481,48 @@ describe('Delegate access for one group (e2e)', () => {
           where: { userId: helper.id, endedAt: null },
         }),
       ).toBe(1);
+    });
+
+    it('undoes a ruling in its own round', async () => {
+      const res = await request(server())
+        .post('/attempt/restore-dnf')
+        .set(auth(helper.token))
+        .send({ resultId: walkInIncident.resultId })
+        .expect(200);
+      expect(res.body).toEqual({ restored: 1, removed: 0, broughtBack: 0 });
+    });
+
+    it('leaves a ruling that removed later rounds to delegates', async () => {
+      const nextRound = await db.result.create({
+        data: { personId: walkIn.id, roundId: '333-r2', eventId: '333' },
+      });
+      const ruled = await db.attempt.findFirstOrThrow({
+        where: { resultId: walkInIncident.resultId, attemptNumber: 2 },
+      });
+      await request(server())
+        .post('/attempt/dnf')
+        .set(auth(delegate.token))
+        .send({ attemptIds: [ruled.id], removeLaterRounds: true })
+        .expect(200);
+      const restore = (token: string) =>
+        request(server())
+          .post('/attempt/restore-dnf')
+          .set(auth(token))
+          .send({ resultId: walkInIncident.resultId });
+
+      const refused = await restore(helper.token).expect(403);
+      expect(refused.body.message).toBe(
+        'Only delegates can bring back results in later rounds',
+      );
+      expect(
+        await db.attempt.findUniqueOrThrow({ where: { id: ruled.id } }),
+      ).toMatchObject({ penalty: -1 });
+      expect(
+        await db.result.findUniqueOrThrow({ where: { id: nextRound.id } }),
+      ).toMatchObject({ removedByRulingOfId: walkInIncident.resultId });
+
+      const restored = await restore(delegate.token).expect(200);
+      expect(restored.body).toMatchObject({ restored: 1, broughtBack: 1 });
     });
   });
 

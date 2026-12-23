@@ -316,6 +316,8 @@ export class AttemptController {
     const restored = await this.attemptService.restoreDnfAttempts(
       data.resultId,
       user.userId,
+      // Later rounds are outside any delegate access (SPEC-013)
+      { mayBringBackLaterRounds: grant === null },
     );
     await this.delegateGrants.record(grant, target, {
       kind: DNF_ALL,
