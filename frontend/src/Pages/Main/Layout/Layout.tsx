@@ -13,6 +13,7 @@ import { useDelegateAccessSocket } from "@/hooks/useDelegateAccessSocket";
 import { useDocumentTitle } from "@/hooks/useDocumentTitle";
 import { useNavItems } from "@/hooks/useNavItems";
 import { useRefetchOnReconnect } from "@/hooks/useRefetchOnReconnect";
+import { useScrollToTop } from "@/hooks/useScrollToTop";
 import { useToast } from "@/hooks/useToast";
 import { useWaitingDevicesCount } from "@/hooks/useWaitingDevicesCount";
 import { activityCodeToName } from "@/lib/activities";
@@ -289,6 +290,7 @@ interface AppShellProps {
 }
 
 const AppShell = ({ competition, unresolvedIncidentsCount }: AppShellProps) => {
+    useScrollToTop();
     const { items, activeItem, pathname } = useNavItems();
     const firstRound = competition.wcif.events[0]?.rounds[0]?.id;
     useEffect(() => prefetchMainTabs(items, firstRound), [items, firstRound]);

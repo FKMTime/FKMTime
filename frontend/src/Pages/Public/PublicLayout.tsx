@@ -9,6 +9,7 @@ import { StatusDot } from "@/Components/shared/StatusBadge";
 import { useDocumentTitle } from "@/hooks/useDocumentTitle";
 import { useLiveQuery } from "@/hooks/useLiveQuery";
 import { useRefetchOnReconnect } from "@/hooks/useRefetchOnReconnect";
+import { useScrollToTop } from "@/hooks/useScrollToTop";
 import { useTvSocket } from "@/hooks/useTvSocket";
 import { competitionAtom } from "@/lib/atoms";
 import { getPublicCompetitionInfo, publicRoomsQuery } from "@/lib/competition";
@@ -50,6 +51,7 @@ const PublicLayout = () => {
         [rooms]
     );
     useRefetchOnReconnect();
+    useScrollToTop();
     const isResults = isPublicResultsPath(location.pathname);
     const h2hRoundIds = useMemo(
         () => getH2hRoundIds(competition?.wcif),

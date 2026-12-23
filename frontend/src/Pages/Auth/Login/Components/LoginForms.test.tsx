@@ -7,6 +7,7 @@ import SignInForm from "./SignInForm";
 
 const signInProps = {
     error: "",
+    isWrongCredentials: false,
     isLoading: false,
     showScramblingDevice: false,
     onSubmit: vi.fn(),
@@ -38,6 +39,25 @@ describe("SignInForm", () => {
         expect(
             screen.getByRole("button", { name: "Scrambling device" })
         ).toBeTruthy();
+    });
+
+    it("marks the fields only when what was typed is wrong", () => {
+        const invalid = () =>
+            ["Username", "Password"].map((label) =>
+                screen.getByLabelText(label).getAttribute("aria-invalid")
+            );
+        const { rerender } = render(
+            <SignInForm {...signInProps} error="The WCA is down" />
+        );
+        expect(invalid()).toEqual(["false", "false"]);
+        rerender(
+            <SignInForm
+                {...signInProps}
+                error="Wrong username or password"
+                isWrongCredentials
+            />
+        );
+        expect(invalid()).toEqual(["true", "true"]);
     });
 
     it("shows the error inline", () => {
