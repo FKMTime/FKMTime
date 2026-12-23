@@ -83,6 +83,25 @@ describe('Account settings & quick actions (e2e)', () => {
       ).toBe(newUsername);
     });
 
+    it('refuses a username for an account with a WCA ID', async () => {
+      const wcaUser = await createUserWithRoles(app, db, `wca-${SUFFIX}`, [
+        Role.STAFF,
+      ]);
+      await db.user.update({
+        where: { id: wcaUser.id },
+        data: { wcaUserId: 990_000_301 },
+      });
+
+      await as(wcaUser, request(server()).put('/settings'))
+        .send({ username: `${SETUP_USER_PREFIX}wca-renamed-${SUFFIX}` })
+        .expect(400);
+
+      expect(
+        found(await db.user.findUnique({ where: { id: wcaUser.id } }), 'user')
+          .username,
+      ).toBe(wcaUser.username);
+    });
+
     it('rejects an empty username', async () => {
       await as(staff, request(server()).put('/settings'))
         .send({ username: '' })

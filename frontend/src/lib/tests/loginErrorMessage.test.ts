@@ -16,9 +16,9 @@ describe("loginErrorMessage", () => {
     });
 
     it("shows the backend's reason for other refusals", () => {
-        expect(loginErrorMessage(403, "Already logged in with WCA")).toBe(
-            "Already logged in with WCA"
-        );
+        expect(
+            loginErrorMessage(400, "The WCA did not accept the sign-in")
+        ).toBe("The WCA did not accept the sign-in");
     });
 
     it("falls back to a generic message", () => {

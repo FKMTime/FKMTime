@@ -10,6 +10,7 @@ import { sha512 } from 'js-sha512';
 
 import { DbService } from '../db/db.service';
 import { Role } from '../generated/prisma/client';
+import { assertNotWcaAccount } from '../user/wcaAccount';
 import { WcaService } from '../wca/wca.service';
 import { JwtAuthDto } from './dto/jwt-auth.dto';
 import { LoginDto } from './dto/login.dto';
@@ -28,18 +29,14 @@ export class AuthService {
       where: { username: dto.username, teamIdentity: null },
     });
 
-    if (!user || (user.wcaUserId != null && !user.roles.length)) {
+    // An account with a WCA user ID signs in with the WCA only
+    if (!user || user.wcaUserId !== null) {
       throw new HttpException('Wrong credentials!', HttpStatus.UNAUTHORIZED);
-    }
-
-    if (user.wcaAccessToken) {
-      throw new HttpException('Already logged in with WCA', 403);
     }
 
     await this.removeDuplicatedRoles(user.id);
 
     // Verify password; migrate legacy sha512 hashes to bcrypt on first successful login.
-    // An account made through WCA sign-in has no password to match
     const { password } = user;
     const isBcrypt = password?.startsWith('$2');
     const passwordValid =
@@ -296,6 +293,7 @@ export class AuthService {
     if (!user) {
       throw new UnauthorizedException();
     }
+    assertNotWcaAccount(user);
     const { password } = user;
     const isBcrypt = password?.startsWith('$2');
     const oldValid =

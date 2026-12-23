@@ -123,6 +123,35 @@ describe('AuthService', () => {
     });
   });
 
+  describe('login', () => {
+    const signIn = async (user: object) => {
+      const bcrypt = await import('bcrypt');
+      jest.spyOn(dbService.user, 'findFirst').mockResolvedValue({
+        id: 'u1',
+        username: 'someone',
+        password: await bcrypt.hash('the-password', 4),
+        roles: ['ADMIN'],
+        wcaUserId: null,
+        ...user,
+      } as any);
+      return service.login({ username: 'someone', password: 'the-password' });
+    };
+
+    it('signs a local account in with its password', async () => {
+      jest.spyOn(jwtService, 'sign').mockReturnValue('token');
+
+      await expect(signIn({})).resolves.toMatchObject({ token: 'token' });
+    });
+
+    it('answers an account with a WCA ID as it does a wrong password', async () => {
+      await expect(signIn({ wcaUserId: 123 })).rejects.toMatchObject({
+        status: 401,
+        message: 'Wrong credentials!',
+      });
+      expect(dbService.user.update).not.toHaveBeenCalled();
+    });
+  });
+
   describe('ending sessions on a password change', () => {
     it('refuses a token issued before the password changed', async () => {
       jest
@@ -167,6 +196,7 @@ describe('AuthService', () => {
       jest.spyOn(dbService.user, 'findFirst').mockResolvedValue({
         id: 'u1',
         password: await bcrypt.hash('old-password', 4),
+        wcaUserId: null,
       } as any);
       jest.spyOn(dbService.user, 'update').mockResolvedValue({
         id: 'u1',
