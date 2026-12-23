@@ -259,7 +259,7 @@ describe('Phone taps (e2e)', () => {
     expect(res).toEqual(errorWith('phoneTapFailed', 401));
   });
 
-  it("confirms a resolved incident with the judge's phone", async () => {
+  it("confirms a resolved incident with the judge's phone, not the competitor's", async () => {
     const result = await db.result.upsert({
       where: {
         personId_roundId: { personId: competitor.id, roundId: '333-r1' },
@@ -281,19 +281,28 @@ describe('Phone taps (e2e)', () => {
       },
     });
 
-    const res = await station.request('EnterAttempt', {
-      value: 1234,
-      valueMs: 12345,
-      penalty: 0,
-      inspectionTime: 8000,
-      solvedAt: new Date().toISOString(),
-      espId: ESP.station,
-      competitorId: CARD.competitor.toString(),
-      judgeId: runnerPhone.key.phoneId,
-      isDelegate: false,
-      sessionId,
-    });
+    const confirmWith = (judgePhone: Phone) =>
+      station.request('EnterAttempt', {
+        value: 1234,
+        valueMs: 12345,
+        penalty: 0,
+        inspectionTime: 8000,
+        solvedAt: new Date().toISOString(),
+        espId: ESP.station,
+        competitorId: CARD.competitor.toString(),
+        judgeId: judgePhone.key.phoneId,
+        isDelegate: false,
+        sessionId,
+      });
 
+    expect(await confirmWith(phone)).toEqual(
+      errorWith('judgeIsCompetitor', 400),
+    );
+    expect(
+      await db.attempt.findUniqueOrThrow({ where: { id: incident.id } }),
+    ).toMatchObject({ judgeId: null });
+
+    const res = await confirmWith(runnerPhone);
     expect(res).toMatchObject({
       type: 'EnterAttemptResp',
       data: {

@@ -170,4 +170,22 @@ describe("AttemptForm", () => {
         } as Attempt);
         expect(document.activeElement).not.toBe(screen.getByLabelText(/^Time/));
     });
+
+    it("keeps the number of an attempt saved past the format", async () => {
+        const handleSubmit = renderForm({
+            id: "a7",
+            attemptNumber: 7,
+            type: AttemptType.STANDARD_ATTEMPT,
+            status: AttemptStatus.STANDARD,
+            value: 1234,
+            penalty: 0,
+        } as Attempt);
+        typeTime("1102");
+        await userEvent.click(
+            screen.getByRole("button", { name: "Save attempt" })
+        );
+        expect(handleSubmit).toHaveBeenCalledWith(
+            expect.objectContaining({ attemptNumber: 7, value: 1102 })
+        );
+    });
 });

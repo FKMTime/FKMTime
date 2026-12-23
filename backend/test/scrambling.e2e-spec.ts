@@ -590,6 +590,14 @@ describe('Scrambling device flow (e2e)', () => {
         })
         .expect(201);
 
+    const competitorResult = async () =>
+      found(
+        await db.result.findFirst({
+          where: { personId: competitor.id, roundId: ROUND_ID },
+        }),
+        'competitor result',
+      );
+
     const scrambledAttempts = async (type: AttemptType) =>
       db.attempt.findMany({
         where: {
@@ -789,6 +797,66 @@ describe('Scrambling device flow (e2e)', () => {
       ).expect(200);
 
       expect(res.body.scrambleData).toEqual({ num: -1, isExtra: false });
+    });
+
+    it('signals it for a result with more attempts than the round has', async () => {
+      const { id: resultId } = await competitorResult();
+      await db.attempt.create({
+        data: {
+          resultId,
+          attemptNumber: 6,
+          value: 906,
+          status: AttemptStatus.STANDARD,
+        },
+      });
+
+      const res = await asDevice(
+        request(server()).get(`/scrambling/scramble/${CARD_ID}/${ROUND_ID}`),
+      ).expect(200);
+
+      expect(res.body.scrambleData).toEqual({ num: -1, isExtra: false });
+    });
+
+    it('signs only the attempts the round has, and any extra', async () => {
+      const { id: resultId } = await competitorResult();
+      await db.attempt.deleteMany({ where: { resultId } });
+      const signNumber = (attemptNumber: number, isExtra = false) =>
+        asDevice(request(server()).post('/scrambling/scramble')).send({
+          personId: competitor.id,
+          scramblerId: scrambler.id,
+          roundId: ROUND_ID,
+          attemptNumber,
+          isExtra,
+        });
+
+      for (const attemptNumber of [0, 1.5, 6]) {
+        await signNumber(attemptNumber).expect(400);
+      }
+      expect(await db.attempt.count({ where: { resultId } })).toBe(0);
+      for (const attemptNumber of [1, 2, 3, 4, 5]) {
+        await signNumber(attemptNumber).expect(201);
+      }
+      await signNumber(6, true).expect(201);
+    });
+
+    it('signs an attempt again that was saved past the format', async () => {
+      const { id: resultId } = await competitorResult();
+      await db.attempt.create({
+        data: {
+          resultId,
+          attemptNumber: 7,
+          value: 0,
+          status: AttemptStatus.SCRAMBLED,
+        },
+      });
+
+      await sign(7, false, otherScrambler.id);
+
+      expect(
+        (await scrambledAttempts(AttemptType.STANDARD_ATTEMPT)).filter(
+          (attempt) => attempt.attemptNumber === 7,
+        ),
+      ).toMatchObject([{ scramblerId: otherScrambler.id }]);
     });
   });
 

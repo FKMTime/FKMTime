@@ -209,12 +209,11 @@ Narrower screens keep opening the result's page.
 
 Most of the page uses existing endpoints: `PUT attempt/:id`,
 `give-extras-for-all`, `dnf`, `DELETE attempt/:id` and the result endpoints. The
-page no longer uses `attempt/swap`, `PUT attempt/reorder`,
-or `PUT attempt/:id/replacement`; they stay for now. The grant restore and
-reapply stay in use behind the header's grant switch.
+grant restore and reapply stay in use behind the header's grant switch.
 
 Reorder's Done and Use this both send the whole arrangement to one new
-endpoint, `PUT attempt/arrangement`:
+endpoint, `PUT attempt/arrangement`, which replaces `PUT attempt/swap`,
+`PUT attempt/reorder` and `PUT attempt/:id/replacement`:
 
 ```json
 {

@@ -243,7 +243,9 @@ effect, and ends, on the next request.
   recording everyone as today.
 - A grantee's `PUT /attempt/:id` never saves the incident as noteworthy, and
   `GET /attempt/:id` leaves out the competitor's earlier incidents. A DNF
-  ruling that would also remove results in later rounds is refused.
+  ruling that would also remove results in later rounds is refused, and so is
+  undoing a ruling that removed some: that brings back results outside the
+  grant's round, so a delegate does it.
 - `GET /incident/unresolved` (and the count) return only in-scope incidents
   for a grantee, across all their active grants.
 

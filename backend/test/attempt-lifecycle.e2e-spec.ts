@@ -360,42 +360,7 @@ describe('Attempt lifecycle and edit log (e2e)', () => {
         .expect(404);
     });
 
-    it('PUT /attempt/swap swaps numbers and logs both attempts', async () => {
-      await clearUpdatedBy([second.id, third.id]);
-      await request(server())
-        .put('/attempt/swap')
-        .set(auth(delegate))
-        .send({ firstAttemptId: second.id, secondAttemptId: third.id })
-        .expect(200);
-
-      const [s, t] = await Promise.all([
-        db.attempt.findUnique({ where: { id: second.id } }),
-        db.attempt.findUnique({ where: { id: third.id } }),
-      ]);
-      expect(s).toMatchObject({
-        attemptNumber: 3,
-        updatedById: users.userIds.DELEGATE,
-      });
-      expect(t).toMatchObject({
-        attemptNumber: 2,
-        updatedById: users.userIds.DELEGATE,
-      });
-
-      const secondLog = await editLog(second.id);
-      expect(secondLog[secondLog.length - 1]).toMatchObject({
-        comment: 'Swapped with attempt 2',
-        attemptNumber: 3,
-        editedBy: { id: users.userIds.DELEGATE },
-      });
-      const thirdLog = await editLog(third.id);
-      expect(thirdLog[thirdLog.length - 1]).toMatchObject({
-        comment: 'Swapped with attempt 3',
-        attemptNumber: 2,
-        editedBy: { id: users.userIds.DELEGATE },
-      });
-    });
-
-    it('PUT /attempt/reorder renumbers, logs and resubmits in the new order', async () => {
+    it('PUT /attempt/arrangement renumbers, logs and resubmits in the new order', async () => {
       stub.reset();
       const result = found(
         await db.result.findFirst({
@@ -406,11 +371,16 @@ describe('Attempt lifecycle and edit log (e2e)', () => {
       await clearUpdatedBy([first.id, second.id, third.id]);
 
       await request(server())
-        .put('/attempt/reorder')
+        .put('/attempt/arrangement')
         .set(auth(delegate))
         .send({
-          attemptIds: [second.id, third.id, first.id],
           resultId: result.id,
+          attempts: [
+            { chain: [second.id] },
+            { chain: [third.id] },
+            { chain: [first.id] },
+          ],
+          notCounted: [],
         })
         .expect(200);
 
@@ -428,12 +398,13 @@ describe('Attempt lifecycle and edit log (e2e)', () => {
         users.userIds.DELEGATE,
         users.userIds.DELEGATE,
       ]);
-      const log = await editLog(first.id);
-      expect(log[log.length - 1]).toMatchObject({
-        comment: 'Reordered',
-        attemptNumber: 3,
-        editedBy: { id: users.userIds.DELEGATE },
-      });
+      for (const [index, attempt] of [second, third, first].entries()) {
+        expect((await editLog(attempt.id)).pop()).toMatchObject({
+          comment: `Moved to attempt ${index + 1}`,
+          attemptNumber: index + 1,
+          editedBy: { id: users.userIds.DELEGATE },
+        });
+      }
       expect(stub.lastAttemptsFor(competitorRegistrantId(), ROUND_ID)).toEqual([
         1200, 1300, -1,
       ]);
@@ -538,27 +509,6 @@ describe('Attempt lifecycle and edit log (e2e)', () => {
         editedBy: { id: users.userIds.DELEGATE },
       });
 
-      await clearUpdatedBy([incident.id]);
-      await request(server())
-        .put(`/attempt/${incident.id}/replacement`)
-        .set(auth(delegate))
-        .send({ replacedByExtraNumber: 1 })
-        .expect(200);
-
-      const replaced = await db.attempt.findUnique({
-        where: { id: incident.id },
-      });
-      expect(replaced).toMatchObject({
-        status: AttemptStatus.EXTRA_GIVEN,
-        replacedBy: 1,
-        updatedById: users.userIds.DELEGATE,
-      });
-      const log = await editLog(incident.id);
-      expect(log[log.length - 1]).toMatchObject({
-        comment: 'Replacement set',
-        replacedBy: 1,
-        editedBy: { id: users.userIds.DELEGATE },
-      });
       expect(stub.lastAttemptsFor(competitorRegistrantId(), ROUND_ID)).toEqual([
         1000, 1700, 1111,
       ]);
@@ -574,10 +524,18 @@ describe('Attempt lifecycle and edit log (e2e)', () => {
       ).toEqual([AttemptStatus.EXTRA_GIVEN, AttemptStatus.RESOLVED]);
 
       await clearUpdatedBy([incident.id]);
+      const standard = await db.attempt.findMany({
+        where: { resultId, type: AttemptType.STANDARD_ATTEMPT },
+        orderBy: { attemptNumber: 'asc' },
+      });
       await request(server())
-        .put(`/attempt/${incident.id}/replacement`)
+        .put('/attempt/arrangement')
         .set(auth(delegate))
-        .send({ replacedByExtraNumber: null })
+        .send({
+          resultId,
+          attempts: standard.map((a) => ({ chain: [a.id] })),
+          notCounted: [extra.id],
+        })
         .expect(200);
       const cleared = await db.attempt.findUnique({
         where: { id: incident.id },
@@ -588,16 +546,11 @@ describe('Attempt lifecycle and edit log (e2e)', () => {
         updatedById: users.userIds.DELEGATE,
       });
       expect((await editLog(incident.id)).pop().comment).toBe(
-        'Replacement cleared',
+        'Counts for attempt 3',
       );
-    });
-
-    it('returns 404 when setting a replacement on an unknown attempt', async () => {
-      await request(server())
-        .put(`/attempt/${NON_EXISTENT_ID}/replacement`)
-        .set(auth(delegate))
-        .send({ replacedByExtraNumber: 1 })
-        .expect(404);
+      expect(stub.lastAttemptsFor(competitorRegistrantId(), ROUND_ID)).toEqual([
+        1000, 1700, 1500,
+      ]);
     });
 
     it('links an extra only to an attempt of the same competitor', async () => {
@@ -901,10 +854,7 @@ describe('Attempt lifecycle and edit log (e2e)', () => {
   describe('guards', () => {
     const endpoints: [string, string, object][] = [
       ['post', '/attempt', {}],
-      ['put', '/attempt/swap', {}],
-      ['put', '/attempt/reorder', {}],
       ['put', '/attempt/arrangement', {}],
-      ['put', `/attempt/${NON_EXISTENT_ID}/replacement`, {}],
       ['post', '/attempt/scorecard', {}],
       ['get', `/attempt/round/${ROUND_ID}/recent`, {}],
       ['get', `/attempt/${NON_EXISTENT_ID}/edit-log`, {}],

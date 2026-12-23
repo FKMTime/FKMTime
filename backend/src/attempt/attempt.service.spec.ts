@@ -981,6 +981,8 @@ describe('AttemptService penalty cap', () => {
     prisma.attempt.findUnique.mockResolvedValue({
       id: 'a1',
       resultId: 'result-1',
+      attemptNumber: 1,
+      type: AttemptType.STANDARD_ATTEMPT,
       penalty,
       result: { personId: 'person-1', roundId: 'clock-r1' },
     });
@@ -1026,6 +1028,8 @@ describe('AttemptService resolving an incident', () => {
         findUnique: jest.fn().mockResolvedValue({
           id: 'a1',
           resultId: 'result-1',
+          attemptNumber: 1,
+          type: AttemptType.STANDARD_ATTEMPT,
           penalty: 0,
           status: AttemptStatus.UNRESOLVED,
           result: { personId: 'person-1', roundId: '333-r1', removedAt: null },

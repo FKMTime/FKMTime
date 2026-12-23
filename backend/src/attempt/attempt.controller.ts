@@ -36,11 +36,8 @@ import { CreateAttemptDto } from './dto/createAttempt.dto';
 import { DnfAttemptsDto } from './dto/dnfAttempts.dto';
 import { EnterScorecardDto } from './dto/enterScorecard.dto';
 import { GiveExtrasDto } from './dto/giveExtras.dto';
-import { ReorderAttemptsDto } from './dto/reorderAttempts.dto';
 import { RestoreDnfAttemptsDto } from './dto/restoreDnfAttempts.dto';
 import { RestoreExtraGrantDto } from './dto/restoreExtraGrant.dto';
-import { SetReplacementDto } from './dto/setReplacement.dto';
-import { SwapAttemptsDto } from './dto/swapAttempts.dto';
 import { UpdateAttemptDto } from './dto/updateAttempt.dto';
 
 const {
@@ -85,59 +82,6 @@ export class AttemptController {
     return created;
   }
 
-  @Put('swap')
-  async swapAttempts(
-    @Body() data: SwapAttemptsDto,
-    @GetUser() user: JwtAuthDto,
-  ) {
-    const grant = await this.delegateGrants.authorizeAll(
-      user,
-      REORDER_ATTEMPTS,
-      [{ attemptId: data.firstAttemptId }, { attemptId: data.secondAttemptId }],
-    );
-    const [first, second] = await Promise.all(
-      [data.firstAttemptId, data.secondAttemptId].map((id) =>
-        this.findAttempt(id),
-      ),
-    );
-    const swapped = await this.attemptService.swapAttempts(
-      data.firstAttemptId,
-      data.secondAttemptId,
-      user.userId,
-    );
-    await this.delegateGrants.record(
-      grant,
-      { attemptId: data.firstAttemptId },
-      {
-        kind: REORDER_ATTEMPTS,
-        summary: `Swapped ${attemptLabel(first)} and ${attemptLabel(second)}`,
-        attemptId: data.firstAttemptId,
-      },
-    );
-    return swapped;
-  }
-
-  @Put('reorder')
-  async reorderAttempts(
-    @Body() data: ReorderAttemptsDto,
-    @GetUser() user: JwtAuthDto,
-  ) {
-    const grant = await this.delegateGrants.authorize(user, REORDER_ATTEMPTS, {
-      resultId: data.resultId,
-    });
-    const reordered = await this.attemptService.reorderAttempts(
-      data.attemptIds,
-      data.resultId,
-      user.userId,
-    );
-    await this.delegateGrants.record(
-      grant,
-      { resultId: data.resultId },
-      { kind: REORDER_ATTEMPTS, summary: 'Reordered attempts' },
-    );
-    return reordered;
-  }
-
   @Put('arrangement')
   async arrangeAttempts(
     @Body() data: ArrangeAttemptsDto,
@@ -160,36 +104,6 @@ export class AttemptController {
       });
     }
     return arranged;
-  }
-
-  @Put(':id/replacement')
-  async setAttemptReplacement(
-    @Param('id') id: string,
-    @Body() data: SetReplacementDto,
-    @GetUser() user: JwtAuthDto,
-  ) {
-    const target = { attemptId: id };
-    const grant = await this.delegateGrants.authorize(
-      user,
-      REORDER_ATTEMPTS,
-      target,
-    );
-    const attempt = await this.findAttempt(id);
-    const updated = await this.attemptService.setAttemptReplacement(
-      id,
-      data.replacedByExtraNumber,
-      user.userId,
-    );
-    await this.delegateGrants.record(grant, target, {
-      kind: REORDER_ATTEMPTS,
-      summary:
-        data.replacedByExtraNumber === null ||
-        data.replacedByExtraNumber === undefined
-          ? `Took the replacement off ${attemptLabel(attempt)}`
-          : `Extra ${data.replacedByExtraNumber} now replaces ${attemptLabel(attempt)}`,
-      attemptId: id,
-    });
-    return updated;
   }
 
   @UseGuards(DelegateGuard)
@@ -316,6 +230,8 @@ export class AttemptController {
     const restored = await this.attemptService.restoreDnfAttempts(
       data.resultId,
       user.userId,
+      // Later rounds are outside any delegate access (SPEC-013)
+      { mayBringBackLaterRounds: grant === null },
     );
     await this.delegateGrants.record(grant, target, {
       kind: DNF_ALL,

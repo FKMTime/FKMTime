@@ -93,10 +93,11 @@ const AttemptForm = ({
             .find((round) => round.id === roundId)?.format === "h";
     const attemptOptions = useMemo(
         () =>
-            getAttemptOptions(getNumberOfAttempts(roundId, competition?.wcif), [
-                ...(existingAttempts ?? []),
-                ...(attempt ? [attempt] : []),
-            ]),
+            getAttemptOptions(
+                getNumberOfAttempts(roundId, competition?.wcif),
+                [...(existingAttempts ?? []), ...(attempt ? [attempt] : [])],
+                attempt
+            ),
         [roundId, competition?.wcif, existingAttempts, attempt]
     );
     const extraOptions = attemptOptions.filter(

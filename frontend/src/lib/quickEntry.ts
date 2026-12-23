@@ -49,16 +49,26 @@ const getExtrasCount = (existing: ExistingAttempt[]) => {
     );
 };
 
-/** Standard attempts for the round's format, then the extras */
+/**
+ * Standard attempts for the round's format, then the extras. An attempt being
+ * edited keeps its own number, even past the format.
+ */
 export const getAttemptOptions = (
     numberOfAttempts: number,
-    existing: ExistingAttempt[] = []
+    existing: ExistingAttempt[] = [],
+    edited?: ExistingAttempt
 ): AttemptOption[] => [
-    ...Array.from({ length: numberOfAttempts }, (_, i) => ({
-        value: String(i + 1),
-        attemptNumber: i + 1,
+    ...[
+        ...Array.from({ length: numberOfAttempts }, (_, i) => i + 1),
+        ...(edited?.type === AttemptType.STANDARD_ATTEMPT &&
+        edited.attemptNumber > numberOfAttempts
+            ? [edited.attemptNumber]
+            : []),
+    ].map((attemptNumber) => ({
+        value: String(attemptNumber),
+        attemptNumber,
         type: AttemptType.STANDARD_ATTEMPT,
-        title: `Attempt ${i + 1}`,
+        title: `Attempt ${attemptNumber}`,
     })),
     ...Array.from({ length: getExtrasCount(existing) }, (_, i) => ({
         value: `E${i + 1}`,
