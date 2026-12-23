@@ -6,7 +6,7 @@ import { DbService } from '../db/db.service';
 import { isSocketSessionCurrent, SocketSession } from './socketSession';
 
 /**
- * Role guards on socket.io run when a client joins a room, but the room keeps
+ * Guards on socket.io run when a client joins a room, but the room keeps
  * receiving pushes afterwards. Every few seconds this disconnects sockets whose
  * user was deleted, changed roles or password, or whose token expired; the
  * client reconnects and has to join again under its current access.

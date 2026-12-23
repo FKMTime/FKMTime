@@ -66,7 +66,9 @@ export const useDelegateAccessSocket = (
             socket.off("delegateGrantsChanged", handleOthersChanged);
             socket.off("delegateGrantAction", handleOthersChanged);
             socket.off("noFreeDelegate", handleNoFreeDelegate);
-            if (delegate) socket.emit("leaveDelegateGrants");
+            // Buffered, it would reach the next connection
+            if (delegate && socket.connected)
+                socket.emit("leaveDelegateGrants");
         };
     }, [socket, userId]);
 };

@@ -108,6 +108,8 @@ export const useCompetitionSocketEvents = (
                 "scoretakingSoftwareChanged",
                 handleScoretakingSoftwareChanged
             );
+            // Buffered, they would reach the next connection
+            if (!socket.connected) return;
             socket.emit("leaveIncidents");
             socket.emit("leaveCompetition");
         };

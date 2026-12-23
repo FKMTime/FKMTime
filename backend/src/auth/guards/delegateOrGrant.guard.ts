@@ -8,6 +8,7 @@ import {
 import { DelegateGrantService } from 'src/delegate-grant/delegateGrant.service';
 
 import { AuthService } from '../auth.service';
+import { rememberSocketSession } from '../socketSession';
 
 /**
  * Lets through delegates, admins, and users holding delegate access for a
@@ -32,6 +33,7 @@ export class DelegateOrGrantGuard implements CanActivate {
     if (!token) throw new UnauthorizedException();
     const user = await this.authService.validateJwt(token);
     if (!user) return false;
+    rememberSocketSession(req, user);
     if (await this.delegateGrantService.mightBeAllowed(user)) return true;
     // Say why: "Your delegate access for … has ended" reads better than
     // "Forbidden resource" on a page opened while it was active
