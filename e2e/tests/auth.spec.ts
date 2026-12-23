@@ -178,7 +178,9 @@ test.describe("Signed-in account", () => {
             .fill("next-pass-2");
         await dialog.getByLabel("Confirm new password").fill("next-pass-2");
         await dialog.getByRole("button", { name: "Save" }).click();
-        await expect(dialog.getByText("Current password is wrong")).toBeVisible();
+        await expect(
+            dialog.getByText("Current password is wrong")
+        ).toBeVisible();
     });
 
     test("changes the username from settings", async ({ page }) => {
