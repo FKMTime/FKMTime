@@ -303,7 +303,10 @@ export class AuthService {
         : sha512(oldPassword) === password);
 
     if (!oldValid) {
-      throw new HttpException('Wrong password', HttpStatus.FORBIDDEN);
+      throw new HttpException(
+        'Current password is wrong',
+        HttpStatus.FORBIDDEN,
+      );
     }
     // Signs out every other session; this one gets a fresh token
     const updated = await this.prisma.user.update({

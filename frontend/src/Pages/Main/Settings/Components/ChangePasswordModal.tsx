@@ -42,7 +42,7 @@ const ChangePasswordModal = ({ isOpen, onClose }: ChangePasswordModalProps) => {
             return;
         }
 
-        const status = await changePassword(
+        const { status, message } = await changePassword(
             values.currentPassword,
             values.newPassword
         );
@@ -50,7 +50,11 @@ const ChangePasswordModal = ({ isOpen, onClose }: ChangePasswordModalProps) => {
             toast({ title: "Password changed", variant: "success" });
             onClose();
         } else {
-            setError("Something went wrong");
+            setError(
+                status === 403 && typeof message === "string"
+                    ? message
+                    : "Something went wrong"
+            );
         }
         setIsLoading(false);
     };
