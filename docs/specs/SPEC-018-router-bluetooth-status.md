@@ -69,6 +69,9 @@ and never retries, so auto setup does nothing until the connector restarts.
   later. This spec only adds `bluetooth`.
 - A warning on Home or anywhere but the Devices page. Auto setup is only
   started from there.
+- A software reset before reporting `no_adapter` (`hciconfig hci0 reset`,
+  or rebinding the UART driver). Only a power cycle has been seen to bring
+  the chip back.
 - A `powered_off` state. An adapter BlueZ lists but that is powered off
   (rfkill, or `Powered: false`) counts as `ok` and its scans fail. That
   hasn't been seen on the router.
@@ -217,9 +220,3 @@ No migration, no firmware change.
 
 To revert, roll back either part on its own: the panel goes back to showing
 nothing.
-
-## Open questions
-
-- Should the connector try a software reset (`hciconfig hci0 reset`, or
-  rebinding the UART driver) once before reporting `no_adapter`? Only a power
-  cycle has been seen to work so far, so this spec leaves it out.
