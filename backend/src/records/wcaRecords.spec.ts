@@ -144,14 +144,12 @@ describe('applyCompetitionBests (SPEC-017)', () => {
     ).toEqual([]);
   });
 
-  it('makes no world or continental record for an event the WCA has none for', () => {
+  it('makes no record at all in an event the WCA keeps none for', () => {
     const records = applyCompetitionBests(stored, [
       { eventId: 'fto', type: 'single', value: 3000, countryIso2: 'PL' },
     ]);
 
-    expect(
-      records.filter((r) => r.eventId === 'fto' && r.scope !== 'country'),
-    ).toEqual([]);
+    expect(records.filter((r) => r.eventId === 'fto')).toEqual([]);
   });
 
   it("counts a country's first result in an event as its national record", () => {
