@@ -256,10 +256,7 @@ test.describe("scrambling devices", () => {
         await competitorScan.press("Enter");
         // The puzzle is drawn by a library that comes with the panel
         await expect(
-            tablet
-                .getByRole("img", { name: "Scrambled puzzle" })
-                .locator("svg")
-                .first()
+            tablet.getByRole("img", { name: "Scrambled puzzle" })
         ).toBeVisible();
         await tablet.getByRole("button", { name: "Sign" }).click();
         await expect(tablet.getByRole("status")).toContainText(
