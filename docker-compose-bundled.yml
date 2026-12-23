@@ -67,6 +67,10 @@ services:
       - 8.8.8.8
       - 8.8.4.4
       - 1.1.1.1
+    environment:
+      # Signing in returns only to this address. Set DEMO_ORIGIN when the demo
+      # is opened at another one (see README).
+      - ALLOWED_RETURN_ADDRESSES=${DEMO_ORIGIN:-http://localhost}
   dummy_wca_live:
     restart: unless-stopped
     image: maxidragon/dummy-wca-live:main

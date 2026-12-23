@@ -42,6 +42,8 @@ To get token use `https://panel.fkmtime.com`
 docker compose -f ./docker-compose-bundled.yml pull && docker compose -f ./docker-compose-bundled.yml up
 ```
 
+Signing in works at `http://localhost`. If you open the demo at another address, pass it when starting the stack, e.g. `DEMO_ORIGIN=https://demo.example.com`; separate several with commas.
+
 ## Bluetooth auto setup on macOS (development)
 
 The micro connector uses Linux D-Bus for Bluetooth, which containers on macOS
