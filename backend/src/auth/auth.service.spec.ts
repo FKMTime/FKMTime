@@ -25,6 +25,11 @@ describe('AuthService', () => {
             competition: {
               findFirst: jest.fn(),
             },
+            endedSession: {
+              findUnique: jest.fn().mockResolvedValue(null),
+              upsert: jest.fn(),
+              deleteMany: jest.fn(),
+            },
           },
         },
         {
@@ -63,7 +68,9 @@ describe('AuthService', () => {
       const result = await service.generateAuthJwt(payload);
 
       expect(result).toBe(mockToken);
-      expect(jwtService.sign).toHaveBeenCalledWith(payload);
+      expect(jwtService.sign).toHaveBeenCalledWith(payload, {
+        jwtid: expect.any(String),
+      });
     });
   });
 
@@ -152,6 +159,48 @@ describe('AuthService', () => {
     });
   });
 
+  describe('ending a session on logout', () => {
+    it('keeps the ended session until its token expires', async () => {
+      await service.endSession({
+        userId: 'u1',
+        roles: [],
+        exp: 2_000_000_000,
+        sessionId: 's1',
+      });
+
+      expect(dbService.endedSession.upsert).toHaveBeenCalledWith({
+        where: { id: 's1' },
+        create: { id: 's1', expiresAt: new Date(2_000_000_000_000) },
+        update: {},
+      });
+      expect(dbService.endedSession.deleteMany).toHaveBeenCalledWith({
+        where: { expiresAt: { lt: expect.any(Date) } },
+      });
+    });
+
+    it('has nothing to end for a token without an id', async () => {
+      await service.endSession({ userId: 'u1', roles: [], exp: 123 });
+
+      expect(dbService.endedSession.upsert).not.toHaveBeenCalled();
+    });
+
+    it('refuses the token of an ended session', async () => {
+      jest
+        .spyOn(jwtService, 'verifyAsync')
+        .mockResolvedValue({ userId: 'u1', jti: 's1' } as any);
+      jest
+        .spyOn(dbService.user, 'findFirst')
+        .mockResolvedValue({ id: 'u1', roles: [], tokenVersion: 0 } as any);
+      jest
+        .spyOn(dbService.endedSession, 'findUnique')
+        .mockResolvedValue({ id: 's1', expiresAt: new Date() });
+
+      await expect(service.validateJwt('token')).rejects.toMatchObject({
+        status: 401,
+      });
+    });
+  });
+
   describe('ending sessions on a password change', () => {
     it('refuses a token issued before the password changed', async () => {
       jest
@@ -218,11 +267,10 @@ describe('AuthService', () => {
           tokenVersion: { increment: 1 },
         },
       });
-      expect(jwtService.sign).toHaveBeenCalledWith({
-        userId: 'u1',
-        roles: [],
-        tokenVersion: 3,
-      });
+      expect(jwtService.sign).toHaveBeenCalledWith(
+        { userId: 'u1', roles: [], tokenVersion: 3 },
+        { jwtid: expect.any(String) },
+      );
       expect(result).toEqual({
         message: 'Password changed',
         token: 'fresh-token',

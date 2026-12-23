@@ -97,7 +97,18 @@ export const getToken = () => {
     return localStorage.getItem(TOKEN_NAME);
 };
 
+/**
+ * Signs this browser out at once and tells the server to end the session.
+ * Without a connection the server isn't told; the token then expires there
+ * within hours.
+ */
 export const logout = () => {
+    if (getToken()) {
+        // Sent before the token is cleared; survives leaving the page
+        backendRequest("auth/logout", "POST", true, undefined, {
+            keepalive: true,
+        }).catch(() => undefined);
+    }
     clearQueryCache();
     localStorage.removeItem(TOKEN_NAME);
     localStorage.removeItem(USER_INFO_NAME);

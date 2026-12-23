@@ -9,6 +9,8 @@ export interface SocketSession {
   tokenVersion: number;
   /** Token expiry, in seconds since epoch */
   exp?: number;
+  /** Id of the token; absent on older tokens */
+  sessionId?: string;
 }
 
 const sortedRoles = (roles: Role[]) => [...roles].sort();
@@ -30,6 +32,7 @@ export const rememberSocketSession = (req: unknown, user: JwtAuthDto) => {
     roles: sortedRoles(user.roles),
     tokenVersion: user.tokenVersion ?? 0,
     exp: user.exp,
+    sessionId: user.sessionId,
   };
 };
 

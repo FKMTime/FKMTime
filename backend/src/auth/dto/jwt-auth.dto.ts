@@ -14,4 +14,7 @@ export class JwtAuthDto {
 
   /** Expiry of the token, in seconds since epoch (set when validated) */
   exp?: number;
+
+  /** Id of the token (set when validated); absent on older tokens */
+  sessionId?: string;
 }

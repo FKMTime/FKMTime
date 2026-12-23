@@ -56,6 +56,18 @@ model User {
   @@map("users")
 }
 
+/// A sign-in someone ended by logging out before its token expired. Kept
+/// until then, so that the token stops working everywhere.
+model EndedSession {
+  /// The token's id (jti)
+  id        String   @id
+  /// When the token expires by itself and this row can go
+  expiresAt DateTime @map("expires_at")
+
+  @@index([expiresAt])
+  @@map("ended_session")
+}
+
 model Person {
   id                String           @id @default(uuid())
   registrantId      Int?             @unique @map("registrant_id")

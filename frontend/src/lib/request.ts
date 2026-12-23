@@ -61,7 +61,8 @@ export const backendRequest = (
     path: string,
     method: string,
     useAuth: boolean,
-    body?: unknown
+    body?: unknown,
+    options?: Pick<RequestInit, "keepalive">
 ) => {
     const token = getToken();
     const headers = new Headers();
@@ -70,6 +71,7 @@ export const backendRequest = (
         headers.append("Authorization", `Bearer ${token}`);
     }
     return fetchFromBackend(path, {
+        ...options,
         method: method,
         headers: headers,
         redirect: "follow",

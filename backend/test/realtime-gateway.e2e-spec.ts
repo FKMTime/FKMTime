@@ -973,6 +973,22 @@ describe('socket.io gateways (e2e)', () => {
       );
     });
 
+    it('ends the connection of a session that logged out', async () => {
+      const user = await createUserWithRoles(app, db, `logout-${SUFFIX}`, [
+        Role.DELEGATE,
+      ]);
+      const socket = await connect(user.token);
+      await joinRoom(gateway, socket, 'joinIncidents', 'incidents');
+      await request(app.getHttpServer())
+        .post('/auth/logout')
+        .set('Authorization', `Bearer ${user.token}`)
+        .expect(204);
+
+      const ended = waitForEvent(socket, 'disconnect');
+      await sweep();
+      expect(await ended).toBe('io server disconnect');
+    });
+
     it.each([
       ['incidents', 'joinIncidents', undefined],
       ['card-assign-rt-sessions', 'joinCardAssign', { deviceId: SUFFIX }],

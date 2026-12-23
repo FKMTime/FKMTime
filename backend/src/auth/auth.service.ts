@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
+import { randomUUID } from 'crypto';
 import { sha512 } from 'js-sha512';
 
 import { DbService } from '../db/db.service';
@@ -224,23 +225,62 @@ export class AuthService {
   }
 
   async generateAuthJwt(payload: JwtAuthDto): Promise<string> {
-    return this.jwtService.sign(payload);
+    // The id lets logging out end this one session (see endSession)
+    return this.jwtService.sign(payload, { jwtid: randomUUID() });
+  }
+
+  /**
+   * Ends the session of one token before the token expires. A token from
+   * before tokens had ids can't be ended; it expires within hours.
+   */
+  async endSession({ sessionId, exp }: JwtAuthDto) {
+    if (!sessionId || !exp) return;
+    const expiresAt = new Date(exp * 1000);
+    await this.prisma.endedSession.upsert({
+      where: { id: sessionId },
+      create: { id: sessionId, expiresAt },
+      update: {},
+    });
+    await this.prisma.endedSession.deleteMany({
+      where: { expiresAt: { lt: new Date() } },
+    });
+  }
+
+  async isSessionEnded(sessionId: string | undefined) {
+    if (!sessionId) return false;
+    const ended = await this.prisma.endedSession.findUnique({
+      where: { id: sessionId },
+    });
+    return ended !== null;
   }
 
   async validateJwt(token: string): Promise<JwtAuthDto> {
-    let verifiedUser: { userId: string; tokenVersion?: number; exp?: number };
+    let verifiedUser: {
+      userId: string;
+      tokenVersion?: number;
+      exp?: number;
+      jti?: string;
+    };
     try {
       verifiedUser = await this.jwtService.verifyAsync(token);
     } catch {
       throw new UnauthorizedException();
     }
-    const userFromDb = await this.prisma.user.findFirst({
-      where: {
-        id: verifiedUser.userId,
-      },
-    });
-    // The token outlived its user, or a password change revoked it
-    if (!userFromDb || !isCurrentTokenVersion(verifiedUser, userFromDb)) {
+    const [userFromDb, isEnded] = await Promise.all([
+      this.prisma.user.findFirst({
+        where: {
+          id: verifiedUser.userId,
+        },
+      }),
+      this.isSessionEnded(verifiedUser.jti),
+    ]);
+    // The token outlived its user, a password change revoked it, or its
+    // holder logged out
+    if (
+      !userFromDb ||
+      isEnded ||
+      !isCurrentTokenVersion(verifiedUser, userFromDb)
+    ) {
       throw new UnauthorizedException();
     }
     return {
@@ -248,6 +288,7 @@ export class AuthService {
       roles: userFromDb.roles,
       tokenVersion: userFromDb.tokenVersion,
       exp: verifiedUser.exp,
+      sessionId: verifiedUser.jti,
     };
   }
 
