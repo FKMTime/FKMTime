@@ -254,6 +254,10 @@ test.describe("scrambling devices", () => {
         ).toBeVisible();
         await competitorScan.fill("20002");
         await competitorScan.press("Enter");
+        // The puzzle is drawn by a library that comes with the panel
+        await expect(
+            tablet.getByRole("img", { name: "Scrambled puzzle" })
+        ).toBeVisible();
         await tablet.getByRole("button", { name: "Sign" }).click();
         await expect(tablet.getByRole("status")).toContainText(
             `Last signed: ${competitor.name} · Scramble 1`

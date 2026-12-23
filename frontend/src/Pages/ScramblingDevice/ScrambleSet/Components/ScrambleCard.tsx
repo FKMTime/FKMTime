@@ -1,5 +1,6 @@
 import { Signature } from "lucide-react";
 
+import ScrambleImage from "@/Components/ScrambleImage";
 import { Button } from "@/Components/ui/button";
 import { DecryptedScramble, Person, ScrambleData } from "@/lib/interfaces";
 
@@ -40,10 +41,10 @@ const ScrambleCard = ({
             </p>
             {scramble && (
                 <div className="flex max-w-full flex-none justify-center">
-                    <scramble-display
+                    <ScrambleImage
                         scramble={scramble.scramble}
-                        event={eventId}
-                    ></scramble-display>
+                        eventId={eventId}
+                    />
                 </div>
             )}
         </div>

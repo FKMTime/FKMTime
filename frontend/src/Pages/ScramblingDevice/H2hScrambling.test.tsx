@@ -29,6 +29,11 @@ const live = vi.hoisted(() => ({
     data: {} as Record<string, unknown>,
     isError: false,
 }));
+// The drawing needs a real browser
+vi.mock("@/lib/scrambleImage", () => ({
+    drawScramble: async () => null,
+    loadScrambleImages: async () => undefined,
+}));
 vi.mock("@/hooks/useLiveQuery", () => ({
     useLiveQuery: (query: { key: string }) => ({
         data: live.data[query.key],

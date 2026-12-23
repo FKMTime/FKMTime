@@ -8,6 +8,7 @@ import { competitionAtom } from "@/lib/atoms";
 import { getCompetitionInfo } from "@/lib/competition";
 import { getEvents } from "@/lib/events";
 import { ScramblingDeviceRoom } from "@/lib/interfaces";
+import { loadScrambleImages } from "@/lib/scrambleImage";
 import { scramblingDeviceRoomQuery } from "@/lib/scrambling";
 import { isScrambleDeviceTokenValid } from "@/lib/scramblingDevicesAuth";
 
@@ -47,6 +48,10 @@ const ScramblingDeviceLayout = () => {
 
     useEffect(() => {
         getEvents();
+    }, []);
+
+    useEffect(() => {
+        loadScrambleImages().catch(() => undefined);
     }, []);
 
     const context: ScramblingDeviceOutletContext = { room };
