@@ -1,6 +1,6 @@
 # SPEC-018: Router Bluetooth status next to auto setup
 
-- **Status:** Draft
+- **Status:** Accepted
 - **Created:** 2026-12-01
 - **Related:** FKMTime/fkm-monorepo#20 (router Bluetooth runbook),
   SPEC-008 (in-memory device state pushed to the Devices page),
