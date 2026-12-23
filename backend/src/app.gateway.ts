@@ -17,6 +17,7 @@ import { SignedInGuard } from './auth/guards/signedIn.guard';
 import { StageLeaderGuard } from './auth/guards/stageLeader.guard';
 import { AUTO_SETUP_DURATION_MS } from './competition/autoSetup';
 import type { GroupAnnouncement } from './competition/groupAnnouncement';
+import { roundIdRegex } from './constants';
 import type { UncoveredGroup } from './delegate-grant/delegateCoverage';
 import { DeviceRequest } from './device/dto/requestToConnect.dto';
 import type { DeviceErrorEvent } from './device/stationError.service';
@@ -111,6 +112,35 @@ export interface EnteredAttempt {
   attemptNumber: number;
 }
 
+const MAX_ROUND_ID_LENGTH = 40;
+/** Far more rounds than any page follows at once */
+const MAX_PUBLIC_ROUND_ROOMS = 20;
+const roundIdPattern = new RegExp(roundIdRegex);
+
+/**
+ * Joins a round's results or head-to-head room. Anyone may, without signing
+ * in, so only round ids are taken and one connection holds a limited number
+ * of these rooms.
+ */
+const joinPublicRound = (
+  socket: Socket,
+  kind: 'results' | 'h2h',
+  roundId: unknown,
+) => {
+  if (
+    typeof roundId !== 'string' ||
+    roundId.length > MAX_ROUND_ID_LENGTH ||
+    !roundIdPattern.test(roundId)
+  )
+    return;
+  const joined = [...socket.rooms].filter(
+    (room) => room.startsWith('results-') || room.startsWith('h2h-'),
+  );
+  // Joining a room again changes nothing, so it needs no check of its own
+  if (joined.length >= MAX_PUBLIC_ROUND_ROOMS) return;
+  socket.join(`${kind}-${roundId}`);
+};
+
 @WebSocketGateway({
   namespace: '/',
   transports: ['websocket'],
@@ -136,9 +166,9 @@ export class AppGateway implements OnGatewayDisconnect {
   @SubscribeMessage('joinResults')
   async handleJoinResults(
     @ConnectedSocket() socket: Socket,
-    @MessageBody('roundId') roundId: string,
+    @MessageBody('roundId') roundId: unknown,
   ) {
-    socket.join(`results-${roundId}`);
+    joinPublicRound(socket, 'results', roundId);
   }
 
   @SubscribeMessage('leaveResults')
@@ -156,9 +186,9 @@ export class AppGateway implements OnGatewayDisconnect {
   @SubscribeMessage('joinH2h')
   async handleJoinH2h(
     @ConnectedSocket() socket: Socket,
-    @MessageBody('roundId') roundId: string,
+    @MessageBody('roundId') roundId: unknown,
   ) {
-    socket.join(`h2h-${roundId}`);
+    joinPublicRound(socket, 'h2h', roundId);
   }
 
   @SubscribeMessage('leaveH2h')
