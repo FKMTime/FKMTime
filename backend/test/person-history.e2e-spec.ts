@@ -186,7 +186,7 @@ describe('Earlier FKMTime competitions from the cloud (e2e)', () => {
       const competition = await db.competition.findFirstOrThrow();
 
       await request(server())
-        .get(`/competition/sync/${competition.wcaId}`)
+        .post(`/competition/sync/${competition.wcaId}`)
         .set('Authorization', `Bearer ${adminToken}`)
         .expect(200);
 
