@@ -1089,6 +1089,65 @@ describe('Station socket protocol (e2e)', () => {
       );
       expect(scan.data.shouldResetTime).toBe(true);
     });
+
+    it('refuses another attempt when the result already has more than the round', async () => {
+      const [last] = (await attemptsOf(c4.id, '333-r1')).slice(-1);
+      await db.attempt.create({
+        data: {
+          resultId: last.resultId,
+          attemptNumber: 6,
+          value: 1006,
+          penalty: 0,
+          status: AttemptStatus.STANDARD,
+          type: AttemptType.STANDARD_ATTEMPT,
+        },
+      });
+
+      const res = await station.request(
+        'EnterAttempt',
+        attempt({ competitorId: CARD.c4 }),
+      );
+      const scan = await station.request('PersonInfo', {
+        cardId: CARD.c4.toString(),
+        espId: ESP.stationA,
+        isCompetitor: true,
+      });
+
+      expect(res).toEqual(
+        errorResponse(getTranslation('noAttemptsLeft', 'pl'), 400),
+      );
+      expect(await attemptsOf(c4.id, '333-r1')).toHaveLength(6);
+      expect(scan).toEqual(
+        errorResponse(getTranslation('noAttemptsLeft', 'PL'), 400),
+      );
+
+      // An extra a delegate gave can still be done
+      await db.attempt.update({
+        where: { id: last.id },
+        data: { status: AttemptStatus.EXTRA_GIVEN },
+      });
+      await db.attempt.create({
+        data: {
+          resultId: last.resultId,
+          attemptNumber: 7,
+          value: 1007,
+          penalty: 0,
+          status: AttemptStatus.STANDARD,
+          type: AttemptType.STANDARD_ATTEMPT,
+        },
+      });
+      const extraScan = await station.request('PersonInfo', {
+        cardId: CARD.c4.toString(),
+        espId: ESP.stationA,
+        isCompetitor: true,
+      });
+      expect(extraScan.data.error).not.toBe(true);
+      const extra = await station.request(
+        'EnterAttempt',
+        attempt({ competitorId: CARD.c4 }),
+      );
+      expect(extra.data.error).not.toBe(true);
+    });
   });
 
   describe('incidents (delegate called from the station)', () => {

@@ -15,6 +15,7 @@ import { nextPointOf, readyMatchOf } from 'src/h2h/matchStore';
 import {
   attemptTimeWithPenalty,
   checkCutoff,
+  getAttemptsWaitingForExtra,
   getCountingAttempts,
 } from 'src/result/helpers';
 import { ResultService } from 'src/result/result.service';
@@ -370,7 +371,11 @@ export class PersonForDeviceService {
         result,
         competition,
       );
-      if (submittedAttempts.results[0].attempts.length === maxAttempts) {
+      // An extra still to be done can be entered, however many attempts exist
+      if (
+        submittedAttempts.results[0].attempts.length >= maxAttempts &&
+        getAttemptsWaitingForExtra(result.attempts).length === 0
+      ) {
         finishedRoundsIds.push(result.roundId);
       }
     }

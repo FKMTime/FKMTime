@@ -112,6 +112,79 @@ describe('AttemptController (e2e)', () => {
         .expect(409);
     });
 
+    describe('attempt numbers of the round', () => {
+      const enter = (attemptNumber: number, more = {}) =>
+        request(app.getHttpServer())
+          .post('/attempt')
+          .set('Authorization', `Bearer ${adminToken}`)
+          .send({
+            attemptNumber,
+            value: 900,
+            penalty: 0,
+            roundId: ROUND_ID,
+            competitorId,
+            status: AttemptStatus.STANDARD,
+            type: AttemptType.STANDARD_ATTEMPT,
+            ...more,
+          });
+      const saved = () =>
+        db.attempt.findMany({
+          where: { result: { personId: competitorId, roundId: ROUND_ID } },
+          select: { attemptNumber: true, type: true },
+          orderBy: { attemptNumber: 'asc' },
+        });
+
+      it.each([0, -3, 6])('refuses attempt %i of five', async (number) => {
+        const before = await saved();
+        await enter(number).expect(400);
+        expect(await saved()).toEqual(before);
+      });
+
+      it('leaves no empty result behind when it refuses one', async () => {
+        await enter(6, { roundId: '222-r1' }).expect(400);
+        expect(
+          await db.result.count({
+            where: { personId: competitorId, roundId: '222-r1' },
+          }),
+        ).toBe(0);
+      });
+
+      it('takes the last attempt, and extras past it', async () => {
+        await enter(5).expect(201);
+        await enter(6, { type: AttemptType.EXTRA_ATTEMPT }).expect(201);
+        await db.attempt.deleteMany({
+          where: {
+            result: { personId: competitorId, roundId: ROUND_ID },
+            attemptNumber: { in: [5, 6] },
+          },
+        });
+      });
+
+      it('refuses renumbering an attempt past the last one', async () => {
+        const update = (attemptNumber: number) =>
+          request(app.getHttpServer())
+            .put(`/attempt/${secondAttemptId}`)
+            .set('Authorization', `Bearer ${adminToken}`)
+            .send({
+              attemptNumber,
+              value: 1200,
+              penalty: 0,
+              status: AttemptStatus.STANDARD,
+              type: AttemptType.STANDARD_ATTEMPT,
+            });
+        const res = await update(6).expect(400);
+        expect(res.body.message).toMatch(/goes up to attempt 5$/);
+
+        // One saved past it earlier can still be corrected
+        await db.attempt.update({
+          where: { id: secondAttemptId },
+          data: { attemptNumber: 6 },
+        });
+        await update(6).expect(200);
+        await update(2).expect(200);
+      });
+    });
+
     it('returns 401 when not authenticated', async () => {
       await request(app.getHttpServer())
         .post('/attempt')

@@ -47,6 +47,7 @@ import {
 import { ResultService } from '../result/result.service';
 import { SocketController } from '../socket/socket.controller';
 import { planArrangement } from './arrangement';
+import { assertNumberInFormat } from './attemptNumber';
 import {
   DNF_RULING_UNDONE,
   getStateBeforeRuling,
@@ -108,9 +109,11 @@ export class AttemptService {
       );
     }
     assertPenaltyAllowed(data.penalty, data.roundId);
-    if (isH2hRound(data.roundId, await this.getWcif())) {
+    const wcif = await this.getWcif();
+    if (isH2hRound(data.roundId, wcif)) {
       return this.createH2hAttempt(data, userId);
     }
+    assertNumberInFormat(data, data.roundId, wcif);
 
     const result = await this.resultService.getResultOrCreate(
       data.competitorId,
@@ -1338,6 +1341,16 @@ export class AttemptService {
           400,
         );
       }
+    }
+    // Head-to-head attempts are numbered by their matches instead. One saved
+    // past the format before this check can still be edited otherwise
+    if (
+      data.attemptNumber !== attemptToUpdate.attemptNumber ||
+      data.type !== attemptToUpdate.type
+    ) {
+      const { roundId } = attemptToUpdate.result;
+      const wcif = await this.getWcif();
+      if (!isH2hRound(roundId, wcif)) assertNumberInFormat(data, roundId, wcif);
     }
 
     const duplicate = await this.prisma.attempt.findFirst({

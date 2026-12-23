@@ -5,6 +5,7 @@ import {
   IsOptional,
   IsString,
   Matches,
+  Min,
 } from 'class-validator';
 import { roundIdRegex } from 'src/constants';
 
@@ -12,6 +13,7 @@ import { AttemptStatus, AttemptType } from '../../generated/prisma/client';
 
 export class CreateAttemptDto {
   @IsInt()
+  @Min(1)
   attemptNumber: number;
 
   @IsInt()
