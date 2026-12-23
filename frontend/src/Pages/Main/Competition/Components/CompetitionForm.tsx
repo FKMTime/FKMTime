@@ -120,7 +120,8 @@ const CompetitionForm = ({
                 ...values,
                 sendingResultsFrequency:
                     values.sendingResultsFrequency as SendingResultsFrequency,
-                cubingContestsToken: values.cubingContestsToken || undefined,
+                // Sent when empty too: that is how the token gets removed
+                cubingContestsToken: values.cubingContestsToken ?? "",
             },
             changed
         );
@@ -266,6 +267,7 @@ const CompetitionForm = ({
                             <Input
                                 {...field}
                                 value={field.value ?? ""}
+                                type="password"
                                 autoComplete="off"
                                 placeholder="Cubing contests API token"
                             />
