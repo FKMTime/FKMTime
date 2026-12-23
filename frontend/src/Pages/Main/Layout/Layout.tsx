@@ -23,7 +23,7 @@ import {
     quickEntryAtom,
     unresolvedIncidentsCountAtom,
 } from "@/lib/atoms";
-import { getToken, getUserInfo, isUserLoggedIn } from "@/lib/auth";
+import { getSessionStatus, getToken, getUserInfo, logout } from "@/lib/auth";
 import {
     competitionSettingsQuery,
     getCompetitionInfo,
@@ -112,10 +112,6 @@ const Layout = () => {
                 .then(applyCompetition),
         [applyCompetition]
     );
-
-    const fetchEvents = async () => {
-        await getEvents();
-    };
 
     const userKey: string | undefined = userInfo
         ? (userInfo.id ?? userInfo.username ?? "signed-in")
@@ -233,15 +229,20 @@ const Layout = () => {
 
     useEffect(() => {
         let isUnmounted = false;
-        isUserLoggedIn().then((isLoggedIn) => {
+        getSessionStatus().then((status) => {
             if (isUnmounted) return;
-            if (isLoggedIn) {
-                socket.auth = { token: getToken() };
-                socket.connect();
-            } else {
-                navigate("/auth/login");
-                window.location.reload();
+            if (status === "ended") {
+                logout();
+                navigate("/auth/login", { replace: true });
+                return;
             }
+            // Without an answer from the server the panel still opens: its
+            // requests report their own errors, and the socket keeps retrying
+            socket.auth = { token: getToken() };
+            socket.connect();
+            void fetchCompetition();
+            void getEvents().catch(() => undefined);
+            fetchUnresolvedIncidentsCount();
         });
         // The server knows a connection by the token it was opened with, so
         // it ends with the panel: whoever signs in next opens their own
@@ -250,21 +251,7 @@ const Layout = () => {
             socket.disconnect();
             socket.auth = {};
         };
-    }, [navigate]);
-
-    useEffect(() => {
-        getCompetitionInfo()
-            .catch(() => null)
-            .then(applyCompetition);
-    }, [applyCompetition]);
-
-    useEffect(() => {
-        fetchEvents();
-    }, []);
-
-    useEffect(() => {
-        fetchUnresolvedIncidentsCount();
-    }, [fetchUnresolvedIncidentsCount]);
+    }, [navigate, fetchCompetition, fetchUnresolvedIncidentsCount]);
 
     if (!userInfo) return <></>;
     if (!competition) {
