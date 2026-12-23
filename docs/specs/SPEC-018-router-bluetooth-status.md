@@ -20,9 +20,12 @@ and adds it to the `autoSetupStatus` event the Devices page already gets. When
 auto setup is on and Bluetooth isn't responding, the page shows a banner next
 to the Auto setup button that tells the organiser what to do:
 
-> Auto setup can't reach new stations: Bluetooth on the router isn't
-> responding. Unplug the router for 10 seconds, then plug it back in
-> (between groups: Wi-Fi and FKMTime restart with it).
+> Auto setup can't reach new stations: Bluetooth on the computer running
+> FKMTime isn't responding. On the FKMTime router, unplug it for 10 seconds
+> between groups. Anywhere else, check its Bluetooth adapter.
+
+The check works on any Linux host with BlueZ, not only the OpenWrt router,
+so the text doesn't assume the router.
 
 No database change, and no firmware change. Every mix of old and new
 connector, backend and frontend keeps working. Without the new message the
@@ -157,16 +160,22 @@ needs no new event. An older frontend ignores the extra field.
   `Alert` (the existing shadcn component, amber like the weak-signal icon)
   shows next to the Auto setup button, above the device list:
   - Title: "Auto setup can't reach new stations"
-  - Text: "Bluetooth on the router isn't responding. Unplug the router for
-    10 seconds, then plug it back in. Wi-Fi and FKMTime restart with it, so
-    do it between groups. Stations reconnect by themselves."
+  - Text: "Bluetooth on the computer running FKMTime isn't responding."
+  - Hints, as a short list under it:
+    - "On the FKMTime router: unplug it for 10 seconds, then plug it back
+      in. Wi-Fi and FKMTime restart with it, so do it between groups.
+      Stations reconnect by themselves."
+    - "On another computer: check that its Bluetooth adapter is plugged in
+      and turned on."
+  - The panel doesn't know which machine it's on, so it shows both hints.
+    The connector could tell later if one turns out to be noise.
 - Nothing shows for `ok`, `disabled` or `null`. `disabled` is a deliberate
   setup (`NO_BT`, or a deployment without Bluetooth), not a fault.
 - While auto setup is on, the Auto setup button gets an amber dot instead
   of the pulsing one, so the problem is visible even when the banner is
   scrolled off on mobile.
-- The banner goes away by itself when the state turns `ok` (after the power
-  cycle the connector reconnects and reports it) or auto setup ends.
+- The banner goes away by itself when the state turns `ok` (after the fix
+  the connector reconnects and reports it) or auto setup ends.
 
 ### Compatibility
 
