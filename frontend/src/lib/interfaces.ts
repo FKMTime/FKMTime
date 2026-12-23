@@ -294,7 +294,6 @@ export interface Person {
     wcaId?: string;
     countryIso2?: string;
     gender: string;
-    birthdate?: Date;
     cardId?: string;
     checkedInAt?: Date;
     /** In the persons list: whether a phone is linked to them */

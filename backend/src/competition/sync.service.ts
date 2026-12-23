@@ -29,7 +29,6 @@ type PersonSyncData = {
   gender: string;
   countryIso2: string;
   avatarUrl: string | null;
-  birthdate?: Date | null;
 };
 
 /** Whether syncing would change anything; undefined fields are left alone */
@@ -39,14 +38,7 @@ const hasPersonChanged = (
 ) =>
   Object.entries(incoming).some(([key, value]) => {
     if (value === undefined) return false;
-    const current = existing[key];
-    if (value instanceof Date || current instanceof Date) {
-      return (
-        (value as Date | null)?.getTime() !==
-        (current as Date | null)?.getTime()
-      );
-    }
-    return (current ?? null) !== (value ?? null);
+    return (existing[key] ?? null) !== (value ?? null);
   });
 
 export class SyncService {
@@ -72,8 +64,8 @@ export class SyncService {
     if (!user) throw new HttpException('User not found', 404);
     const wcifPublic = await this.wcaService.getWcif(wcaId, undefined, true);
     assertWcaCompetitionFound(wcifPublic.statusCode);
-    // The private WCIF has birthdates and registration status, the public one
-    // only the basics
+    // The private WCIF has registration status, the public one only the
+    // basics. It has birthdates too, which are never stored.
     let personsData: PersonSyncData[];
     let removedRegistrantIds: number[] = [];
     if (user.wcaUserId) {
@@ -100,9 +92,6 @@ export class SyncService {
           gender: person.gender,
           countryIso2: person.countryIso2,
           avatarUrl: avatarUrlFromWcif(person),
-          birthdate: person.wcaId
-            ? null
-            : person.birthdate && new Date(person.birthdate),
         }));
       // Registrations that were never accepted have no registrant id and so
       // were never imported
