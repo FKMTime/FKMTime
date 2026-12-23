@@ -1,6 +1,7 @@
 import { ArrowRight, TriangleAlert } from "lucide-react";
 import { ReactNode } from "react";
 
+import ScrambleImage from "@/Components/ScrambleImage";
 import { Button } from "@/Components/ui/button";
 import { DecryptedScramble, H2hMatchScramble } from "@/lib/interfaces";
 
@@ -111,10 +112,10 @@ const H2hScrambleCard = ({
                     </p>
                     {shown && (
                         <div className="flex max-w-full flex-none justify-center">
-                            <scramble-display
+                            <ScrambleImage
                                 scramble={shown.scramble}
-                                event={eventId}
-                            ></scramble-display>
+                                eventId={eventId}
+                            />
                         </div>
                     )}
                 </div>

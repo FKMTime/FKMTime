@@ -19,6 +19,11 @@ import {
     stationNamesForRound,
 } from "./scramblingDeviceContext";
 
+// The drawing needs a real browser
+vi.mock("@/lib/scrambleImage", () => ({
+    drawScramble: async () => null,
+    loadScrambleImages: async () => undefined,
+}));
 vi.mock("@/lib/scrambling", () => ({
     getPersonByCardId: vi.fn(),
     getScrambleData: vi.fn(),

@@ -1,3 +1,4 @@
+import ScrambleImage from "@/Components/ScrambleImage";
 import { DecryptedScramble } from "@/lib/interfaces";
 import { cn } from "@/lib/utils";
 
@@ -38,11 +39,11 @@ const ScramblesList = ({ scrambles, eventId }: ScramblesListProps) => (
                 <p className="min-w-0 flex-[1_1_280px] font-mono text-lg font-semibold leading-[1.6] [word-spacing:4px]">
                     {scramble.scramble}
                 </p>
-                <scramble-display
+                <ScrambleImage
                     scramble={scramble.scramble}
-                    event={eventId}
-                    style={{ width: 160, height: 120 }}
-                ></scramble-display>
+                    eventId={eventId}
+                    className="h-[120px] w-40"
+                />
             </li>
         ))}
     </ul>

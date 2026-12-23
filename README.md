@@ -69,3 +69,6 @@ it out; see "Running the app" in `AGENTS.md`.
 Licensed under the [PolyForm Strict License 1.0.0](LICENSE): you may use the
 software for noncommercial purposes, but you may not distribute it, change it,
 or build new works on it.
+
+The panel includes third-party software under its own licenses, see
+[third-party-notices.txt](frontend/public/third-party-notices.txt).
