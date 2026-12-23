@@ -2,6 +2,7 @@ import { useState } from "react";
 import { TimeLimit } from "wcif-helpers";
 
 import { Modal } from "@/Components/Modal";
+import { useDelegateAccess } from "@/hooks/useDelegateAccess";
 import { useSubmissionPlatformName } from "@/hooks/useSubmissionPlatformName";
 import { useToast } from "@/hooks/useToast";
 import { createAttempt } from "@/lib/attempt";
@@ -30,6 +31,7 @@ const CreateAttemptModal = ({
     title = "Enter attempt",
 }: CreateAttemptModalProps) => {
     const { toast } = useToast();
+    const access = useDelegateAccess();
     const [isLoading, setIsLoading] = useState<boolean>(false);
     const [submitError, setSubmitError] = useState("");
 
@@ -71,6 +73,7 @@ const CreateAttemptModal = ({
                 existingAttempts={existingAttempts}
                 roundId={roundId}
                 timeLimit={timeLimit}
+                canGiveExtra={access.can("GIVE_EXTRA")}
             />
         </Modal>
     );

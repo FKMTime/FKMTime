@@ -57,6 +57,14 @@ describe("GiveDelegateAccessModal", () => {
         expect(checked("Delete an attempt")).toBe("false");
     });
 
+    it("says editing attempts is included instead of asking", () => {
+        renderModal();
+        expect(
+            screen.getByText(/can resolve incidents and edit attempts/)
+        ).toBeTruthy();
+        expect(screen.queryByRole("checkbox", { name: /^Edit/ })).toBeNull();
+    });
+
     it("asks who gets access before saving", async () => {
         renderModal();
         fireEvent.click(screen.getByRole("button", { name: "Give access" }));

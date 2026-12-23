@@ -16,6 +16,8 @@ interface EditAttemptModalProps {
     attempt: Attempt;
     result: Result;
     timeLimit?: TimeLimit;
+    canGiveExtra: boolean;
+    canReorder: boolean;
 }
 
 const EditAttemptModal = ({
@@ -24,6 +26,8 @@ const EditAttemptModal = ({
     attempt,
     result,
     timeLimit,
+    canGiveExtra,
+    canReorder,
 }: EditAttemptModalProps) => {
     const { toast } = useToast();
     const [isLoading, setIsLoading] = useState(false);
@@ -83,6 +87,8 @@ const EditAttemptModal = ({
                 existingAttempts={result.attempts}
                 timeLimit={timeLimit}
                 roundId={result.roundId}
+                canGiveExtra={canGiveExtra}
+                canReorder={canReorder}
             />
         </Modal>
     );
