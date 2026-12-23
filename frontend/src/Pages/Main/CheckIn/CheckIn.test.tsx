@@ -85,7 +85,12 @@ describe("CheckInPanel", () => {
 
         for (const checkbox of screen.getAllByRole("checkbox"))
             await userEvent.click(checkbox);
-        expect(screen.getAllByRole("checkbox")).toHaveLength(3);
+        expect(screen.getAllByRole("checkbox")).toHaveLength(4);
+        expect(
+            screen.getByRole("checkbox", {
+                name: /date of birth .* matches the printed competitor list/,
+            })
+        ).toBeTruthy();
         await userEvent.click(submit);
         expect(onCheckIn).toHaveBeenCalledWith("0004");
     });

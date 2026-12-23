@@ -273,7 +273,6 @@ describe('PersonService', () => {
           cardId: null,
           canCompete: true,
           countryIso2: 'US',
-          birthdate: '2000-01-01',
         },
       ];
 

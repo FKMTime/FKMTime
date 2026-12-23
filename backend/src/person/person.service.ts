@@ -283,7 +283,6 @@ export class PersonService {
         cardId: true,
         canCompete: true,
         countryIso2: true,
-        birthdate: true,
       },
     });
     return {
@@ -443,7 +442,6 @@ export class PersonService {
         cardId: true,
         name: true,
         countryIso2: true,
-        birthdate: true,
         checkedInAt: true,
       },
     });

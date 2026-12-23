@@ -109,7 +109,6 @@ describe('change-log records', () => {
       countryIso2: 'PL',
       gender: 'f',
       canCompete: true,
-      birthdate: new Date('2001-02-03'),
       checkedInAt: at,
       cardId: '3004425529',
       avatarUrl: 'https://avatars.example/17.jpg',
@@ -131,7 +130,7 @@ describe('change-log records', () => {
       { groupId: '333-r1-g8', assignmentCode: 'staff-delegate' },
     ]);
     expect(data.wcaUserId).toBe(4017);
-    for (const field of ['birthdate', 'cardId', 'gender', 'email']) {
+    for (const field of ['cardId', 'gender', 'email']) {
       expect(keysDeep(data)).not.toContain(field);
     }
     expect(JSON.stringify(data)).not.toContain('3004425529');

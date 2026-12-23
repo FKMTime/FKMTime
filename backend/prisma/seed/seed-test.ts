@@ -80,7 +80,7 @@ export async function seedDb() {
     await fetchFromWca<GeneratedCompetition>('/dummy/generated');
   const wcifPath = `/api/v0/competitions/${generated.id}/wcif/version/2`;
   const wcifPublic = await fetchFromWca<Competition>(wcifPath);
-  // The private WCIF has registration status and birthdates
+  // The private WCIF has registration status
   const wcif = await fetchFromWca<Competition>(
     wcifPath,
     generated.accounts.delegate.token,
@@ -143,9 +143,6 @@ export async function seedDb() {
           gender: person.gender,
           countryIso2: person.countryIso2,
           canCompete: registration.isCompeting,
-          birthdate: person.wcaId
-            ? null
-            : person.birthdate && new Date(person.birthdate),
         },
       ];
     }),

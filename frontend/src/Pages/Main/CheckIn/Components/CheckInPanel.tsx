@@ -31,23 +31,16 @@ const CheckInPanel = ({
     const needsCard = !person.cardId;
     const cardId = person.cardId ?? newCardId.trim();
 
-    const birthdate = person.birthdate
-        ? new Date(person.birthdate).toISOString().split("T")[0]
-        : null;
     const checklist = isNewcomer(person)
         ? [
               {
                   key: "name",
                   label: `I have checked the competitor's ID card and the name of the competitor is ${person.name}`,
               },
-              ...(birthdate
-                  ? [
-                        {
-                            key: "birthdate",
-                            label: `I have checked the competitor's ID card and the date of birth is ${birthdate}`,
-                        },
-                    ]
-                  : []),
+              {
+                  key: "birthdate",
+                  label: "I have checked that the date of birth on the competitor's ID card matches the printed competitor list",
+              },
               {
                   key: "newcomer",
                   label: "I have verbally confirmed that the competitor is a newcomer",

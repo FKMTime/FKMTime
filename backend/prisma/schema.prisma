@@ -69,7 +69,6 @@ model Person {
   countryIso2       String?          @map("country_iso_2")
   gender            String?
   canCompete        Boolean          @default(true) @map("can_compete")
-  birthdate         DateTime?
   checkedInAt       DateTime?        @map("checked_in_at")
   cardId            String?          @unique @map("card_id")
   /// The WCA avatar thumbnail from the WCIF; null for newcomers, people

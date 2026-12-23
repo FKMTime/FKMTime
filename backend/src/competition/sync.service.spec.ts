@@ -138,6 +138,32 @@ describe('SyncService', () => {
       expect(personHistoryService.refreshQuietly).toHaveBeenCalledTimes(1);
     });
 
+    it('never stores the birthdates the private WCIF has', async () => {
+      const { prisma, service } = setup([]);
+      const accepted = { status: 'accepted', isCompeting: true };
+      prisma.user.findFirst.mockResolvedValue({
+        id: 'user-1',
+        wcaUserId: 1,
+        wcaAccessToken: 'token',
+      });
+      // Neither is imported yet, so both are created
+      prisma.person.findMany.mockResolvedValue([]);
+      jest.spyOn(service['wcaService'], 'getWcif').mockResolvedValue({
+        ...wcif,
+        persons: wcif.persons.map((person) => ({
+          ...person,
+          registration: accepted,
+          birthdate: '2001-02-03',
+        })),
+      } as never);
+
+      await service.updateWcif('TestOpen2026', 'user-1');
+
+      const [{ data }] = prisma.person.createManyAndReturn.mock.calls[0];
+      expect(data).toHaveLength(2);
+      for (const person of data) expect(person).not.toHaveProperty('birthdate');
+    });
+
     it('removes assignments that are no longer in the WCIF', async () => {
       const { prisma, service } = setup([
         activity('kept', 'person-1', '333-r1-g1', 'COMPETITOR', true),

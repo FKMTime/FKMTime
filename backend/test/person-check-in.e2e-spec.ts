@@ -468,10 +468,9 @@ describe('Person check-in and card assignment (e2e)', () => {
 
   describe('GET /person/card/:cardId/sensitive', () => {
     it('returns sensitive data for the card holder', async () => {
-      const birthdate = new Date('2001-02-03T00:00:00.000Z');
       await db.person.update({
         where: { id: persons[2].id },
-        data: { cardId: CARD_B, birthdate },
+        data: { cardId: CARD_B },
       });
       try {
         const res = await request(server())
@@ -487,13 +486,12 @@ describe('Person check-in and card assignment (e2e)', () => {
           cardId: CARD_B,
           name: persons[2].name,
           countryIso2: 'XA',
-          birthdate: birthdate.toISOString(),
           checkedInAt: null,
         });
       } finally {
         await db.person.update({
           where: { id: persons[2].id },
-          data: { cardId: null, birthdate: null },
+          data: { cardId: null },
         });
       }
     });
