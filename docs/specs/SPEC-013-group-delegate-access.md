@@ -260,7 +260,8 @@ effect, and ends, on the next request.
 ### Socket.io
 
 - `joinIncidents` accepts delegates and users with a grant that hasn't ended;
-  the panel joins again when its access changes. A grantee
+  the panel joins again when its access changes. When a user's last grant ends,
+  the backend takes their panels out of the room. A grantee
   receives the same incident events as delegates; the frontend shows only
   in-scope ones. The payloads hold nothing a signed-in user can't already read
   on the round's results page.

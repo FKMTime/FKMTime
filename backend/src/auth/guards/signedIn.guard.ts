@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 
 import { AuthService } from '../auth.service';
+import { rememberSocketSession } from '../socketSession';
 
 /**
  * Any signed-in user, for socket.io handlers. Leaves the user id on the
@@ -22,6 +23,7 @@ export class SignedInGuard implements CanActivate {
     const user = await this.authService.validateJwt(token);
     if (!user) return false;
     socket.data = { ...socket.data, userId: user.userId };
+    rememberSocketSession(socket, user);
     return true;
   }
 }

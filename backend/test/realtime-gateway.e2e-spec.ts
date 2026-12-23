@@ -1,6 +1,7 @@
 import { INestApplication } from '@nestjs/common';
 import { Socket } from 'socket.io-client';
 import { AppGateway } from 'src/app.gateway';
+import { SocketSessionSweepService } from 'src/auth/socketSessionSweep.service';
 import { AUTO_SETUP_DURATION_MS } from 'src/competition/autoSetup';
 import { CompetitionService } from 'src/competition/competition.service';
 import { DbService } from 'src/db/db.service';
@@ -14,6 +15,10 @@ import {
 } from '../src/generated/prisma/client';
 import { found } from '../src/test-utils/found';
 import { createTestApp } from './helpers/app.helper';
+import {
+  createUserWithRoles,
+  deleteSetupUsers,
+} from './helpers/setup-roles.helper';
 import {
   connectSocketIo,
   isSocketInRoom,
@@ -865,5 +870,65 @@ describe('socket.io gateways (e2e)', () => {
         await service.stopAutoSetup();
       }
     });
+  });
+
+  describe("when a connected user's access changes", () => {
+    const SUFFIX = 'rt-sessions';
+    const sweep = () => app.get(SocketSessionSweepService).sweep();
+
+    beforeAll(() => deleteSetupUsers(db, SUFFIX));
+    afterAll(() => deleteSetupUsers(db, SUFFIX));
+
+    it('ends the connection after a role change', async () => {
+      const user = await createUserWithRoles(app, db, `demoted-${SUFFIX}`, [
+        Role.DELEGATE,
+        Role.STAFF,
+      ]);
+      const socket = await connect(user.token);
+      await joinRoom(gateway, socket, 'joinIncidents', 'incidents');
+      await db.user.update({
+        where: { id: user.id },
+        data: { roles: [Role.STAFF] },
+      });
+      const refused = waitForEvent(socket, 'exception');
+      socket.emit('joinCompetition');
+      await refused;
+
+      const ended = waitForEvent(socket, 'disconnect');
+      await sweep();
+      expect(await ended).toBe('io server disconnect');
+
+      // The panel connects again and keeps what the user may still use
+      const again = await connect(user.token);
+      await joinRoom(gateway, again, 'joinDelegateAccess', `user-${user.id}`);
+      await sweep();
+      expect(await isSocketInRoom(gateway, `user-${user.id}`, again)).toBe(
+        true,
+      );
+    });
+
+    it.each([
+      ['incidents', 'joinIncidents', undefined],
+      ['card-assign-rt-sessions', 'joinCardAssign', { deviceId: SUFFIX }],
+    ])(
+      'ends the connection of a deleted user in %s',
+      async (room, message, payload) => {
+        const user = await createUserWithRoles(
+          app,
+          db,
+          `${message}-${SUFFIX}`,
+          [Role.DELEGATE],
+        );
+        const socket = await connect(user.token);
+        await joinRoom(gateway, socket, message, room, payload);
+        await sweep();
+        expect(await isSocketInRoom(gateway, room, socket)).toBe(true);
+
+        await db.user.delete({ where: { id: user.id } });
+        const ended = waitForEvent(socket, 'disconnect');
+        await sweep();
+        await ended;
+      },
+    );
   });
 });

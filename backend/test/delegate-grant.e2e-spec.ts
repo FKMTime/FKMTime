@@ -26,9 +26,11 @@ import {
 } from './helpers/setup-roles.helper';
 import {
   connectSocketIo,
+  isSocketInRoom,
   joinRoom,
   listenOnRandomPort,
   waitForEvent,
+  waitForRoomMembership,
 } from './helpers/socketio.helper';
 import { StationFixtures } from './helpers/station-fixtures.helper';
 
@@ -595,6 +597,39 @@ describe('Delegate access for one group (e2e)', () => {
       const open = await incident(assigned, station, 7);
       await resolve(helper.token, open, { attemptNumber: 7 }).expect(200);
       expect(await action).toMatchObject({ grantId: given.body.id });
+
+      // ...and leaves it when the access ends, staying connected
+      const cleared = waitForEvent(helperSocket, 'stationIncidents');
+      const ended = waitForEvent(helperSocket, 'delegateGrantChanged');
+      await request(server())
+        .post(`/delegate-grant/${given.body.id}/end`)
+        .set(auth(delegate.token))
+        .expect(200);
+      expect(await cleared).toEqual([]);
+      await ended;
+      expect(await isSocketInRoom(gateway, 'incidents', helperSocket)).toBe(
+        false,
+      );
+      expect(helperSocket.connected).toBe(true);
+    });
+
+    it('takes the user out of the incidents room when the group stops, not a delegate', async () => {
+      await request(server())
+        .post('/delegate-grant')
+        .set(auth(delegate.token))
+        .send({ userId: helper.id, groupId: GROUP, permissions: [] })
+        .expect(201);
+      const helperSocket = await connect(helper.token);
+      const delegateSocket = await connect(delegate.token);
+      await joinRoom(gateway, helperSocket, 'joinIncidents', 'incidents');
+      await joinRoom(gateway, delegateSocket, 'joinIncidents', 'incidents');
+
+      await setRoomGroups([NEXT_GROUP]);
+
+      await waitForRoomMembership(gateway, 'incidents', helperSocket, false);
+      expect(await isSocketInRoom(gateway, 'incidents', delegateSocket)).toBe(
+        true,
+      );
     });
   });
 });

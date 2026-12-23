@@ -464,6 +464,18 @@ export class AppGateway implements OnGatewayDisconnect {
     socket.leave(`incidents`);
   }
 
+  // Server-side only: the user's last delegate access ended (SPEC-013). Their
+  // connection stays, for everything else they may still see
+  async removeFromIncidents(userId: string) {
+    const sockets = await this.server.in(`incidents`).fetchSockets();
+    for (const socket of sockets) {
+      if (socket.data.session?.userId !== userId) continue;
+      socket.leave(`incidents`);
+      // No more updates come, so the last list must not stay on screen
+      socket.emit('stationIncidents', []);
+    }
+  }
+
   /* ====================== */
   /* === Delegate access == */
   /* ====================== */
