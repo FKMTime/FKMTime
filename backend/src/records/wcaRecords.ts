@@ -103,11 +103,15 @@ export const applyCompetitionBests = (
   // Without the WCA's records (never fetched, an offline venue) nothing
   // here is known to be a record; the first result would otherwise "be" one
   if (records.length === 0) return [];
+  // Every event the WCA keeps records for has a world record; unofficial ones
+  // have none, and there a country's first result is no record either
+  const eventsWithRecords = new Set(
+    records.filter((r) => r.scope === 'world').map((r) => r.eventId),
+  );
   /**
    * Lowers a record a competitor beat. Only a national record may be new:
-   * a first result in a country is one, but every event has a world and
-   * continental record, so a missing one means it's an event the WCA
-   * doesn't keep records for
+   * a first result in a country is one, but every event with records has a
+   * world and continental one
    */
   const offer = (candidate: StoredRecord, mayBeNew: boolean) => {
     const current = merged.get(key(candidate));
@@ -117,6 +121,7 @@ export const applyCompetitionBests = (
   };
   for (const best of bests) {
     if (best.value <= 0 || COMPARED_EVENTS_EXCLUDED.has(best.eventId)) continue;
+    if (!eventsWithRecords.has(best.eventId)) continue;
     const base = { eventId: best.eventId, type: best.type, value: best.value };
     offer({ ...base, scope: 'world', regionId: WORLD }, false);
     if (!best.countryIso2) continue;
