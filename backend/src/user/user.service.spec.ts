@@ -404,6 +404,42 @@ describe('UserService', () => {
     });
   });
 
+  describe('changing your own account', () => {
+    beforeEach(() => {
+      jest.spyOn(dbService.user, 'findUnique').mockResolvedValue({
+        roles: [Role.ADMIN, Role.STAFF],
+        wcaUserId: null,
+      } as any);
+      jest.spyOn(dbService.user, 'update').mockResolvedValue({} as any);
+    });
+    const update = (roles: Role[]) =>
+      service.updateUser(
+        'admin1',
+        { username: 'admin', fullName: 'New Name', roles },
+        'admin1',
+      );
+
+    it('refuses to delete it', async () => {
+      await expect(
+        service.deleteUser('admin1', 'admin1'),
+      ).rejects.toMatchObject({ status: 403 });
+      expect(dbService.user.delete).not.toHaveBeenCalled();
+    });
+
+    it('refuses to take away one of its roles', async () => {
+      await expect(update([Role.STAFF])).rejects.toMatchObject({
+        status: 403,
+        message: 'You cannot take away your own roles',
+      });
+      expect(dbService.user.update).not.toHaveBeenCalled();
+    });
+
+    it('still saves the other fields', async () => {
+      await update([Role.STAFF, Role.ADMIN]);
+      expect(dbService.user.update).toHaveBeenCalled();
+    });
+  });
+
   describe('changing a user ranked above the caller', () => {
     // findUnique is called for the target first, then for the caller
     const asOrganizerTargeting = (targetRoles: Role[]) =>

@@ -17,6 +17,7 @@ import {
 import { Input } from "@/Components/ui/input";
 import { MultiSelect } from "@/Components/ui/multi-select";
 import { useDialogError } from "@/hooks/useDialogError";
+import { getUserInfo } from "@/lib/auth";
 import { Room, User } from "@/lib/interfaces";
 import { editUserSchema } from "@/lib/schema/userSchema";
 import {
@@ -25,7 +26,7 @@ import {
     stageLeadRoomsPayload,
 } from "@/lib/stageLeadRooms";
 import { updateUser } from "@/lib/user";
-import { getAvailableRoles } from "@/lib/utils";
+import { getAvailableRoles, prettyUserRoleName } from "@/lib/utils";
 
 import StageLeadRoomsField from "./StageLeadRoomsField";
 
@@ -46,6 +47,7 @@ const EditUserModal = ({
     const [error, setError] = useDialogError(isOpen);
     const [isLoading, setIsLoading] = useState(false);
     const isWcaAccount = user.wcaUserId !== null;
+    const isOwnAccount = getUserInfo()?.id === user.id;
     const [stageLeadRooms, setStageLeadRooms] = useState(() =>
         initialStageLeadRooms(user)
     );
@@ -83,7 +85,7 @@ const EditUserModal = ({
         } else if (response.status === 400) {
             setError(response.data.message);
         } else if (response.status == 403) {
-            setError("You cannot assign roles higher than your own");
+            setError(response.data.message);
         } else if (response.status === 409) {
             setError("Username already taken!");
         } else {
@@ -141,23 +143,38 @@ const EditUserModal = ({
                                 />
                             </>
                         )}
-                        <FormField
-                            control={form.control}
-                            name="roles"
-                            render={({ field }) => (
-                                <FormItem>
-                                    <FormLabel>Roles</FormLabel>
-                                    <MultiSelect
-                                        options={getAvailableRoles()}
-                                        onValueChange={field.onChange}
-                                        defaultValue={field.value}
-                                        placeholder="Select roles"
-                                        variant="inverted"
-                                    />
-                                    <FormMessage />
-                                </FormItem>
-                            )}
-                        />
+                        {isOwnAccount ? (
+                            <div className="space-y-2 text-sm">
+                                <p className="font-medium">Roles</p>
+                                <p>
+                                    {user.roles
+                                        .map(prettyUserRoleName)
+                                        .join(", ")}
+                                </p>
+                                <p className="text-muted-foreground">
+                                    You can&apos;t change your own roles. Ask
+                                    someone else who manages users.
+                                </p>
+                            </div>
+                        ) : (
+                            <FormField
+                                control={form.control}
+                                name="roles"
+                                render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>Roles</FormLabel>
+                                        <MultiSelect
+                                            options={getAvailableRoles()}
+                                            onValueChange={field.onChange}
+                                            defaultValue={field.value}
+                                            placeholder="Select roles"
+                                            variant="inverted"
+                                        />
+                                        <FormMessage />
+                                    </FormItem>
+                                )}
+                            />
+                        )}
                         <StageLeadRoomsField
                             roles={roles}
                             rooms={rooms}

@@ -6,6 +6,7 @@ import RowActions from "@/Components/shared/RowActions";
 import { TableCell, TableRow } from "@/Components/ui/table";
 import { useConfirm } from "@/hooks/useConfirm";
 import { useToast } from "@/hooks/useToast";
+import { getUserInfo } from "@/lib/auth";
 import { grantableUsers } from "@/lib/delegateGrants";
 import { Room, User } from "@/lib/interfaces";
 import { isAdmin } from "@/lib/permissions";
@@ -42,6 +43,7 @@ const UserRow = ({
         useState<boolean>(false);
     const [isGivingAccess, setIsGivingAccess] = useState(false);
     const isWcaAccount = user.wcaUserId !== null;
+    const isOwnAccount = getUserInfo()?.id === user.id;
     // Delegates and admins can do it all already
     const canGiveAccess =
         accessGroupIds.length > 0 && grantableUsers([user]).length > 0;
@@ -137,6 +139,8 @@ const UserRow = ({
                     label: "Delete user",
                     icon: Trash2,
                     destructive: true,
+                    // The backend refuses it too
+                    hidden: isOwnAccount,
                     onSelect: handleDelete,
                 },
             ]}
