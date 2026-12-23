@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 
 import { DbService } from '../db/db.service';
+import { assertNotWcaAccount } from '../user/wcaAccount';
 import { QuickActionDto } from './dto/quickAction.dto';
 import { UpdateSettingsDto } from './dto/updateSettings.dto';
 
@@ -21,6 +22,11 @@ export class SettingsService {
     });
   }
   async updateSettings(userId: string, data: UpdateSettingsDto) {
+    const user = await this.prisma.user.findFirst({
+      where: { id: userId },
+      select: { username: true, wcaUserId: true },
+    });
+    if (user && data.username !== user.username) assertNotWcaAccount(user);
     return this.prisma.user.update({
       where: { id: userId, teamIdentity: null },
       data: data,

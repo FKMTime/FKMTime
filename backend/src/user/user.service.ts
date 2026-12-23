@@ -9,6 +9,7 @@ import { Prisma, Role } from '../generated/prisma/client';
 import { CreateUserDto } from './dto/createUser.dto';
 import { UpdateUserDto } from './dto/updateUser.dto';
 import { resolveStageLeadRooms, StageLeadRoomsInput } from './stageLeadRooms';
+import { assertNotWcaAccount } from './wcaAccount';
 
 @Injectable()
 export class UserService {
@@ -82,6 +83,9 @@ export class UserService {
       if (!userInfo?.user) {
         throw new HttpException('WCA user not found', 404);
       }
+      if (data.username || data.password) {
+        assertNotWcaAccount({ wcaUserId: userInfo.user.id });
+      }
       await this.prisma.user.create({
         data: {
           fullName: data.fullName,
@@ -137,6 +141,10 @@ export class UserService {
     ) {
       throw new HttpException({ message: ['Username must not be empty'] }, 400);
     }
+    // The panel sends the username along with every edit
+    if (data.username && data.username !== user.username) {
+      assertNotWcaAccount(user);
+    }
     if (filteredRoles.length !== data.roles.length) {
       throw new HttpException(
         'You cannot assign roles higher than your own',
@@ -148,7 +156,8 @@ export class UserService {
       await this.prisma.user.update({
         where: { id: id },
         data: {
-          username: data.username,
+          // Empty only for a WCA account, which has none to save
+          username: data.username || undefined,
           fullName: data.fullName,
           roles: data.roles,
           // Replaced, and cleared for anyone who is no longer a stage lead
@@ -172,7 +181,7 @@ export class UserService {
   }
 
   async updatePassword(id: string, password: string, userId: string) {
-    await this.assertCanManage(userId, id);
+    assertNotWcaAccount(await this.assertCanManage(userId, id));
     await this.prisma.user.update({
       where: { id: id },
       // Signs the user out everywhere
@@ -216,7 +225,11 @@ export class UserService {
   private async assertCanManage(userId: string, targetId: string) {
     const target = await this.prisma.user.findUnique({
       where: { id: targetId },
-      select: { roles: true, teamIdentity: { select: { userId: true } } },
+      select: {
+        roles: true,
+        wcaUserId: true,
+        teamIdentity: { select: { userId: true } },
+      },
     });
     if (target?.teamIdentity) {
       throw new HttpException('Manage team accounts in FKMTime Auth', 403);
@@ -231,6 +244,7 @@ export class UserService {
         403,
       );
     }
+    return target;
   }
 
   async getFilteredRoles(userId: string, roles: Role[]) {

@@ -55,6 +55,11 @@ panel itself and cannot sign a person in.
    the browser and logs. Discard the cloud tokens after verification.
    Do not request a WCA token or a refresh token.
 
+An account with a WCA user ID signs in with the WCA only. The panel saves
+no username or password for it, and the password form answers as it does to
+a wrong password. Local panel accounts, the first `admin` among them, sign
+in with their username and password.
+
 ### Who gets admin access
 
 Use a separate user record keyed by the verified issuer and subject, with

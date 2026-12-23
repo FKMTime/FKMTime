@@ -258,7 +258,7 @@ describe('UserService', () => {
 
       jest
         .spyOn(dbService.user, 'findUnique')
-        .mockResolvedValue({ roles: [Role.ADMIN] } as any);
+        .mockResolvedValue({ roles: [Role.ADMIN], wcaUserId: null } as any);
       jest.spyOn(dbService.user, 'update').mockResolvedValue({} as any);
 
       const result = await service.updateUser(
@@ -285,7 +285,7 @@ describe('UserService', () => {
         .mockResolvedValue([{ id: 'room1' }, { id: 'room2' }] as any);
       jest
         .spyOn(dbService.user, 'findUnique')
-        .mockResolvedValue({ roles: [Role.ADMIN] } as any);
+        .mockResolvedValue({ roles: [Role.ADMIN], wcaUserId: null } as any);
       jest.spyOn(dbService.user, 'update').mockResolvedValue({} as any);
 
       await service.updateUser(
@@ -311,7 +311,7 @@ describe('UserService', () => {
     it('refuses a stage lead without rooms', async () => {
       jest
         .spyOn(dbService.user, 'findUnique')
-        .mockResolvedValue({ roles: [Role.ADMIN] } as any);
+        .mockResolvedValue({ roles: [Role.ADMIN], wcaUserId: null } as any);
 
       await expect(
         service.updateUser(
@@ -349,7 +349,7 @@ describe('UserService', () => {
 
       jest
         .spyOn(dbService.user, 'findUnique')
-        .mockResolvedValue({ roles: [Role.ADMIN] } as any);
+        .mockResolvedValue({ roles: [Role.ADMIN], wcaUserId: null } as any);
       jest.spyOn(dbService.user, 'update').mockResolvedValue({} as any);
 
       const result = await service.updatePassword(
@@ -366,6 +366,17 @@ describe('UserService', () => {
         },
       });
       expect(result).toEqual({ message: 'Password updated successfully' });
+    });
+
+    it('refuses a password for an account with a WCA ID', async () => {
+      jest
+        .spyOn(dbService.user, 'findUnique')
+        .mockResolvedValue({ roles: [Role.ADMIN], wcaUserId: 123 } as any);
+
+      await expect(
+        service.updatePassword('user1', 'newpassword123', 'admin1'),
+      ).rejects.toMatchObject({ status: 400 });
+      expect(dbService.user.update).not.toHaveBeenCalled();
     });
   });
 
@@ -403,7 +414,7 @@ describe('UserService', () => {
             Promise.resolve(
               args.where.id === 'org1'
                 ? { roles: [Role.ORGANIZER] }
-                : { roles: targetRoles },
+                : { roles: targetRoles, wcaUserId: null },
             ) as any,
         );
 
