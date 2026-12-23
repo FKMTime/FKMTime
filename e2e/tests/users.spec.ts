@@ -172,7 +172,7 @@ test.describe("users", () => {
         await page.getByRole("menuitem", { name: "Change password" }).click();
         const dialog = page.getByRole("dialog", { name: "Change password" });
         await dialog.getByLabel("Password").fill("brand-new-pass-1");
-        await dialog.getByRole("button", { name: "Edit", exact: true }).click();
+        await dialog.getByRole("button", { name: "Save", exact: true }).click();
         await expectToast(page, "Password changed");
     });
 

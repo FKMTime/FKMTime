@@ -1,8 +1,11 @@
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { createStore, Provider } from "jotai";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { competitionAtom } from "@/lib/atoms";
+import { Competition } from "@/lib/interfaces";
 import { clearQueryCache } from "@/lib/queryCache";
 import { renderWithQueryClient } from "@/test/queryClient";
 
@@ -291,4 +294,31 @@ describe("Rounds", () => {
         expect(screen.getByText(/Rounds are listed here while/)).toBeTruthy();
         expect(fetchRounds).not.toHaveBeenCalled();
     });
+
+    it.each([
+        ["NOT_CONNECTED", "Connect in settings"],
+        ["BROKEN", "Reconnect in settings"],
+    ] as const)(
+        "links to settings when the WCA connection is %s",
+        (integratedLiveConnection, link) => {
+            enabled.value = false;
+            const store = createStore();
+            store.set(competitionAtom, {
+                officialResultsDestination: "WCA_INTEGRATED_LIVE",
+                integratedLiveConnection,
+            } as Competition);
+            renderWithQueryClient(
+                <Provider store={store}>
+                    <MemoryRouter>
+                        <Rounds />
+                    </MemoryRouter>
+                </Provider>
+            );
+
+            expect(
+                screen.getByRole("link", { name: link }).getAttribute("href")
+            ).toBe("/competition");
+            expect(screen.queryByText(/while results go to/)).toBeNull();
+        }
+    );
 });
