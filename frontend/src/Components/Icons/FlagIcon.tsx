@@ -34,6 +34,8 @@ const FlagIcon = ({ country, size, withTooltip = true }: FlagIconProps) => {
             <Tooltip content={regionNameByIso2(country) || ""}>
                 {/* flag-icons sizes the square flag (fis) from the font size */}
                 <span
+                    role="img"
+                    aria-label={regionNameByIso2(country) || country}
                     className={`fi fis fi-${country.toLowerCase()}`}
                     style={size ? { fontSize: size } : undefined}
                 />
