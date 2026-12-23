@@ -8,6 +8,7 @@ import {
 
 import LoadingPage from "@/Components/LoadingPage";
 import PreviewBanner from "@/Components/PreviewBanner";
+import RoundPage from "@/Components/shared/RoundPage";
 import { Toaster } from "@/Components/ui/toaster";
 import ErrorPage from "@/Pages/Main/ErrorPage/ErrorPage";
 import { ConfirmProvider } from "@/providers/ConfirmProvider";
@@ -186,31 +187,59 @@ const App = () => {
                 },
                 {
                     path: "results",
-                    element: <Results />,
+                    element: (
+                        <RoundPage listPath="/results">
+                            <Results />
+                        </RoundPage>
+                    ),
                 },
                 {
                     path: "results/public",
-                    element: <PublicView />,
+                    element: (
+                        <RoundPage listPath="/results/public">
+                            <PublicView />
+                        </RoundPage>
+                    ),
                 },
                 {
                     path: "results/public/:id",
-                    element: <PublicView />,
+                    element: (
+                        <RoundPage listPath="/results/public">
+                            <PublicView />
+                        </RoundPage>
+                    ),
                 },
                 {
                     path: "results/round/:id",
-                    element: <Results />,
+                    element: (
+                        <RoundPage listPath="/results">
+                            <Results />
+                        </RoundPage>
+                    ),
                 },
                 {
                     path: "results/round/:id/double-check",
-                    element: <DoubleCheck />,
+                    element: (
+                        <RoundPage listPath="/results">
+                            <DoubleCheck />
+                        </RoundPage>
+                    ),
                 },
                 {
                     path: "results/round/:id/enter-scorecard",
-                    element: <EnterScorecard />,
+                    element: (
+                        <RoundPage listPath="/results">
+                            <EnterScorecard />
+                        </RoundPage>
+                    ),
                 },
                 {
                     path: "results/round",
-                    element: <Results />,
+                    element: (
+                        <RoundPage listPath="/results">
+                            <Results />
+                        </RoundPage>
+                    ),
                 },
                 {
                     path: "results/live",
@@ -218,11 +247,19 @@ const App = () => {
                 },
                 {
                     path: "results/checks",
-                    element: <ResultsChecks />,
+                    element: (
+                        <RoundPage listPath="/results/checks">
+                            <ResultsChecks />
+                        </RoundPage>
+                    ),
                 },
                 {
                     path: "results/checks/:id",
-                    element: <ResultsChecks />,
+                    element: (
+                        <RoundPage listPath="/results/checks">
+                            <ResultsChecks />
+                        </RoundPage>
+                    ),
                 },
                 {
                     path: "results/:id",
@@ -254,7 +291,11 @@ const App = () => {
                 },
                 {
                     path: "attendance",
-                    element: <Attendance />,
+                    element: (
+                        <RoundPage listPath="/attendance">
+                            <Attendance />
+                        </RoundPage>
+                    ),
                 },
                 {
                     path: "attendance/statistics",
@@ -266,7 +307,11 @@ const App = () => {
                 },
                 {
                     path: "attendance/:id",
-                    element: <Attendance />,
+                    element: (
+                        <RoundPage listPath="/attendance">
+                            <Attendance />
+                        </RoundPage>
+                    ),
                 },
                 {
                     path: "check-in",
@@ -307,7 +352,11 @@ const App = () => {
         },
         {
             path: "/public/h2h/:roundId/match/:matchNumber",
-            element: <PublicH2hMatch />,
+            element: (
+                <RoundPage listPath="/public/results" isPublic>
+                    <PublicH2hMatch />
+                </RoundPage>
+            ),
             errorElement: <ErrorPage />,
         },
         {
@@ -325,15 +374,27 @@ const App = () => {
                 },
                 {
                     path: "results",
-                    element: <PublicResults />,
+                    element: (
+                        <RoundPage listPath="/public/results" isPublic>
+                            <PublicResults />
+                        </RoundPage>
+                    ),
                 },
                 {
                     path: "results/:id",
-                    element: <PublicResults />,
+                    element: (
+                        <RoundPage listPath="/public/results" isPublic>
+                            <PublicResults />
+                        </RoundPage>
+                    ),
                 },
                 {
                     path: "h2h/:roundId",
-                    element: <PublicH2hBracket />,
+                    element: (
+                        <RoundPage listPath="/public/results" isPublic>
+                            <PublicH2hBracket />
+                        </RoundPage>
+                    ),
                 },
             ],
         },

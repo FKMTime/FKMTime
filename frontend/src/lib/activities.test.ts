@@ -41,4 +41,9 @@ describe("activityCodeToName", () => {
         localStorage.clear();
         expect(activityCodeToName("fto-r1")).toBe("fto, Round 1");
     });
+
+    it("gives back what isn't an activity code", () => {
+        expect(activityCodeToName("invalid-id")).toBe("invalid-id");
+        expect(activityCodeToName("333-foo", true)).toBe("333-foo");
+    });
 });

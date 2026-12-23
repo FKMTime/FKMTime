@@ -98,7 +98,13 @@ const officialEventName = (eventId: string) => {
     }
 };
 
+/** What an activity code looks like, e.g. "333-r1-g2" or "333mbf-r1-a1" */
+const ACTIVITY_CODE = /^[a-z0-9]+(-r\d+)?(-g\d+)?(-a\d+)?$/;
+
 const officialActivityCodeToName = (activityCode: string) => {
+    // From a mistyped address: parseActivityCode throws for it, and a name
+    // isn't worth losing the whole page over
+    if (!ACTIVITY_CODE.test(activityCode)) return activityCode;
     const { eventId, roundNumber, groupNumber, attemptNumber } =
         parseActivityCode(activityCode);
     return [

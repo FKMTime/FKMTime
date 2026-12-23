@@ -11,6 +11,7 @@ import { Navigate, useParams } from "react-router-dom";
 import { getPersonFromWcif } from "wcif-helpers";
 
 import Avatar from "@/Components/Avatar/Avatar";
+import EmptyState from "@/Components/shared/EmptyState";
 import PageTabs, { PageTab } from "@/Components/shared/PageTabs";
 import RequestError from "@/Components/shared/RequestError";
 import SectionLoading from "@/Components/shared/SectionLoading";
@@ -40,6 +41,7 @@ import {
 } from "@/lib/permissions";
 import { personQuery } from "@/lib/persons";
 import { getPersonSchedule } from "@/lib/personSchedule";
+import { QueryError } from "@/lib/queryCache";
 import { personResultsQuery } from "@/lib/results";
 import { formatDayTime } from "@/lib/time";
 import { regionNameByIso2 } from "@/lib/utils";
@@ -160,6 +162,12 @@ const Person = () => {
         backTo: "/persons",
     });
 
+    if (
+        !person &&
+        personResult.error instanceof QueryError &&
+        personResult.error.status === 404
+    )
+        return <EmptyState>This person doesn&apos;t exist.</EmptyState>;
     if (!person && personResult.isError)
         return <RequestError onRetry={() => void personResult.refetch()} />;
     if (!person || !competition)
