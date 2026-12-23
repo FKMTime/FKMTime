@@ -435,6 +435,23 @@ describe('User management (e2e)', () => {
       ).toBeNull();
     });
 
+    it('refuses to delete your own account or take away your own role', async () => {
+      await as(
+        organizer,
+        request(server()).delete(`/user/${organizer.id}`),
+      ).expect(403);
+      await as(organizer, request(server()).put(`/user/${organizer.id}`))
+        .send({
+          username: organizer.username,
+          fullName: 'Organizer',
+          roles: [Role.STAFF],
+        })
+        .expect(403);
+      expect(
+        (await db.user.findUnique({ where: { id: organizer.id } }))?.roles,
+      ).toEqual([Role.ORGANIZER]);
+    });
+
     it('refuses an organizer demoting or deleting a delegate', async () => {
       await as(organizer, request(server()).put(`/user/${delegate.id}`))
         .send({ username: delegate.username, fullName: 'Demoted', roles: [] })

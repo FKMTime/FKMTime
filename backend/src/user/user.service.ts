@@ -144,6 +144,14 @@ export class UserService {
         403,
       );
     }
+    // Someone else has to do it, so nobody locks themselves out by mistake
+    // and the panel always keeps someone who can manage it
+    if (
+      id === userId &&
+      user.roles.some((role) => !data.roles.includes(role))
+    ) {
+      throw new HttpException('You cannot take away your own roles', 403);
+    }
     const roomIds = await this.stageLeadRoomIds(data.roles, data);
     try {
       await this.prisma.user.update({
@@ -197,6 +205,9 @@ export class UserService {
   }
 
   async deleteUser(id: string, userId: string) {
+    if (id === userId) {
+      throw new HttpException('You cannot delete your own account', 403);
+    }
     await this.assertCanManage(userId, id);
     return runInTransaction(this.prisma, async ({ db }) => {
       // Results and devices that name them are cleared with them
