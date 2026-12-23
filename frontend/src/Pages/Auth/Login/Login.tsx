@@ -8,7 +8,7 @@ import { useLiveQuery } from "@/hooks/useLiveQuery";
 import { useToast } from "@/hooks/useToast";
 import {
     finishTeamSignIn,
-    isUserLoggedIn,
+    getSessionStatus,
     login,
     loginErrorMessage,
     loginWithWca,
@@ -152,7 +152,7 @@ const Login = ({ teamCallback = false }: { teamCallback?: boolean }) => {
     useEffect(() => {
         if (teamCallback) return;
         const isLoggedIn = async () => {
-            if (await isUserLoggedIn()) {
+            if ((await getSessionStatus()) === "active") {
                 navigate("/");
             }
         };

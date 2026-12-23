@@ -103,12 +103,21 @@ export const logout = () => {
     localStorage.removeItem(USER_INFO_NAME);
 };
 
-export const isUserLoggedIn = async () => {
+/**
+ * What the server says about a stored sign-in. "unknown" means it didn't say:
+ * the network failed, or the server had an error or was busy.
+ */
+export type SessionStatus = "active" | "ended" | "unknown";
+
+/** Only a 401 ends a session, so a flaky network doesn't sign anyone out */
+export const getSessionStatus = async (): Promise<SessionStatus> => {
+    if (!getToken()) return "ended";
     try {
-        const response = await backendRequest("auth/me", "GET", true);
-        return response.status === 200;
+        const { status } = await backendRequest("auth/me", "GET", true);
+        if (status === 401) return "ended";
+        return status === 200 ? "active" : "unknown";
     } catch {
-        return false;
+        return "unknown";
     }
 };
 

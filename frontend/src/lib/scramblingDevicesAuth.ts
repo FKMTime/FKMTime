@@ -1,4 +1,4 @@
-import { logout } from "./auth";
+import { logout, SessionStatus } from "./auth";
 import { backendRequest } from "./request";
 
 const SCRAMBLING_DEVICE_TOKEN_NAME = "fkmtime-scrambling-device-token";
@@ -32,18 +32,20 @@ export const logoutScramblingDevice = () => {
     localStorage.removeItem(SCRAMBLING_DEVICE_INFO_NAME);
 };
 
-export const isScrambleDeviceTokenValid = async () => {
+/** The server answers 200 with whether it still knows the device */
+export const getScramblingDeviceStatus = async (): Promise<SessionStatus> => {
+    const token = getScramblingDeviceToken();
+    if (!token) return "ended";
     try {
         const response = await backendRequest(
             "scrambling-device/token-valid",
             "POST",
             false,
-            {
-                token: getScramblingDeviceToken(),
-            }
+            { token }
         );
-        return response.status === 200;
+        if (response.status !== 200) return "unknown";
+        return (await response.json()) === false ? "ended" : "active";
     } catch {
-        return false;
+        return "unknown";
     }
 };
