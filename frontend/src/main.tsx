@@ -1,3 +1,4 @@
+import "./lib/zodConfig";
 import "@cubing/icons";
 import "@fontsource/public-sans/400.css";
 import "@fontsource/public-sans/500.css";
