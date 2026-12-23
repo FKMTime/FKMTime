@@ -4,6 +4,7 @@ import { sha512 } from 'js-sha512';
 import { DbService } from 'src/db/db.service';
 import * as request from 'supertest';
 
+import { AuthService } from '../src/auth/auth.service';
 import { Role } from '../src/generated/prisma/client';
 import { found } from '../src/test-utils/found';
 import { createTestApp } from './helpers/app.helper';
@@ -418,6 +419,37 @@ describe('Auth flows (e2e)', () => {
         wcaAccessToken: null,
         avatarUrl: null,
       });
+    });
+
+    it('ends only the session that logged out', async () => {
+      const user = await createUserWithRoles(
+        app,
+        db,
+        `logout-tokens-${SUFFIX}`,
+        [Role.STAFF],
+      );
+      const otherToken = await app
+        .get(AuthService)
+        .generateAuthJwt({ userId: user.id, roles: [Role.STAFF] });
+      const me = (token: string) =>
+        request(app.getHttpServer())
+          .get('/auth/me')
+          .set('Authorization', `Bearer ${token}`);
+      const logout = () =>
+        request(app.getHttpServer())
+          .post('/auth/logout')
+          .set('Authorization', `Bearer ${user.token}`);
+      await me(user.token).expect(200);
+
+      await logout().expect(204);
+
+      await me(user.token).expect(401);
+      await logout().expect(401);
+      await me(otherToken).expect(200);
+    });
+
+    it('needs a sign-in to log out', async () => {
+      await request(app.getHttpServer()).post('/auth/logout').expect(401);
     });
 
     it('changes the password of the current user only', async () => {

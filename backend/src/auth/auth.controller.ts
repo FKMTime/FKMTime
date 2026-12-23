@@ -1,4 +1,12 @@
-import { Body, Controller, Get, Put, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Post,
+  Put,
+  UseGuards,
+} from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
 
 import { AuthService } from './auth.service';
@@ -14,6 +22,14 @@ export class AuthController {
   @Get('me')
   async getUserInfo(@GetUser() user: JwtAuthDto) {
     return await this.authService.getUserInfo(user.userId);
+  }
+
+  /** Ends only this session; the user's other ones go on */
+  @UseGuards(AuthGuard('jwt'))
+  @Post('logout')
+  @HttpCode(204)
+  async logout(@GetUser() user: JwtAuthDto) {
+    await this.authService.endSession(user);
   }
 
   @UseGuards(AuthGuard('jwt'))
