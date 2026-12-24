@@ -1,6 +1,6 @@
 # SPEC-018: Router Bluetooth status next to auto setup
 
-- **Status:** Accepted
+- **Status:** Implemented
 - **Created:** 2026-12-01
 - **Related:** FKMTime/fkm-monorepo#20 (router Bluetooth runbook),
   SPEC-008 (in-memory device state pushed to the Devices page),
@@ -116,8 +116,10 @@ check is one `adapters()` D-Bus call with no scan, so it's cheap.
 { "type": "ConnectorStatus", "data": { "bluetooth": "no_adapter" } }
 ```
 
-- It's sent with `send_async_request` (no tag, no reply awaited), like
-  `StationLink`.
+- It has no tag and no reply is awaited, like `StationLink`. It's written
+  straight to the socket instead of going through the request queue, so a
+  backend that was away gets only the current state, not older ones queued
+  meanwhile.
 - It's sent when the state changes, and again on every new unix-socket
   connection. The last state lives in `SharedAppState`, and
   `inner_socket_task` writes it right after `UnixStream::connect` succeeds.
@@ -194,18 +196,18 @@ a connector fix and doesn't depend on the backend.
 
 ## Acceptance criteria
 
-- [ ] Connector: `ConnectorStatus { bluetooth: "no_adapter" }` serialises to
+- [x] Connector: `ConnectorStatus { bluetooth: "no_adapter" }` serialises to
       the JSON above, and each state to its snake_case string (unit test).
-- [ ] Connector: the state goes from `ok` to `no_adapter` when the adapter
+- [x] Connector: the state goes from `ok` to `no_adapter` when the adapter
       lookup fails or returns nothing, and back to `ok` when it succeeds again
       (unit test over the state function, adapter lookup faked).
-- [ ] Connector: the status is sent once per change and again after every
+- [x] Connector: the status is sent once per change and again after every
       reconnect to the backend, and never before the first check (unit test on
       the socket task with a fake socket).
-- [ ] Connector: with `adapters()` failing at startup, the Bluetooth task keeps
+- [x] Connector: with `adapters()` failing at startup, the Bluetooth task keeps
       retrying, and once it succeeds auto setup runs (unit test, or manual check
       on the router with `bluetoothd` started after the connector).
-- [ ] Connector: with `NO_BT` set it sends `disabled`.
+- [x] Connector: with `NO_BT` set it sends `disabled`.
 - [x] Backend: `ConnectorStatus` updates the stored state and replies `Empty`.
       An unknown `bluetooth` value is stored as `null`. Closing the sending
       socket resets the state to `null` (unit tests in `socket.server.spec.ts`).
