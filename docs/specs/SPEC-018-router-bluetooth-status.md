@@ -138,7 +138,9 @@ check is one `adapters()` D-Bus call with no scan, so it's cheap.
 - When that socket closes or errors, the state goes back to `null`
   (unknown). A dead connector doesn't leave behind a stale `no_adapter`, or
   a stale `ok`.
-- `ConnectorStatusDto` is validated like the other socket DTOs.
+- `ConnectorStatusDto` is a plain interface like the other socket DTOs, which
+  have no validation of their own. The service checks the value: a missing or
+  malformed `bluetooth` is stored as `null` too.
 
 ### Socket.io
 
@@ -171,9 +173,10 @@ needs no new event. An older frontend ignores the extra field.
     The connector could tell later if one turns out to be noise.
 - Nothing shows for `ok`, `disabled` or `null`. `disabled` is a deliberate
   setup (`NO_BT`, or a deployment without Bluetooth), not a fault.
-- While auto setup is on, the Auto setup button gets an amber dot instead
-  of the pulsing one, so the problem is visible even when the banner is
-  scrolled off on mobile.
+- In that same case only (auto setup on and `no_adapter`), the Auto setup
+  button gets a still amber dot instead of the pulsing one, so the problem
+  is visible even when the banner is scrolled off on mobile. While auto setup
+  is on in any other state, the dot pulses as it does today.
 - The banner goes away by itself when the state turns `ok` (after the fix
   the connector reconnects and reports it) or auto setup ends.
 
@@ -203,15 +206,15 @@ a connector fix and doesn't depend on the backend.
       retrying, and once it succeeds auto setup runs (unit test, or manual check
       on the router with `bluetoothd` started after the connector).
 - [ ] Connector: with `NO_BT` set it sends `disabled`.
-- [ ] Backend: `ConnectorStatus` updates the stored state and replies `Empty`.
+- [x] Backend: `ConnectorStatus` updates the stored state and replies `Empty`.
       An unknown `bluetooth` value is stored as `null`. Closing the sending
       socket resets the state to `null` (unit tests in `socket.server.spec.ts`).
-- [ ] Backend: `autoSetupStatus` carries `bluetooth` on `joinDevices`, and goes
+- [x] Backend: `autoSetupStatus` carries `bluetooth` on `joinDevices`, and goes
       out again to the `device` room when it changes (unit test).
-- [ ] Frontend: the banner and amber dot show only for auto setup on +
+- [x] Frontend: the banner and amber dot show only for auto setup on +
       `no_adapter`, and hide for `ok`, `disabled`, `null` and auto setup off
       (component test).
-- [ ] e2e: a fake connector on the unix socket sends `no_adapter`, auto setup
+- [x] e2e: a fake connector on the unix socket sends `no_adapter`, auto setup
       is switched on, and the banner appears. The socket closes and the banner
       goes away (Playwright, station socket helper).
 - [ ] Manual, on a router: with the chip in its dead state (see the runbook),

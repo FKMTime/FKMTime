@@ -889,6 +889,7 @@ describe('socket.io gateways (e2e)', () => {
       expect(await onJoin).toEqual({
         remainingMs: null,
         durationMs: AUTO_SETUP_DURATION_MS,
+        bluetooth: null,
       });
 
       const started = waitForEvent(organizer, 'autoSetupStatus');
@@ -902,7 +903,34 @@ describe('socket.io gateways (e2e)', () => {
       expect(await stopped).toEqual({
         remainingMs: null,
         durationMs: AUTO_SETUP_DURATION_MS,
+        bluetooth: null,
       });
+    });
+
+    it('tells the devices page when Bluetooth stops responding (SPEC-018)', async () => {
+      const organizer = await connect(organizerToken);
+      const onJoin = waitForEvent(organizer, 'autoSetupStatus');
+      organizer.emit('joinDevices');
+      expect(await onJoin).toMatchObject({ bluetooth: null });
+
+      const connector = await StationClient.connect(stationServer.path);
+      try {
+        const reported = waitForEvent(organizer, 'autoSetupStatus');
+        const reply = await connector.request('ConnectorStatus', {
+          bluetooth: 'no_adapter',
+        });
+        expect(reply).toMatchObject({
+          type: 'EmptyResp',
+          data: { error: false },
+        });
+        expect(await reported).toMatchObject({ bluetooth: 'no_adapter' });
+
+        const gone = waitForEvent(organizer, 'autoSetupStatus');
+        connector.close();
+        expect(await gone).toMatchObject({ bluetooth: null });
+      } finally {
+        connector.close();
+      }
     });
 
     it('switches itself off after five minutes', async () => {

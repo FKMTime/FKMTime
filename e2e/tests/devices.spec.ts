@@ -318,6 +318,40 @@ test.describe("devices", () => {
         await expect(page.getByLabel("Time left")).toHaveCount(0);
     });
 
+    test("says when auto setup can't reach stations over Bluetooth", async ({
+        page,
+    }) => {
+        await page.goto("/devices");
+        const autoSetup = page.getByRole("switch", { name: "Auto setup" });
+        const alert = page
+            .getByRole("alert")
+            .filter({ hasText: "Auto setup can't reach new stations" });
+
+        const connector = await Station.connect();
+        try {
+            await connector.connectorStatus("no_adapter");
+            // Nothing to warn about until somebody uses auto setup
+            await expect(autoSetup).not.toBeChecked();
+            await expect(alert).toHaveCount(0);
+
+            await autoSetup.click();
+            await expect(autoSetup).toBeChecked();
+            await expect(alert).toContainText("unplug it for 10 seconds");
+            await expect(alert).toContainText(
+                "check that its Bluetooth adapter is plugged in"
+            );
+
+            // The connector going away leaves the state unknown
+            connector.close();
+            await expect(alert).toHaveCount(0);
+            await expect(autoSetup).toBeChecked();
+        } finally {
+            connector.close();
+            if (await autoSetup.isChecked()) await autoSetup.click();
+        }
+        await expect(autoSetup).not.toBeChecked();
+    });
+
     test("does not run auto setup without the WiFi details", async ({
         page,
     }) => {

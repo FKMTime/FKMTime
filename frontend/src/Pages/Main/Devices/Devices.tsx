@@ -34,7 +34,9 @@ import {
     sortDevicesByName,
 } from "@/lib/devices";
 import {
+    AutoSetupStatusEvent,
     AvailableDevice,
+    BluetoothState,
     Device,
     DeviceErrorEvent,
     DeviceSignalEvent,
@@ -47,6 +49,7 @@ import { idToHex } from "@/lib/utils";
 import { socket } from "@/socket";
 
 import { AutoSetupSwitch } from "./Components/AutoSetupSwitch";
+import { BluetoothAlert } from "./Components/BluetoothAlert";
 import CreateDeviceModal from "./Components/CreateDeviceModal";
 import DeviceItem from "./Components/DeviceItem";
 import UploadFirmware from "./Tabs/UploadFirmware/UploadFirmware";
@@ -99,12 +102,17 @@ const Devices = () => {
         useState<boolean>(false);
     // Devices tend to be added a room at a time, so the next one starts there
     const [lastAddedRoomId, setLastAddedRoomId] = useState<string>();
-    // Local time the server switches auto setup off at (null while off), and
-    // how long a run lasts
+    // Local time the server switches auto setup off at (null while off), how
+    // long a run lasts, and whether the Bluetooth it needs works
     const [autoSetup, setAutoSetup] = useState<{
         endsAt: number | null;
         durationMs: number;
-    }>({ endsAt: null, durationMs: 0 });
+        bluetooth: BluetoothState;
+    }>({ endsAt: null, durationMs: 0, bluetooth: null });
+    // Only a fault while auto setup needs it; unknown or turned off on
+    // purpose shows nothing (SPEC-018)
+    const isBluetoothDown =
+        autoSetup.endsAt !== null && autoSetup.bluetooth === "no_adapter";
 
     const fetchData = () => {
         void refetch();
@@ -189,13 +197,12 @@ const Devices = () => {
         // Sent on joining the room and on every change; the time left rather
         // than the deadline, so a skewed local clock still counts down right
         autoSetupStatus: (data) => {
-            const { remainingMs, durationMs } = data as {
-                remainingMs: number | null;
-                durationMs: number;
-            };
+            const { remainingMs, durationMs, bluetooth } =
+                data as AutoSetupStatusEvent;
             setAutoSetup({
                 endsAt: remainingMs === null ? null : Date.now() + remainingMs,
                 durationMs,
+                bluetooth,
             });
         },
     });
@@ -234,6 +241,7 @@ const Devices = () => {
             <AutoSetupSwitch
                 endsAt={autoSetup.endsAt}
                 durationMs={autoSetup.durationMs}
+                isBluetoothDown={isBluetoothDown}
             />
             <Button
                 size={isMobile ? "lg" : "default"}
@@ -280,6 +288,8 @@ const Devices = () => {
                     <div className="hidden gap-2 md:flex">{deviceButtons}</div>
                 </div>
             </div>
+            {/* On mobile the button is further down, so the alert is too */}
+            {isBluetoothDown && !isMobile && <BluetoothAlert />}
             {tab === "allDevices" && (
                 <>
                     {availableDevices.map((device) => (
@@ -339,6 +349,7 @@ const Devices = () => {
                     {isMobile ? (
                         <>
                             <div className="flex gap-2">{deviceButtons}</div>
+                            {isBluetoothDown && <BluetoothAlert />}
                             <div className="flex items-center gap-2.5">
                                 <span className="flex-1 text-sm font-semibold">
                                     {countLabel}

@@ -1,4 +1,5 @@
 import { AppGateway } from './app.gateway';
+import { AUTO_SETUP_DURATION_MS } from './competition/autoSetup';
 
 describe('AppGateway device requests', () => {
   let gateway: AppGateway;
@@ -68,6 +69,59 @@ describe('AppGateway device requests', () => {
       request(33, 2002),
       request(22, 1001),
     ]);
+  });
+});
+
+describe('AppGateway Bluetooth state (SPEC-018)', () => {
+  let gateway: AppGateway;
+  let emit: jest.Mock;
+  let to: jest.Mock;
+
+  const status = (bluetooth: string | null) => ({
+    remainingMs: null,
+    durationMs: AUTO_SETUP_DURATION_MS,
+    bluetooth,
+  });
+
+  beforeEach(() => {
+    gateway = new AppGateway();
+    emit = jest.fn();
+    to = jest.fn(() => ({ emit }));
+    gateway.server = { to } as any;
+  });
+
+  it('is part of the auto setup status a joining panel gets', async () => {
+    const socket = { join: jest.fn(), emit: jest.fn() };
+    await gateway.handleJoinDevices(socket as any);
+    expect(socket.emit).toHaveBeenLastCalledWith(
+      'autoSetupStatus',
+      status(null),
+    );
+
+    gateway.setBluetoothState('no_adapter');
+    await gateway.handleJoinDevices(socket as any);
+    expect(socket.emit).toHaveBeenLastCalledWith(
+      'autoSetupStatus',
+      status('no_adapter'),
+    );
+  });
+
+  it('goes out to the devices room only when it changes', () => {
+    gateway.setBluetoothState(null);
+    expect(emit).not.toHaveBeenCalled();
+
+    gateway.setBluetoothState('no_adapter');
+    gateway.setBluetoothState('no_adapter');
+    expect(to).toHaveBeenCalledWith('device');
+    expect(emit).toHaveBeenCalledTimes(1);
+    expect(emit).toHaveBeenLastCalledWith(
+      'autoSetupStatus',
+      status('no_adapter'),
+    );
+
+    gateway.setBluetoothState('ok');
+    expect(emit).toHaveBeenCalledTimes(2);
+    expect(emit).toHaveBeenLastCalledWith('autoSetupStatus', status('ok'));
   });
 });
 

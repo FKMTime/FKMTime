@@ -2,6 +2,8 @@ import { Logger } from '@nestjs/common';
 import { EventEmitter } from 'events';
 import * as net from 'net';
 
+import { AppGateway } from '../app.gateway';
+import { ConnectorStatusService } from './connectorStatus.service';
 import {
   INIT_DATA_RETRY_BASE_MS,
   parseStationJson,
@@ -160,14 +162,22 @@ describe('SocketServer', () => {
 
     let server: SocketServer;
     let assignCard: jest.Mock;
+    let setBluetoothState: jest.Mock;
 
     beforeEach(() => {
       jest.spyOn(Logger.prototype, 'log').mockImplementation();
       jest.spyOn(Logger.prototype, 'warn').mockImplementation();
       assignCard = jest.fn();
+      setBluetoothState = jest.fn();
+      const connectorStatus = new ConnectorStatusService({
+        setBluetoothState,
+      } as unknown as AppGateway);
       server = new SocketServer('/tmp/unused.sock', {
         getServerStatus: jest.fn().mockResolvedValue({ devices: [] }),
         assignCard,
+        handleConnectorStatus: connectorStatus.record.bind(connectorStatus),
+        handleConnectorDisconnected:
+          connectorStatus.disconnected.bind(connectorStatus),
       } as unknown as SocketService);
     });
 
@@ -217,6 +227,85 @@ describe('SocketServer', () => {
 
       expect(() => server.sendToAll(broadcast)).not.toThrow();
       expect(open.write).toHaveBeenCalledTimes(1);
+    });
+
+    describe('the connector status (SPEC-018)', () => {
+      const report = async (socket: FakeSocket, data: unknown) => {
+        socket.emit(
+          'data',
+          Buffer.from(
+            JSON.stringify({ type: 'ConnectorStatus', tag: 3, data }) + '\0',
+          ),
+        );
+        await new Promise((resolve) => setImmediate(resolve));
+      };
+
+      it('is stored and answered with Empty', async () => {
+        const socket = await connect();
+
+        await report(socket, { bluetooth: 'no_adapter' });
+
+        expect(setBluetoothState.mock.calls).toEqual([['no_adapter']]);
+        expect(socket.write).toHaveBeenCalledTimes(1);
+        expect(
+          JSON.parse(socket.write.mock.calls[0][0].replace(/\0$/, '')),
+        ).toMatchObject({ type: 'EmptyResp', tag: 3, data: { error: false } });
+      });
+
+      it('is read without a tag, the way the connector sends it', async () => {
+        const socket = await connect();
+
+        socket.emit(
+          'data',
+          Buffer.from(
+            '{"type":"ConnectorStatus","data":{"bluetooth":"disabled"}}\0',
+          ),
+        );
+        await new Promise((resolve) => setImmediate(resolve));
+
+        expect(setBluetoothState).toHaveBeenLastCalledWith('disabled');
+      });
+
+      it.each([
+        ['a state from a newer connector', { bluetooth: 'powered_off' }],
+        ['no state', {}],
+        ['a state of the wrong type', { bluetooth: 1 }],
+        ['no data', null],
+      ])('stores %s as unknown', async (_name, data) => {
+        const socket = await connect();
+
+        await report(socket, { bluetooth: 'no_adapter' });
+        await report(socket, data);
+
+        expect(setBluetoothState).toHaveBeenLastCalledWith(null);
+        expect(socket.write).toHaveBeenCalledTimes(2);
+      });
+
+      it.each([
+        ['closes', 'close', false],
+        ['errors', 'error', new Error('read ECONNRESET')],
+      ])(
+        'is unknown again once its connection %s',
+        async (_name, event, arg) => {
+          const socket = await connect();
+          await report(socket, { bluetooth: 'no_adapter' });
+
+          socket.emit(event, arg);
+
+          expect(setBluetoothState).toHaveBeenLastCalledWith(null);
+        },
+      );
+
+      it('outlives an old connection that closes after the new one reported', async () => {
+        const old = await connect();
+        await report(old, { bluetooth: 'no_adapter' });
+        const current = await connect();
+        await report(current, { bluetooth: 'ok' });
+
+        old.emit('close', false);
+
+        expect(setBluetoothState).toHaveBeenLastCalledWith('ok');
+      });
     });
 
     describe('a tap on a station in card mode', () => {
