@@ -419,6 +419,7 @@ model LiveSync {
   resultId     String         @id @map("result_id")
   result       Result         @relation(fields: [resultId], references: [id], onDelete: Cascade)
   status       LiveSyncStatus
+  version      Int            @default(0)           // goes up each time the result is queued
   sentHash     String?        @map("sent_hash")     // hash of the attempts last sent
   sentAt       DateTime?      @map("sent_at")
   checks       Int            @default(0)           // read-backs that didn't match yet
@@ -436,6 +437,9 @@ model LiveSync {
   in the meantime. Section 4 also re-sends them when it opens a round or adds
   someone.
 
+- **A result that changes while it is being sent** stays `DIRTY` and is sent
+  again. Queueing it raises its `version`, and the outcome of a send or a
+  read-back is kept only when the `version` is still the one it started with.
 - **After a batch is accepted:** the results become `SENT`. About 10 s later
   the worker reads the round (`GET /rounds/{roundId}`) and compares each
   result's attempts to `sentHash`.
