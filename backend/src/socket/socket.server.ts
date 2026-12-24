@@ -69,11 +69,11 @@ export class SocketServer {
     // listener, a reset connection would also crash the whole backend.
     socket.on('error', (e) => {
       this.logger.warn(`Client connection error: ${e.message}`);
-      this.connectedSockets.delete(socket);
+      this.forgetSocket(socket);
     });
     socket.on('close', () => {
       this.logger.log('Client disconnected');
-      this.connectedSockets.delete(socket);
+      this.forgetSocket(socket);
     });
     await this.sendInitDataWithRetry(socket);
     socket.on('data', async (data) => {
@@ -122,6 +122,11 @@ export class SocketServer {
         });
       }
     });
+  }
+
+  private forgetSocket(socket: net.Socket) {
+    this.connectedSockets.delete(socket);
+    this.socketService.handleConnectorDisconnected(socket);
   }
 
   stop(callback: () => void) {
@@ -412,6 +417,20 @@ export class SocketServer {
         false,
       );
       this.socketService.handleStationLink(request.data);
+    } else if (request.type === 'ConnectorStatus') {
+      // Not waited for either (SPEC-018)
+      this.sendResponseWithTag(
+        socket,
+        {
+          type: 'Empty',
+          tag: request.tag,
+          data: {
+            error: false,
+          },
+        },
+        false,
+      );
+      this.socketService.handleConnectorStatus(request.data, socket);
     } else {
       this.logger.error('Unknown request type');
     }

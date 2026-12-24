@@ -7,6 +7,7 @@ import { DeviceModule } from '../device/device.module';
 import { PersonModule } from '../person/person.module';
 import { PhoneKeyModule } from '../phone-key/phone-key.module';
 import { ResultModule } from '../result/result.module';
+import { ConnectorStatusService } from './connectorStatus.service';
 import { SocketController } from './socket.controller';
 import { SocketServer } from './socket.server';
 import { SocketService } from './socket.service';
@@ -21,7 +22,12 @@ import { SocketService } from './socket.service';
     forwardRef(() => PhoneKeyModule),
     forwardRef(() => AppModule),
   ],
-  providers: [SocketServer, SocketService, SocketController],
+  providers: [
+    SocketServer,
+    SocketService,
+    SocketController,
+    ConnectorStatusService,
+  ],
   controllers: [],
   exports: [SocketServer, SocketController],
 })

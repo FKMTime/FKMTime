@@ -70,6 +70,12 @@ export interface StationIncident {
 export type PendingPenalty = number;
 
 /**
+ * Bluetooth on the machine the connector runs on, which auto setup needs
+ * (SPEC-018). `disabled` is on purpose, `no_adapter` is a fault.
+ */
+export type BluetoothState = 'ok' | 'no_adapter' | 'disabled';
+
+/**
  * Panels picking a station as the card scanner. The card assign
  * service listens, so a session can follow its panel's connection without
  * the gateway depending on the service
@@ -153,6 +159,8 @@ export class AppGateway implements OnGatewayDisconnect {
   deviceRequests: DeviceRequest[] = [];
   /** When auto setup switches itself off, in ms since epoch; null while off */
   autoSetupEndsAt: number | null = null;
+  /** Null while unknown: no connector, or one that doesn't report it */
+  private bluetooth: BluetoothState | null = null;
   private stations: Map<number, StationInfo> = new Map();
   private lastSolves: Map<number, LastSolve> = new Map();
   private stationIncidents: StationIncident[] = [];
@@ -255,6 +263,13 @@ export class AppGateway implements OnGatewayDisconnect {
     this.server.to(`device`).emit('autoSetupStatus', this.autoSetupStatus());
   }
 
+  // Server-side only: the connector reported Bluetooth, or went away (SPEC-018)
+  setBluetoothState(bluetooth: BluetoothState | null) {
+    if (bluetooth === this.bluetooth) return;
+    this.bluetooth = bluetooth;
+    this.server.to(`device`).emit('autoSetupStatus', this.autoSetupStatus());
+  }
+
   // Time left rather than the deadline, so a panel whose clock is off by a
   // few minutes still counts down correctly
   private autoSetupStatus() {
@@ -264,6 +279,7 @@ export class AppGateway implements OnGatewayDisconnect {
           ? null
           : Math.max(0, this.autoSetupEndsAt - Date.now()),
       durationMs: AUTO_SETUP_DURATION_MS,
+      bluetooth: this.bluetooth,
     };
   }
 

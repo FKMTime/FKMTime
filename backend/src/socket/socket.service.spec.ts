@@ -161,6 +161,7 @@ describe('SocketService', () => {
         stationErrors,
         cardAssign as never,
         {} as never,
+        {} as never,
       );
     });
 

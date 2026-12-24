@@ -134,6 +134,11 @@ export class Station {
         return this.send("PersonInfo", { espId, cardId, isCompetitor });
     }
 
+    /** What the micro connector reports about its machine (SPEC-018) */
+    connectorStatus(bluetooth: "ok" | "no_adapter" | "disabled") {
+        return this.send("ConnectorStatus", { bluetooth });
+    }
+
     createAttendance(espId: number, cardId: string) {
         return this.send("CreateAttendance", {
             espId,
