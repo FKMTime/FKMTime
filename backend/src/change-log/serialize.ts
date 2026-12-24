@@ -6,7 +6,7 @@ import { resultSlots, SlotRound } from './resultSlots';
 /**
  * Change-log records built from the venue's rows. Each holds what its entity's
  * schema lists and nothing else: no panel users, scrambles, tokens, Wi-Fi,
- * card ids, birthdates or emails.
+ * card ids or emails.
  */
 
 const iso = (date: Date) => date.toISOString();

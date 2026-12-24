@@ -108,6 +108,13 @@ describe('PersonController (e2e)', () => {
       expect(res.body).toHaveProperty('registrantId');
     });
 
+    it('returns 404 for a person who does not exist', async () => {
+      await request(app.getHttpServer())
+        .get('/person/00000000-0000-4000-8000-000000000000')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .expect(404);
+    });
+
     it('returns 401 when not authenticated', async () => {
       await request(app.getHttpServer()).get(`/person/${personId}`).expect(401);
     });

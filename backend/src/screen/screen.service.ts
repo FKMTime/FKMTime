@@ -4,6 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { createHash, randomBytes, randomInt } from 'crypto';
+import { requireImportedCompetition } from 'src/competition/importedCompetition';
 import { DbService } from 'src/db/db.service';
 
 import { Prisma, Screen } from '../generated/prisma/client';
@@ -214,6 +215,7 @@ export class ScreenService {
 
   /** Add the screen showing `code`; its socket gets the token */
   async add(dto: AddScreenDto, now = Date.now()) {
+    await requireImportedCompetition(this.prisma, 'screens');
     this.prune(now);
     const code = dto.code.trim().toUpperCase();
     const pending = this.pending.get(code);

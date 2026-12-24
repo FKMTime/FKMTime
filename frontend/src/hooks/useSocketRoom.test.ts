@@ -70,6 +70,16 @@ describe("useSocketRoom", () => {
         expect(fake.emitted).toEqual([["joinDevices", undefined]]);
     });
 
+    it("sends no leave once the connection is closed", () => {
+        const { unmount } = renderHook(() => useSocketRoom("Devices"), {
+            wrapper: QueryWrapper,
+        });
+        fake.connected = false;
+        unmount();
+
+        expect(fake.emitted).toEqual([["joinDevices", undefined]]);
+    });
+
     it("refetches the named query when its event arrives", () => {
         const invalidate = vi.spyOn(queryClient, "invalidateQueries");
         renderHook(

@@ -1,9 +1,10 @@
 import {
   IsBoolean,
+  IsInt,
   IsNotEmpty,
-  IsNumber,
   IsString,
   Matches,
+  Min,
 } from 'class-validator';
 import { roundIdRegex } from 'src/constants';
 
@@ -21,7 +22,8 @@ export class CreateScrambledAttemptDto {
   @IsNotEmpty()
   roundId: string;
 
-  @IsNumber()
+  @IsInt()
+  @Min(1)
   attemptNumber: number;
 
   @IsBoolean()

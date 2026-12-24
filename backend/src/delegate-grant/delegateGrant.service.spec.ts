@@ -1,8 +1,12 @@
-import { HttpException } from '@nestjs/common';
+import { HttpException, Logger } from '@nestjs/common';
 import { AppGateway } from 'src/app.gateway';
 import { DbService } from 'src/db/db.service';
 
-import { DelegateGrant, Role } from '../generated/prisma/client';
+import {
+  DelegateGrant,
+  DelegateGrantPermission,
+  Role,
+} from '../generated/prisma/client';
 import { found } from '../test-utils/found';
 import { DelegateGrantService } from './delegateGrant.service';
 
@@ -19,6 +23,8 @@ interface State {
   solvedInRoom: string[];
   /** resultId -> person and round */
   results: Record<string, { personId: string; roundId: string }>;
+  /** The roles of every user; null when the user was deleted */
+  roles: Role[] | null;
 }
 
 const grant = (fields: Partial<DelegateGrant>): DelegateGrant => ({
@@ -50,6 +56,10 @@ const fakeDb = (state: State) => {
         async ({ where }) =>
           state.grants.find((g) => matches(g, where)) ?? null,
       ),
+      findUnique: jest.fn(
+        async ({ where }) =>
+          state.grants.find((g) => g.id === where.id) ?? null,
+      ),
       count: jest.fn(
         async ({ where }) =>
           state.grants.filter((g) => matches(g, where)).length,
@@ -62,6 +72,9 @@ const fakeDb = (state: State) => {
         Object.assign(updated, data);
         return updated;
       }),
+    },
+    user: {
+      findUnique: jest.fn(async () => state.roles && { roles: state.roles }),
     },
     room: { findMany: jest.fn(async () => state.rooms) },
     staffActivity: {
@@ -95,19 +108,22 @@ const setup = (overrides: Partial<State> = {}) => {
       'r-other': { personId: 'other', roundId: ROUND },
       'r-next-round': { personId: 'assigned', roundId: '333-r2' },
     },
+    roles: [Role.STAFF],
     ...overrides,
   };
   const gateway = {
     handleDelegateGrantChanged: jest.fn(),
     handleDelegateGrantAction: jest.fn(),
+    removeFromIncidents: jest.fn(),
   };
+  const db = fakeDb(state);
   const service = new DelegateGrantService(
-    fakeDb(state) as unknown as DbService,
+    db as unknown as DbService,
     gateway as unknown as AppGateway,
   );
   // The room started the group at GROUP_STARTED_AT
   service.useGroupEnteredAt(() => GROUP_STARTED_AT.getTime());
-  return { service, state, gateway };
+  return { service, state, gateway, db };
 };
 
 const helper = { userId: 'helper', roles: [Role.STAFF] };
@@ -259,6 +275,49 @@ describe('DelegateGrantService.authorize', () => {
     expect(message).toMatch(/doesn't include deleting attempts/);
   });
 
+  it.each<{ permissions: DelegateGrantPermission[] }>([
+    { permissions: [] },
+    { permissions: ['GIVE_EXTRA'] },
+    { permissions: ['EDIT_ATTEMPT'] },
+  ])(
+    'allows editing attempts whatever was ticked: %j',
+    async ({ permissions }) => {
+      const { service } = setup({ grants: [grant({ permissions })] });
+      await expect(
+        service.authorize(helper, 'EDIT_ATTEMPT', { resultId: 'r-assigned' }),
+      ).resolves.toMatchObject({ id: 'grant-1' });
+    },
+  );
+
+  it('needs every action of a change in one grant, and names a missing one', async () => {
+    const { service } = setup({
+      grants: [grant({ permissions: ['REORDER_ATTEMPTS'] })],
+    });
+    const target = { resultId: 'r-assigned' };
+    await expect(
+      service.authorize(helper, ['EDIT_ATTEMPT', 'REORDER_ATTEMPTS'], target),
+    ).resolves.toMatchObject({ id: 'grant-1' });
+    const { status, message } = await refusal(
+      service.authorize(helper, ['REORDER_ATTEMPTS', 'DELETE_ATTEMPT'], target),
+    );
+    expect(status).toBe(403);
+    expect(message).toMatch(/doesn't include deleting attempts/);
+  });
+
+  it('refuses editing outside the group and the round', async () => {
+    const { service } = setup();
+    for (const target of [
+      { personId: 'other', roundId: ROUND },
+      { personId: 'assigned', roundId: '333-r2' },
+    ]) {
+      const { status, message } = await refusal(
+        service.authorize(helper, 'EDIT_ATTEMPT', target),
+      );
+      expect(status).toBe(403);
+      expect(message).toMatch(/doesn't cover this competitor/);
+    }
+  });
+
   it('allows a ticked action', async () => {
     const { service } = setup({
       grants: [grant({ permissions: ['DNF_ALL'] })],
@@ -276,6 +335,104 @@ describe('DelegateGrantService.authorize', () => {
       service.authorize(helper, 'RESOLVE_INCIDENT', { resultId: 'r-assigned' }),
     );
     expect(message).toMatch(/has ended/);
+  });
+});
+
+describe('DelegateGrantService when access ends', () => {
+  const active = (fields: Partial<DelegateGrant> = {}) =>
+    grant({ activatedAt: GROUP_STARTED_AT, ...fields });
+
+  it('takes the user out of the incidents room, then tells their panel', async () => {
+    const { service, gateway } = setup({ grants: [active()] });
+    await service.endGrant('grant-1', 'delegate');
+    expect(gateway.removeFromIncidents).toHaveBeenCalledWith('helper');
+    expect(gateway.handleDelegateGrantChanged).toHaveBeenCalledTimes(1);
+    expect(
+      gateway.removeFromIncidents.mock.invocationCallOrder[0],
+    ).toBeLessThan(
+      gateway.handleDelegateGrantChanged.mock.invocationCallOrder[0],
+    );
+  });
+
+  it('does the same when the group stops', async () => {
+    const { service, gateway } = setup({
+      grants: [active()],
+      rooms: [{ id: 'room-1', currentGroupIds: [] }],
+    });
+    await service.syncWithRooms();
+    expect(gateway.removeFromIncidents).toHaveBeenCalledWith('helper');
+    expect(gateway.handleDelegateGrantChanged).toHaveBeenCalledTimes(1);
+  });
+
+  describe('for several users at once', () => {
+    const setupTwo = () =>
+      setup({
+        grants: [active(), active({ id: 'grant-2', userId: 'second' })],
+        rooms: [{ id: 'room-1', currentGroupIds: [] }],
+      });
+    const usersOf = (mock: jest.Mock) => mock.mock.calls.map(([id]) => id);
+
+    beforeEach(() => {
+      jest.spyOn(Logger.prototype, 'error').mockImplementation();
+    });
+    afterEach(() => jest.restoreAllMocks());
+
+    it('takes everyone out when the lookup of one fails', async () => {
+      const { service, gateway, db } = setupTwo();
+      db.user.findUnique.mockRejectedValueOnce(new Error('No connection'));
+      await service.syncWithRooms();
+      expect(usersOf(gateway.removeFromIncidents)).toEqual([
+        'helper',
+        'second',
+      ]);
+      expect(usersOf(gateway.handleDelegateGrantChanged)).toEqual([
+        'helper',
+        'second',
+      ]);
+    });
+
+    it('goes on when one cannot be taken out', async () => {
+      const { service, gateway } = setupTwo();
+      gateway.removeFromIncidents.mockRejectedValueOnce(new Error('Timeout'));
+      await service.syncWithRooms();
+      expect(gateway.removeFromIncidents).toHaveBeenCalledWith('second');
+      expect(usersOf(gateway.handleDelegateGrantChanged)).toEqual([
+        'helper',
+        'second',
+      ]);
+    });
+
+    it('takes out those already ended when saving the next fails', async () => {
+      const { service, state, gateway, db } = setupTwo();
+      db.delegateGrant.update
+        .mockImplementationOnce(async ({ data }) =>
+          Object.assign(state.grants[0], data),
+        )
+        .mockRejectedValueOnce(new Error('No connection'));
+      await expect(service.syncWithRooms()).rejects.toThrow('No connection');
+      expect(usersOf(gateway.removeFromIncidents)).toEqual(['helper']);
+      expect(usersOf(gateway.handleDelegateGrantChanged)).toEqual(['helper']);
+    });
+  });
+
+  it('leaves the user in the room when access starts', async () => {
+    const { service, gateway } = setup();
+    await service.syncWithRooms();
+    expect(gateway.handleDelegateGrantChanged).toHaveBeenCalledTimes(1);
+    expect(gateway.removeFromIncidents).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [
+      'who has access for another group',
+      { grants: [active(), active({ id: 'grant-2', groupId: '333-r1-g3' })] },
+    ],
+    ['who became a delegate', { grants: [active()], roles: [Role.DELEGATE] }],
+  ])('keeps a user %s in the room', async (_who, state) => {
+    const { service, gateway } = setup(state);
+    await service.endGrant('grant-1', 'delegate');
+    expect(gateway.removeFromIncidents).not.toHaveBeenCalled();
+    expect(gateway.handleDelegateGrantChanged).toHaveBeenCalledWith('helper');
   });
 });
 

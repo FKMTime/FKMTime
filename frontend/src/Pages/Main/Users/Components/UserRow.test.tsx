@@ -57,6 +57,46 @@ describe("UserRow", () => {
         );
     });
 
+    describe("for your own account", () => {
+        beforeEach(() => {
+            localStorage.setItem(
+                "fkmtime-userInfo",
+                JSON.stringify({ id: "user-1", roles: ["ADMIN"] })
+            );
+        });
+        afterEach(() => localStorage.clear());
+
+        it("leaves out deleting it", async () => {
+            const own = await actions(["ADMIN"], []);
+            expect(own).toContain("Change password");
+            expect(own).not.toContain("Delete user");
+        });
+
+        it("shows your roles without a way to change them", async () => {
+            render(
+                <ConfirmProvider>
+                    <ul>
+                        <UserRow
+                            user={user(["ADMIN"])}
+                            fetchData={vi.fn()}
+                            variant="list"
+                        />
+                    </ul>
+                </ConfirmProvider>,
+                { wrapper: QueryWrapper }
+            );
+            await userEvent.click(
+                screen.getByRole("button", { name: "Edit user" })
+            );
+            await screen.findByText(/You can't change your own roles/);
+            expect(screen.queryByText("Select roles")).toBeNull();
+        });
+    });
+
+    it("offers deleting someone else's account", async () => {
+        expect(await actions(["STAFF"], [])).toContain("Delete user");
+    });
+
     it("leaves it out for a delegate, who can do it all already", async () => {
         expect(await actions(["DELEGATE"], ["333-r1-g1"])).not.toContain(
             "Give delegate access…"

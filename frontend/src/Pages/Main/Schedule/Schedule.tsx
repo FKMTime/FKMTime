@@ -37,10 +37,11 @@ import { cn } from "@/lib/utils";
 // Literal class strings, so Tailwind sees both; the second adds the links column.
 // Every flexible column has a fixed minimum, so rows sized with min-w-min all get
 // the same tracks whatever their content, and the columns line up across rows.
+// With the links they need 928px, so the table fits a 1280px wide laptop.
 const ROW_GRID =
-    "grid grid-cols-[96px_96px_minmax(18rem,1.6fr)_minmax(90px,1fr)_minmax(96px,1fr)_minmax(90px,1fr)_minmax(84px,1fr)_60px] gap-4 px-5";
+    "grid grid-cols-[108px_minmax(18rem,1.6fr)_minmax(110px,1fr)_minmax(150px,1.2fr)] gap-4 px-5";
 const ROW_GRID_WITH_LINKS =
-    "grid grid-cols-[96px_96px_minmax(18rem,1.6fr)_minmax(90px,1fr)_minmax(96px,1fr)_minmax(90px,1fr)_minmax(84px,1fr)_60px_180px] gap-4 px-5";
+    "grid grid-cols-[108px_minmax(18rem,1.6fr)_minmax(110px,1fr)_minmax(150px,1.2fr)_168px] gap-4 px-5";
 
 interface Loaded {
     /** Room and day the activities belong to */
@@ -48,6 +49,32 @@ interface Loaded {
     activities?: Activity[];
     error?: string;
 }
+
+/** The number stays on the same line as the word */
+const groupsText = (groups: number) =>
+    `${groups}\u00a0${groups === 1 ? "group" : "groups"}`;
+
+/** A round still running reads "Started 10:05", which needs no label */
+const realTimeText = (real: string) =>
+    real.startsWith("Started") ? real : `Real ${real}`;
+
+const NowBadge = () => (
+    <StatusBadge tone="primary" withDot>
+        Now
+    </StatusBadge>
+);
+
+interface TwoLinesProps {
+    first?: string | null;
+    second?: string | null | false;
+}
+
+const TwoLines = ({ first, second }: TwoLinesProps) => (
+    <span className="flex flex-col text-muted-foreground">
+        {first && <span>{first}</span>}
+        {second && <span className="text-xs">{second}</span>}
+    </span>
+);
 
 const isOngoing = (activity: Activity, now: Date) =>
     new Date(activity.startTime) <= now && now < new Date(activity.endTime);
@@ -220,18 +247,14 @@ const Schedule = () => {
                                     <span className="min-w-0 flex-1">
                                         <ActivityName activity={activity} />
                                     </span>
-                                    {ongoing && (
-                                        <StatusBadge tone="primary" withDot>
-                                            Now
-                                        </StatusBadge>
-                                    )}
+                                    {ongoing && <NowBadge />}
                                 </div>
                                 <span className="text-sm">
                                     {scheduled}
                                     {real && (
                                         <span className="text-muted-foreground">
                                             {" "}
-                                            · Real {real}
+                                            · {realTimeText(real)}
                                         </span>
                                     )}
                                 </span>
@@ -245,8 +268,7 @@ const Schedule = () => {
                                                 `Cutoff ${details.cutoff}`,
                                             details.proceeds &&
                                                 `Proceed ${details.proceeds}`,
-                                            groups > 0 &&
-                                                `${groups} ${groups === 1 ? "group" : "groups"}`,
+                                            groups > 0 && groupsText(groups),
                                         ]
                                             .filter(Boolean)
                                             .join(" · ")}
@@ -273,16 +295,10 @@ const Schedule = () => {
                             "min-w-min py-2.5 text-xs font-semibold text-muted-foreground"
                         )}
                     >
-                        <span>Scheduled</span>
-                        <span title="From the first to the last device attempt of the round">
-                            Real
-                        </span>
+                        <span>Time</span>
                         <span>Activity</span>
                         <span>Format</span>
-                        <span>Time limit</span>
-                        <span>Cutoff</span>
-                        <span>Proceed</span>
-                        <span className="text-right">Groups</span>
+                        <span>Limits</span>
                         {showLinks && <span />}
                     </div>
                     {rows.map(
@@ -298,32 +314,48 @@ const Schedule = () => {
                                 key={activity.id}
                                 className={cn(
                                     rowGrid,
-                                    "min-h-11 min-w-min items-center border-t text-sm",
+                                    "min-h-11 min-w-min items-center border-t py-2 text-sm",
                                     ongoing && "bg-primary-soft"
                                 )}
                             >
-                                <span className="font-semibold tabular-nums">
-                                    {scheduled}
+                                <span className="flex flex-col tabular-nums">
+                                    <span className="font-semibold">
+                                        {scheduled}
+                                    </span>
+                                    {real && (
+                                        <span
+                                            title="From the first to the last device attempt of the round"
+                                            className="text-xs text-muted-foreground"
+                                        >
+                                            {realTimeText(real)}
+                                        </span>
+                                    )}
                                 </span>
-                                <span className="text-muted-foreground tabular-nums">
-                                    {real}
+                                <span className="flex flex-col">
+                                    <span className="flex items-center gap-2">
+                                        <ActivityName activity={activity} />
+                                        {ongoing && <NowBadge />}
+                                    </span>
+                                    {groups > 0 && (
+                                        <span className="text-xs text-muted-foreground">
+                                            {groupsText(groups)}
+                                        </span>
+                                    )}
                                 </span>
-                                <ActivityName activity={activity} />
-                                <span className="text-muted-foreground">
-                                    {details?.format}
-                                </span>
-                                <span className="text-muted-foreground">
-                                    {details?.timeLimit}
-                                </span>
-                                <span className="text-muted-foreground">
-                                    {details?.cutoff}
-                                </span>
-                                <span className="text-muted-foreground">
-                                    {details?.proceeds}
-                                </span>
-                                <span className="text-right text-muted-foreground">
-                                    {groups || ""}
-                                </span>
+                                <TwoLines
+                                    first={details?.format}
+                                    second={
+                                        details?.proceeds &&
+                                        `Proceed ${details.proceeds}`
+                                    }
+                                />
+                                <TwoLines
+                                    first={details?.timeLimit}
+                                    second={
+                                        details?.cutoff &&
+                                        `Cutoff ${details.cutoff}`
+                                    }
+                                />
                                 {showLinks && (
                                     <span className="flex justify-end">
                                         {details && (

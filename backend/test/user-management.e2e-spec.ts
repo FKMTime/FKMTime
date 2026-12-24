@@ -173,6 +173,25 @@ describe('User management (e2e)', () => {
       });
     });
 
+    it.each([
+      ['username', { username: username('wca') }],
+      ['password', { password: 'wca-password' }],
+    ])('refuses a %s for an account with a WCA ID', async (_, extra) => {
+      await db.user.deleteMany({ where: { wcaUserId: wcaAccount.wcaUserId } });
+      await as(organizer, request(server()).post('/user'))
+        .send({
+          wcaId: wcaAccount.wcaId,
+          fullName: 'WCA Linked Staff',
+          roles: [Role.STAFF],
+          ...extra,
+        })
+        .expect(400);
+
+      expect(
+        await db.user.count({ where: { wcaUserId: wcaAccount.wcaUserId } }),
+      ).toBe(0);
+    });
+
     it('returns 404 for an unknown WCA ID', async () => {
       await as(organizer, request(server()).post('/user'))
         .send({ wcaId: '2099NONE01', fullName: 'Nobody', roles: [] })
@@ -325,6 +344,85 @@ describe('User management (e2e)', () => {
     });
   });
 
+  describe('an account with a WCA ID', () => {
+    let ids: string[];
+
+    beforeAll(async () => {
+      await db.user.deleteMany({ where: { wcaUserId: wcaAccount.wcaUserId } });
+      const users = await Promise.all(
+        [wcaAccount.wcaUserId, 990_000_201].map((wcaUserId) =>
+          db.user.create({
+            data: { wcaUserId, fullName: 'WCA Staff', roles: [Role.STAFF] },
+          }),
+        ),
+      );
+      ids = users.map(({ id }) => id);
+    });
+
+    afterAll(async () => {
+      await db.user.deleteMany({ where: { id: { in: ids } } });
+    });
+
+    // The panel sends an empty username for every one of these accounts
+    it.each([[''], [null], [undefined]])(
+      'changes its roles when the username sent is %p',
+      async (sent) => {
+        for (const id of ids) {
+          await as(organizer, request(server()).put(`/user/${id}`))
+            .send({
+              username: sent,
+              fullName: 'WCA Staff',
+              roles: [Role.STAFF, Role.ORGANIZER],
+            })
+            .expect(200);
+          expect(await db.user.findUnique({ where: { id } })).toMatchObject({
+            username: null,
+            roles: [Role.STAFF, Role.ORGANIZER],
+          });
+        }
+      },
+    );
+
+    it('is refused a username and a password', async () => {
+      const [id] = ids;
+      await as(organizer, request(server()).put(`/user/${id}`))
+        .send({
+          username: username('wca'),
+          fullName: 'WCA Staff',
+          roles: [Role.STAFF],
+        })
+        .expect(400);
+      const res = await as(
+        organizer,
+        request(server()).put(`/user/password/${id}`),
+      )
+        .send({ password: 'wca-password' })
+        .expect(400);
+
+      expect(res.body.message).toBe(
+        'This account signs in with the WCA, so it has no username or password',
+      );
+      expect(await db.user.findUnique({ where: { id } })).toMatchObject({
+        username: null,
+        password: null,
+      });
+    });
+
+    it('leaves the username as it is when other fields change', async () => {
+      const [id] = ids;
+      const kept = username('wca-kept');
+      await db.user.update({ where: { id }, data: { username: kept } });
+
+      await as(organizer, request(server()).put(`/user/${id}`))
+        .send({ username: kept, fullName: 'New Name', roles: [Role.STAFF] })
+        .expect(200);
+      expect(await db.user.findUnique({ where: { id } })).toMatchObject({
+        username: kept,
+        fullName: 'New Name',
+      });
+    });
+  });
+
   describe('DELETE /user/:id', () => {
     it('deletes the user', async () => {
       await as(
@@ -335,6 +433,23 @@ describe('User management (e2e)', () => {
       expect(
         await db.user.findUnique({ where: { id: staffUserId } }),
       ).toBeNull();
+    });
+
+    it('refuses to delete your own account or take away your own role', async () => {
+      await as(
+        organizer,
+        request(server()).delete(`/user/${organizer.id}`),
+      ).expect(403);
+      await as(organizer, request(server()).put(`/user/${organizer.id}`))
+        .send({
+          username: organizer.username,
+          fullName: 'Organizer',
+          roles: [Role.STAFF],
+        })
+        .expect(403);
+      expect(
+        (await db.user.findUnique({ where: { id: organizer.id } }))?.roles,
+      ).toEqual([Role.ORGANIZER]);
     });
 
     it('refuses an organizer demoting or deleting a delegate', async () => {

@@ -1750,7 +1750,7 @@ export class ResultService {
     // A head-to-head round has no last attempt: the bracket says who plays
     if (
       lastAttempt &&
-      lastAttempt.attemptNumber === maxAttempts &&
+      lastAttempt.attemptNumber >= maxAttempts &&
       !isH2hRound(currentRoundId, wcif)
     ) {
       //No attempts left

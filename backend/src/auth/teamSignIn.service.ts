@@ -11,6 +11,9 @@ import { DbService } from '../db/db.service';
 import { Prisma, Role } from '../generated/prisma/client';
 import { AuthService } from './auth.service';
 
+/** How many sign-ins may wait for FKMTime Auth to answer at once */
+const MAX_PENDING = 500;
+
 interface PendingLogin {
   proof: string;
   nonce: string;
@@ -92,7 +95,6 @@ export class TeamSignInService {
     for (const [key, request] of this.pending) {
       if (request.expires <= Date.now()) this.pending.delete(key);
     }
-    if (this.pending.size >= 500) throw unavailable();
     const state = oauth.generateRandomState();
     const login = {
       // Only this tab gets the proof. Unlike state it never travels in a URL.
@@ -114,6 +116,12 @@ export class TeamSignInService {
       code_challenge: await oauth.calculatePKCECodeChallenge(login.verifier),
     }).toString();
     this.pending.set(state, login);
+    // A new sign-in is never refused for the ones that were started and left:
+    // the oldest makes room (a Map keeps the order they were added in)
+    for (const oldest of this.pending.keys()) {
+      if (this.pending.size <= MAX_PENDING) break;
+      this.pending.delete(oldest);
+    }
     return { url: url.href, proof: login.proof };
   }
 

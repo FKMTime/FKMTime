@@ -40,7 +40,8 @@ panel itself and cannot sign a person in.
    origin plus `/auth/team`. The tab sends the code, state and proof to
    `POST /auth/team/login`. The backend keeps the state, proof, nonce,
    callback and verifier in memory for ten minutes or one use. Restarting
-   during sign-in requires another attempt.
+   during sign-in requires another attempt. At most 500 sign-ins wait at
+   once; a new one drops the oldest instead of being refused.
 2. The backend checks the return against that request and exchanges the
    code at `/api/auth/oauth2/token` with the verifier and client secret.
    Verify the ID token with an OIDC library using the configured issuer's
@@ -54,6 +55,11 @@ panel itself and cannot sign a person in.
 4. Return the usual panel session. Keep secrets and cloud tokens out of
    the browser and logs. Discard the cloud tokens after verification.
    Do not request a WCA token or a refresh token.
+
+An account with a WCA user ID signs in with the WCA only. The panel saves
+no username or password for it, and the password form answers as it does to
+a wrong password. Local panel accounts, the first `admin` among them, sign
+in with their username and password.
 
 ### Who gets admin access
 

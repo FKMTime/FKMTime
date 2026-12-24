@@ -145,7 +145,9 @@ the card.
 `removedById` and `removedByRulingOfId` on every result with
 `removedByRulingOfId` = that result, and sends their scorecards again. Their
 attempts were never touched, so they come back exactly as they were, including
-their double-check.
+their double-check. A user with delegate access for a group (SPEC-013) can undo
+a ruling only when it removed no results in later rounds: those are outside
+the access, so a delegate undoes it.
 
 A result a ruling removed comes back only with that ruling, so the two can't
 disagree. A result removed on its own comes back from its own page (see below).

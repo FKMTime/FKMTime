@@ -8,8 +8,12 @@ import { competitionAtom } from "@/lib/atoms";
 import { getCompetitionInfo } from "@/lib/competition";
 import { getEvents } from "@/lib/events";
 import { ScramblingDeviceRoom } from "@/lib/interfaces";
+import { loadScrambleImages } from "@/lib/scrambleImage";
 import { scramblingDeviceRoomQuery } from "@/lib/scrambling";
-import { isScrambleDeviceTokenValid } from "@/lib/scramblingDevicesAuth";
+import {
+    getScramblingDeviceStatus,
+    logoutScramblingDevice,
+} from "@/lib/scramblingDevicesAuth";
 
 import { ScramblingDeviceOutletContext } from "./scramblingDeviceContext";
 
@@ -25,11 +29,10 @@ const ScramblingDeviceLayout = () => {
     const room: ScramblingDeviceRoom | null = roomData ?? null;
 
     useEffect(() => {
-        isScrambleDeviceTokenValid().then((isLoggedIn) => {
-            if (!isLoggedIn) {
-                navigate("/auth/login");
-                window.location.reload();
-            }
+        getScramblingDeviceStatus().then((status) => {
+            if (status !== "ended") return;
+            logoutScramblingDevice();
+            navigate("/auth/login", { replace: true });
         });
     }, [navigate]);
 
@@ -47,6 +50,10 @@ const ScramblingDeviceLayout = () => {
 
     useEffect(() => {
         getEvents();
+    }, []);
+
+    useEffect(() => {
+        loadScrambleImages().catch(() => undefined);
     }, []);
 
     const context: ScramblingDeviceOutletContext = { room };

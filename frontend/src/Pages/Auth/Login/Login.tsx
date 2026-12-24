@@ -8,7 +8,7 @@ import { useLiveQuery } from "@/hooks/useLiveQuery";
 import { useToast } from "@/hooks/useToast";
 import {
     finishTeamSignIn,
-    isUserLoggedIn,
+    getSessionStatus,
     login,
     loginErrorMessage,
     loginWithWca,
@@ -32,6 +32,9 @@ const deviceCodeErrorMessage = (status: number) =>
 const teamUnavailable =
     "Cannot reach FKMTime Auth. Try again or use a panel account.";
 
+const serverUnavailable =
+    "Cannot reach the server. Check the connection and try again.";
+
 const Login = ({ teamCallback = false }: { teamCallback?: boolean }) => {
     const [teamEnabled, setTeamEnabled] = useState(false);
     useEffect(() => {
@@ -46,6 +49,11 @@ const Login = ({ teamCallback = false }: { teamCallback?: boolean }) => {
     const [mode, setMode] = useState<LoginMode>("signin");
     const [isLoading, setIsLoading] = useState<boolean>(code ? true : false);
     const [error, setError] = useState<string>("");
+    const [isWrongCredentials, setIsWrongCredentials] = useState(false);
+    const showError = (message: string) => {
+        setIsWrongCredentials(false);
+        setError(message);
+    };
     const { data: competition, error: competitionError } =
         useLiveQuery(loginInfoQuery);
 
@@ -63,8 +71,14 @@ const Login = ({ teamCallback = false }: { teamCallback?: boolean }) => {
 
     const handleSubmit = async (username: string, password: string) => {
         setIsLoading(true);
-        const { status, message } = await login(username, password);
-        handleLoginResponse(status, message);
+        const response = await login(username, password).catch(() => null);
+        if (!response) {
+            setIsLoading(false);
+            showError(serverUnavailable);
+            return;
+        }
+        handleLoginResponse(response.status, response.message);
+        setIsWrongCredentials(response.status === 401);
     };
 
     const handleDeviceCode = async (deviceCode: string) => {
@@ -80,7 +94,7 @@ const Login = ({ teamCallback = false }: { teamCallback?: boolean }) => {
 
     const handleTeamLogin = async () => {
         setIsLoading(true);
-        setError("");
+        showError("");
         const message = await startTeamSignIn().catch(() => teamUnavailable);
         if (message) {
             setError(message);
@@ -101,7 +115,7 @@ const Login = ({ teamCallback = false }: { teamCallback?: boolean }) => {
 
     const switchMode = (newMode: LoginMode) => {
         setMode(newMode);
-        setError("");
+        showError("");
     };
 
     // Coming back from WCA sign-in: exchange the code once, and only for a
@@ -134,25 +148,32 @@ const Login = ({ teamCallback = false }: { teamCallback?: boolean }) => {
         const state = callback.searchParams.get("state");
         // The redirect URI as before the state parameter was added
         callback.searchParams.delete("state");
+        // The code works once, so a reload must not send it again
+        window.history.replaceState(window.history.state, "", "/auth/login");
         const exchange = takeOAuthState("login", state)
             ? loginWithWca(code, callback.toString())
             : Promise.resolve(null);
-        exchange.then((res) => {
-            if (!res) {
+        exchange
+            .then((res) => {
+                if (res) {
+                    handleLoginResponse(res.status, res.data.message);
+                    return;
+                }
                 setIsLoading(false);
                 setError(
                     "This sign-in wasn't started from this browser tab. Sign in with WCA again."
                 );
-                return;
-            }
-            handleLoginResponse(res.status, res.data.message);
-        });
+            })
+            .catch(() => {
+                setIsLoading(false);
+                setError(serverUnavailable);
+            });
     }, [code, handleLoginResponse, navigate, teamCallback]);
 
     useEffect(() => {
         if (teamCallback) return;
         const isLoggedIn = async () => {
-            if (await isUserLoggedIn()) {
+            if ((await getSessionStatus()) === "active") {
                 navigate("/");
             }
         };
@@ -211,8 +232,9 @@ const Login = ({ teamCallback = false }: { teamCallback?: boolean }) => {
                             showScramblingDevice={
                                 competition?.useFkmTimeDevices ?? false
                             }
+                            isWrongCredentials={isWrongCredentials}
                             onSubmit={handleSubmit}
-                            onChange={() => setError("")}
+                            onChange={() => showError("")}
                             onWcaLogin={handleWcaLogin}
                             onTeamLogin={
                                 teamEnabled ? handleTeamLogin : undefined

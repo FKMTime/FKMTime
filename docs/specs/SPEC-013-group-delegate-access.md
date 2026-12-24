@@ -31,7 +31,8 @@ you did".
 
 - A delegate gives a user delegate access for one group. It works only while
   that group is running and ends by itself when it stops.
-- With it the user can resolve incidents of competitors in that group.
+- With it the user can resolve incidents and edit attempts of competitors in
+  that group.
 - The delegate picks, each time, which other actions the user gets. The
   default is giving an extra, adding an attempt and reordering attempts.
   Actions on several attempts at once (DNF all, extras for several attempts)
@@ -70,24 +71,30 @@ you did".
 
 ### What a grant allows
 
-A grant always includes **resolving incidents**: on an unresolved attempt in
-scope, correct its time, penalty, judge and comment and mark it resolved — the
-"Resolve" button of the incident form today.
+A grant always includes:
+
+- **Resolving incidents**: on an unresolved attempt in scope, correct its
+  number, time, penalty, judge and comment and mark it resolved — the "Resolve"
+  button of the incident form today.
+- **Editing attempts**: correcting the time, penalty, judge, station and comment
+  of any attempt in scope, also one that isn't an incident. Whoever handles a
+  group's incidents has to fix what was entered wrong too, so it isn't a
+  choice. Changing which attempt it is, or which one counts, is reordering.
 
 On top of that the delegate ticks permissions when giving access:
 
 | Permission | What it unlocks | Default |
 |---|---|---|
-| `GIVE_EXTRA` | "Save and give extra" on an incident, and "Give extra attempt" on one attempt | on |
+| `GIVE_EXTRA` | "Save and give extra" on an incident, and "Give extra attempt" on one attempt; also making a replaced attempt wait for another extra | on |
 | `ADD_ATTEMPT` | Adding an attempt to a result (`POST /attempt`) | on |
-| `REORDER_ATTEMPTS` | Reordering, swapping, and assigning an extra as a replacement | on |
-| `EDIT_ATTEMPT` | Editing an attempt that isn't an incident | off |
-| `DELETE_ATTEMPT` | Deleting an attempt, including "Delete" on an incident | off |
+| `REORDER_ATTEMPTS` | Reordering, swapping, and assigning an extra as a replacement; in the edit form, another number or type, another replacement, and taking an extra back | on |
+| `DELETE_ATTEMPT` | Deleting an attempt, including "Delete" on an incident, and saving one as voided or only scrambled | off |
 | `EXTRAS_FOR_SEVERAL` | "Give extras for several attempts" (SPEC-002) | off |
 | `DNF_ALL` | "DNF all attempts" (SPEC-005) | off |
 
 The defaults are what the dialog pre-ticks; the delegate can change them
-every time. Nothing the grant allows reaches outside its scope, whatever is
+every time, down to none: the grantee then only resolves incidents and edits
+attempts. Nothing the grant allows reaches outside its scope, whatever is
 ticked.
 
 ### Scope
@@ -193,6 +200,11 @@ model DelegateGrantAction {
 }
 ```
 
+`EDIT_ATTEMPT` was a permission the delegate ticked before every grant included
+editing. The value stays in the enum because existing grants may store it, and
+it names the action in the grant's list; whether a grant stores it makes no
+difference (`grantIncludes`).
+
 `User` gets the three back-relations. `resultId`/`attemptId` are plain
 columns, not foreign keys: the action stays in the list after the attempt (or
 the whole result) is deleted, and `personName` and `summary` still say what it
@@ -230,12 +242,22 @@ effect, and ends, on the next request.
 - The guard only answers "might be allowed". Each grantable endpoint decides,
   through one `DelegateGrantService.authorize(user, action, target)` call
   before it calls the service: delegates and admins pass; anyone else needs an
-  active grant whose scope contains the target and whose permissions include
-  the action. Otherwise 403 with a message saying which: "Your delegate access
-  for 3x3x3 Cube, Round 1, Group 2 has ended", "…doesn't include deleting
-  attempts", "…doesn't cover this competitor". `PUT /attempt/:id` serves the
-  incident form, "Give extra attempt" and the edit form, so the change itself
-  says which action it is (`actionForAttemptUpdate`).
+  active grant whose scope contains the target and which includes the action,
+  always or as a ticked permission. Otherwise 403 with a message saying which:
+  "Your delegate access for 3x3x3 Cube, Round 1, Group 2 has ended", "…doesn't
+  include deleting attempts", "…doesn't cover this competitor". `PUT
+  /attempt/:id` serves the incident form, "Give extra attempt" and the edit
+  form, so the change itself says which action it is
+  (`actionForAttemptUpdate`): giving an extra is always `GIVE_EXTRA`, also
+  when the same save corrects the time; marking an incident resolved is
+  `RESOLVE_INCIDENT`; everything else, such as another type or another status
+  on an incident, is `EDIT_ATTEMPT`, so the delegate's list says "Edited".
+  Making a replaced attempt wait for an extra again is `GIVE_EXTRA` too. A save
+  other than resolving also needs `REORDER_ATTEMPTS` when it changes the
+  attempt's number, type or replacement, or takes its extra back, and
+  `DELETE_ATTEMPT` when it makes the attempt voided or only scrambled
+  (`actionsForAttemptUpdate`); one grant has to include all of them. The list
+  names a new number, an extra taken back and another replacement.
 - After the change goes through, the endpoint writes a `DelegateGrantAction`
   for a grantee. It isn't in the change's transaction: losing a log line must
   not undo a ruling a competitor is waiting on, so a failed write is logged and
@@ -243,7 +265,9 @@ effect, and ends, on the next request.
   recording everyone as today.
 - A grantee's `PUT /attempt/:id` never saves the incident as noteworthy, and
   `GET /attempt/:id` leaves out the competitor's earlier incidents. A DNF
-  ruling that would also remove results in later rounds is refused.
+  ruling that would also remove results in later rounds is refused, and so is
+  undoing a ruling that removed some: that brings back results outside the
+  grant's round, so a delegate does it.
 - `GET /incident/unresolved` (and the count) return only in-scope incidents
   for a grantee, across all their active grants.
 
@@ -260,7 +284,8 @@ effect, and ends, on the next request.
 ### Socket.io
 
 - `joinIncidents` accepts delegates and users with a grant that hasn't ended;
-  the panel joins again when its access changes. A grantee
+  the panel joins again when its access changes. When a user's last grant ends,
+  the backend takes their panels out of the room. A grantee
   receives the same incident events as delegates; the frontend shows only
   in-scope ones. The payloads hold nothing a signed-in user can't already read
   on the round's results page.
@@ -279,7 +304,7 @@ effect, and ends, on the next request.
 - Home's room card menu ("…") gets "Give delegate access…". It opens a
   dialog: pick a user (delegates and admins left out), the group (the room's
   running and next groups), and the permission checkboxes with the defaults
-  ticked.
+  ticked. It says that resolving incidents and editing attempts are included.
 - The Users page (Setup → Users) gets "Give delegate access…" in each user's
   row menu, for users who aren't delegates or admins. It opens the same dialog
   with that user already chosen; the groups are those running now and each
@@ -307,7 +332,12 @@ effect, and ends, on the next request.
   Incidents item goes away.
 - On the incident form and the result page, buttons for actions the grant
   doesn't include are hidden, not disabled; so are the result-wide actions a
-  grant never allows (resubmit, assign DNS, delete, remove). A result outside
+  grant never allows (resubmit, assign DNS, delete, remove). Without "Give an
+  extra" the forms for one attempt don't offer "Extra granted" either, nor
+  "Not yet" on an attempt already replaced. Without "Reorder attempts" the edit
+  form keeps the attempt's number (except while resolving an incident), its
+  replacement and an extra already given. On phones, opening a competitor's row
+  in a round checks again who the access covers. A result outside
   the grant's scope doesn't open (403): the grantee has no reason to be there.
 - With "Add an attempt" the grantee gets "Enter attempt" (the header button,
   and on phones the button on Incidents, since their Results tab is the
@@ -342,9 +372,18 @@ effect, and ends, on the next request.
 - [ ] The grantee resolves an in-scope incident; the attempt is resolved and a
       `RESOLVE_INCIDENT` action appears in the delegate's list live.
 - [ ] With default permissions the grantee can give an extra, add an attempt
-      and reorder attempts; DNF all, extras for several attempts, editing a
-      non-incident attempt and deleting an attempt are hidden and return 403
-      when called directly.
+      and reorder attempts; DNF all, extras for several attempts and deleting
+      an attempt are hidden and return 403 when called directly.
+- [ ] Every grantee can edit an in-scope attempt that isn't an incident,
+      whatever was ticked, and it is in the delegate's list as "Edited". An
+      attempt of another group's competitor or another round returns 403.
+- [ ] Without `GIVE_EXTRA`, saving an edit that gives an extra, or makes a
+      replaced attempt wait for another one, returns 403.
+- [ ] Without `REORDER_ATTEMPTS`, saving another number, type or replacement, or
+      taking an extra back, returns 403; a new penalty on the same attempt and
+      resolving an incident with a corrected number work.
+- [ ] Without `DELETE_ATTEMPT`, saving an attempt as voided or only scrambled
+      returns 403.
 - [ ] Ticking `DNF_ALL` on the grant lets the grantee DNF all attempts of an
       in-scope result, and nothing else changes.
 - [ ] An incident raised in the room during the group by a competitor

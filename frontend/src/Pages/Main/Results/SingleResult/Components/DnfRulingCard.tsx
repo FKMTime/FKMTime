@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 
 import { Button } from "@/Components/ui/button";
 import { useConfirm } from "@/hooks/useConfirm";
+import { useDelegateAccess } from "@/hooks/useDelegateAccess";
 import { useToast } from "@/hooks/useToast";
 import { DnfRuling, restoreDnfAttempts } from "@/lib/attempt";
 import { Attempt, AttemptType } from "@/lib/interfaces";
@@ -29,6 +30,12 @@ const DnfRulingCard = ({
     ruling,
     onRestored,
 }: DnfRulingCardProps) => {
+    const access = useDelegateAccess();
+    // Results in later rounds are outside delegate access for a group, so
+    // only a delegate brings them back (SPEC-013)
+    const canRestore =
+        access.isDelegate ||
+        (access.can("DNF_ALL") && ruling.removedResults.length === 0);
     const confirm = useConfirm();
     const { toast } = useToast();
 
@@ -76,10 +83,12 @@ const DnfRulingCard = ({
         >
             <div className="flex flex-wrap items-center justify-between gap-3">
                 <h3 className="text-sm font-semibold">Ruled DNF</h3>
-                <Button variant="outline" size="sm" onClick={handleRestore}>
-                    <Undo2 />
-                    Restore original attempts
-                </Button>
+                {canRestore && (
+                    <Button variant="outline" size="sm" onClick={handleRestore}>
+                        <Undo2 />
+                        Restore original attempts
+                    </Button>
+                )}
             </div>
             <div className="grid grid-cols-[auto_1fr] gap-x-8 gap-y-1 text-sm">
                 <span />

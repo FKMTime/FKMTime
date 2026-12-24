@@ -35,6 +35,16 @@ describe('socket sessions', () => {
     expect(httpRequest.data).toBeUndefined();
   });
 
+  it('keeps the first access it saw when a later message brings another', () => {
+    const socket = { handshake: {}, data: {} as Record<string, unknown> };
+    const user = { userId: 'u1', tokenVersion: 0, exp: 50 };
+
+    rememberSocketSession(socket, { ...user, roles: [Role.DELEGATE] });
+    rememberSocketSession(socket, { ...user, roles: [Role.STAFF] });
+
+    expect(socket.data.session).toMatchObject({ roles: [Role.DELEGATE] });
+  });
+
   it('holds while nothing about the user changed', () => {
     expect(
       isSocketSessionCurrent(

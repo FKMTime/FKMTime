@@ -140,9 +140,6 @@ export class ImportService {
           countryIso2: person.countryIso2,
           avatarUrl: avatarUrlFromWcif(person),
           canCompete: person.registration && person.registration.isCompeting,
-          birthdate: person.wcaId
-            ? null
-            : person.birthdate && new Date(person.birthdate),
         })),
     });
     const rooms: { name: string; color: string }[] = [];

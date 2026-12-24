@@ -13,16 +13,12 @@ import { DbService } from 'src/db/db.service';
 import { groupIdToRoundId } from 'src/device/stationRounds';
 import { Competition as Wcif } from 'wcif-helpers';
 
-import {
-  DelegateGrant,
-  DelegateGrantPermission,
-  Role,
-  StaffRole,
-} from '../generated/prisma/client';
+import { DelegateGrant, Role, StaffRole } from '../generated/prisma/client';
 import { findUncoveredGroups, UncoveredGroup } from './delegateCoverage';
 import {
   ACTION_LABELS,
   GrantAction,
+  grantIncludes,
   groupName,
   isGrantRunning,
   RESOLVE_INCIDENT,
@@ -144,7 +140,7 @@ export class DelegateGrantService {
       where: { id },
       data: { endedAt: new Date(), endedById },
     });
-    this.notifyChanged(grant.userId);
+    await this.accessEnded(grant.userId);
     return ended;
   }
 
@@ -218,24 +214,34 @@ export class DelegateGrantService {
     ]);
     const now = new Date();
     const changedUserIds = new Set<string>();
-    for (const grant of grants) {
-      const running = isGrantRunning(grant, rooms);
-      if (running && !grant.activatedAt) {
-        await this.prisma.delegateGrant.update({
-          where: { id: grant.id },
-          data: { activatedAt: this.groupStartedAt(grant.groupId, rooms) },
-        });
-        changedUserIds.add(grant.userId);
-      } else if (!running && grant.activatedAt) {
-        // Ended for good: starting the group again doesn't bring it back
-        await this.prisma.delegateGrant.update({
-          where: { id: grant.id },
-          data: { endedAt: now },
-        });
-        changedUserIds.add(grant.userId);
+    const endedUserIds = new Set<string>();
+    try {
+      for (const grant of grants) {
+        const running = isGrantRunning(grant, rooms);
+        if (running && !grant.activatedAt) {
+          await this.prisma.delegateGrant.update({
+            where: { id: grant.id },
+            data: { activatedAt: this.groupStartedAt(grant.groupId, rooms) },
+          });
+          changedUserIds.add(grant.userId);
+        } else if (!running && grant.activatedAt) {
+          // Ended for good: starting the group again doesn't bring it back
+          await this.prisma.delegateGrant.update({
+            where: { id: grant.id },
+            data: { endedAt: now },
+          });
+          endedUserIds.add(grant.userId);
+        }
       }
+    } finally {
+      // Also when a later grant couldn't be saved: the next sync skips the
+      // ones already ended
+      for (const userId of endedUserIds) {
+        changedUserIds.delete(userId);
+        await this.accessEnded(userId);
+      }
+      for (const userId of changedUserIds) this.notifyChanged(userId);
     }
-    for (const userId of changedUserIds) this.notifyChanged(userId);
   }
 
   /* ===== Groups with no free delegate (SPEC-015) ===== */
@@ -365,13 +371,14 @@ export class DelegateGrantService {
   }
 
   /**
-   * Lets the action through, or refuses it saying why. Returns the grant it
-   * went through under, or null for a delegate, whose actions aren't logged
-   * here.
+   * Lets the action through, or refuses it saying why. A change that is
+   * several actions at once needs one grant with all of them. Returns the
+   * grant it went through under, or null for a delegate, whose actions
+   * aren't logged here.
    */
   async authorize(
     user: JwtAuthDto,
-    action: GrantAction,
+    action: GrantAction | GrantAction[],
     target: GrantTarget,
   ): Promise<ActiveGrant | null> {
     if (isDelegate(user)) return null;
@@ -389,18 +396,16 @@ export class DelegateGrantService {
         403,
       );
     }
-    const allowed = covering.find(
-      (grant) =>
-        action === RESOLVE_INCIDENT ||
-        grant.permissions.includes(action as DelegateGrantPermission),
+    const actions = Array.isArray(action) ? action : [action];
+    const missingIn = (grant: ActiveGrant) =>
+      actions.find((needed) => !grantIncludes(grant, needed));
+    const allowed = covering.find((grant) => !missingIn(grant));
+    if (allowed) return allowed;
+    const missing = missingIn(covering[0]) ?? actions[0];
+    throw new HttpException(
+      `Your delegate access for ${groupName(covering[0].groupId)} doesn't include ${ACTION_LABELS[missing]}`,
+      403,
     );
-    if (!allowed) {
-      throw new HttpException(
-        `Your delegate access for ${groupName(covering[0].groupId)} doesn't include ${ACTION_LABELS[action]}`,
-        403,
-      );
-    }
-    return allowed;
   }
 
   /**
@@ -549,6 +554,39 @@ export class DelegateGrantService {
       return `Your delegate access for ${groupName(lastEnded.groupId)} has ended`;
     }
     return 'Only delegates can do this';
+  }
+
+  /**
+   * Takes the user out of the incidents room unless they're a delegate or hold
+   * other access, and then tells their panel. In this order, because the panel
+   * joins again when told: access given meanwhile lets it back in. That also
+   * makes it safe to take the user out when the lookup fails. Never throws, so
+   * one user's failure doesn't stop the others'.
+   */
+  private async accessEnded(userId: string) {
+    try {
+      if (!(await this.keepsIncidents(userId))) {
+        await this.appGateway.removeFromIncidents(userId);
+      }
+    } catch (e) {
+      this.logger.error(`Could not update the incidents room: ${e}`);
+    }
+    this.notifyChanged(userId);
+  }
+
+  private async keepsIncidents(userId: string) {
+    try {
+      const user = await this.prisma.user.findUnique({
+        where: { id: userId },
+        select: { roles: true },
+      });
+      return (
+        !!user && (await this.mightBeAllowed({ userId, roles: user.roles }))
+      );
+    } catch (e) {
+      this.logger.error(`Could not look up a user's delegate access: ${e}`);
+      return false;
+    }
   }
 
   private notifyChanged(userId: string) {

@@ -106,7 +106,11 @@ describe("PersonsList", () => {
         const [withPhone, withoutPhone] = screen.getAllByRole("row").slice(1);
         expect(within(withPhone).getByLabelText("Phone linked")).toBeTruthy();
         expect(
-            within(withoutPhone).getByLabelText("Not phone linked")
+            within(withPhone).getByLabelText("No card assigned")
+        ).toBeTruthy();
+        expect(within(withPhone).getByLabelText("Not checked in")).toBeTruthy();
+        expect(
+            within(withoutPhone).getByLabelText("No phone linked")
         ).toBeTruthy();
     });
 });

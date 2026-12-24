@@ -4,6 +4,7 @@ import { sha512 } from 'js-sha512';
 import { DbService } from 'src/db/db.service';
 import * as request from 'supertest';
 
+import { AuthService } from '../src/auth/auth.service';
 import { Role } from '../src/generated/prisma/client';
 import { found } from '../src/test-utils/found';
 import { createTestApp } from './helpers/app.helper';
@@ -97,22 +98,22 @@ describe('Auth flows (e2e)', () => {
         .expect(200);
     });
 
-    it('refuses password login for an account linked to WCA', async () => {
+    it('refuses an account with a WCA ID like a wrong password', async () => {
       await db.user.create({
         data: {
           username: wcaLinkedUsername,
           password: sha512('linked-password'),
-          wcaAccessToken: 'e2e-wca-access-token',
-          roles: [Role.STAFF],
+          wcaUserId: 990_000_101,
+          roles: [Role.ADMIN],
         },
       });
 
       const res = await request(app.getHttpServer())
         .post('/auth/login')
         .send({ username: wcaLinkedUsername, password: 'linked-password' })
-        .expect(403);
+        .expect(401);
 
-      expect(res.body.message).toBe('Already logged in with WCA');
+      expect(res.body.message).toBe('Wrong credentials!');
     });
   });
 
@@ -420,6 +421,37 @@ describe('Auth flows (e2e)', () => {
       });
     });
 
+    it('ends only the session that logged out', async () => {
+      const user = await createUserWithRoles(
+        app,
+        db,
+        `logout-tokens-${SUFFIX}`,
+        [Role.STAFF],
+      );
+      const otherToken = await app
+        .get(AuthService)
+        .generateAuthJwt({ userId: user.id, roles: [Role.STAFF] });
+      const me = (token: string) =>
+        request(app.getHttpServer())
+          .get('/auth/me')
+          .set('Authorization', `Bearer ${token}`);
+      const logout = () =>
+        request(app.getHttpServer())
+          .post('/auth/logout')
+          .set('Authorization', `Bearer ${user.token}`);
+      await me(user.token).expect(200);
+
+      await logout().expect(204);
+
+      await me(user.token).expect(401);
+      await logout().expect(401);
+      await me(otherToken).expect(200);
+    });
+
+    it('needs a sign-in to log out', async () => {
+      await request(app.getHttpServer()).post('/auth/logout').expect(401);
+    });
+
     it('changes the password of the current user only', async () => {
       const user = await createUserWithRoles(
         app,
@@ -461,6 +493,28 @@ describe('Auth flows (e2e)', () => {
         'admin user',
       );
       expect(adminAfter.password).toBe(adminBefore.password);
+    });
+
+    it('refuses a password for an own account with a WCA ID', async () => {
+      const user = await createUserWithRoles(app, db, `wca-tokens-${SUFFIX}`, [
+        Role.STAFF,
+      ]);
+      const before = await db.user.update({
+        where: { id: user.id },
+        data: { wcaUserId: 990_000_102, password: sha512('first-password') },
+      });
+
+      await request(app.getHttpServer())
+        .put('/auth/password/change')
+        .set('Authorization', `Bearer ${user.token}`)
+        .send({ oldPassword: 'first-password', newPassword: 'second-password' })
+        .expect(400);
+
+      const after = found(
+        await db.user.findUnique({ where: { id: user.id } }),
+        'user',
+      );
+      expect(after.password).toBe(before.password);
     });
 
     it('ends other sessions and gives this one a fresh token', async () => {

@@ -20,6 +20,7 @@ import { useDelegateAccess } from "@/hooks/useDelegateAccess";
 import { useNow } from "@/hooks/useNow";
 import { useToast } from "@/hooks/useToast";
 import { formattedBest } from "@/lib/average";
+import { refreshMyDelegateGrants } from "@/lib/delegateGrants";
 import { H2hStage, STAGE_LABELS } from "@/lib/h2h";
 import {
     IntegratedLiveOnlyInWca,
@@ -98,6 +99,16 @@ const ResultsTable = ({
     const now = useNow();
     // One competitor's attempts open at a time on phones
     const [expandedId, setExpandedId] = useState<string | null>(null);
+
+    const toggleRow = (id: string) => {
+        const isOpening = expandedId !== id;
+        setExpandedId(isOpening ? id : null);
+        // Delegate access covers a competitor from their first solve in the
+        // group, so who may be edited can have changed since it loaded
+        if (isOpening && access.active.length > 0) {
+            void refreshMyDelegateGrants();
+        }
+    };
 
     const handleDelete = (result: Result) => {
         confirm({
@@ -380,12 +391,8 @@ const ResultsTable = ({
                             maxAttempts={maxAttempts}
                             format={format}
                             isExpanded={expandedId === row.result.id}
-                            canEdit={access.can("EDIT_ATTEMPT")}
-                            onToggle={() =>
-                                setExpandedId((id) =>
-                                    id === row.result.id ? null : row.result.id
-                                )
-                            }
+                            canEdit={access.canEditResult(row.result)}
+                            onToggle={() => toggleRow(row.result.id)}
                             onChanged={onChanged}
                             badges={badges(row.result, "")}
                             actions={

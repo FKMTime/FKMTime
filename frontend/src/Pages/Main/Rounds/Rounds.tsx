@@ -1,3 +1,4 @@
+import { useAtomValue } from "jotai";
 import { ListChecks } from "lucide-react";
 
 import EmptyState from "@/Components/shared/EmptyState";
@@ -5,12 +6,14 @@ import RequestError from "@/Components/shared/RequestError";
 import SectionLoading from "@/Components/shared/SectionLoading";
 import { useIntegratedLiveEnabled } from "@/hooks/useIntegratedLiveRound";
 import { useLiveQuery } from "@/hooks/useLiveQuery";
+import { competitionAtom } from "@/lib/atoms";
 import {
     INTEGRATED_LIVE_REFRESH,
     integratedLiveNoShowsQuery,
     integratedLiveRoundsQuery,
 } from "@/lib/integratedLive";
 
+import IntegratedLiveConnectionAlert from "../Home/Components/IntegratedLiveConnectionAlert";
 import RoundCard from "./Components/RoundCard";
 
 /**
@@ -18,6 +21,7 @@ import RoundCard from "./Components/RoundCard";
  * are, opening and closing it, and removing its no-shows (SPEC-006 section 4)
  */
 const Rounds = () => {
+    const competition = useAtomValue(competitionAtom);
     const enabled = useIntegratedLiveEnabled();
     const {
         data: rounds,
@@ -31,6 +35,19 @@ const Rounds = () => {
         enabled,
     });
 
+    if (
+        !enabled &&
+        competition?.officialResultsDestination === "WCA_INTEGRATED_LIVE"
+    ) {
+        return (
+            <div className="flex flex-col gap-4">
+                <IntegratedLiveConnectionAlert competition={competition} />
+                <EmptyState icon={<ListChecks />}>
+                    Rounds are listed here once a WCA account is connected.
+                </EmptyState>
+            </div>
+        );
+    }
     if (!enabled) {
         return (
             <EmptyState icon={<ListChecks />}>

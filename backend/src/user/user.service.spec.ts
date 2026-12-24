@@ -258,7 +258,7 @@ describe('UserService', () => {
 
       jest
         .spyOn(dbService.user, 'findUnique')
-        .mockResolvedValue({ roles: [Role.ADMIN] } as any);
+        .mockResolvedValue({ roles: [Role.ADMIN], wcaUserId: null } as any);
       jest.spyOn(dbService.user, 'update').mockResolvedValue({} as any);
 
       const result = await service.updateUser(
@@ -285,7 +285,7 @@ describe('UserService', () => {
         .mockResolvedValue([{ id: 'room1' }, { id: 'room2' }] as any);
       jest
         .spyOn(dbService.user, 'findUnique')
-        .mockResolvedValue({ roles: [Role.ADMIN] } as any);
+        .mockResolvedValue({ roles: [Role.ADMIN], wcaUserId: null } as any);
       jest.spyOn(dbService.user, 'update').mockResolvedValue({} as any);
 
       await service.updateUser(
@@ -311,7 +311,7 @@ describe('UserService', () => {
     it('refuses a stage lead without rooms', async () => {
       jest
         .spyOn(dbService.user, 'findUnique')
-        .mockResolvedValue({ roles: [Role.ADMIN] } as any);
+        .mockResolvedValue({ roles: [Role.ADMIN], wcaUserId: null } as any);
 
       await expect(
         service.updateUser(
@@ -349,7 +349,7 @@ describe('UserService', () => {
 
       jest
         .spyOn(dbService.user, 'findUnique')
-        .mockResolvedValue({ roles: [Role.ADMIN] } as any);
+        .mockResolvedValue({ roles: [Role.ADMIN], wcaUserId: null } as any);
       jest.spyOn(dbService.user, 'update').mockResolvedValue({} as any);
 
       const result = await service.updatePassword(
@@ -366,6 +366,17 @@ describe('UserService', () => {
         },
       });
       expect(result).toEqual({ message: 'Password updated successfully' });
+    });
+
+    it('refuses a password for an account with a WCA ID', async () => {
+      jest
+        .spyOn(dbService.user, 'findUnique')
+        .mockResolvedValue({ roles: [Role.ADMIN], wcaUserId: 123 } as any);
+
+      await expect(
+        service.updatePassword('user1', 'newpassword123', 'admin1'),
+      ).rejects.toMatchObject({ status: 400 });
+      expect(dbService.user.update).not.toHaveBeenCalled();
     });
   });
 
@@ -393,6 +404,42 @@ describe('UserService', () => {
     });
   });
 
+  describe('changing your own account', () => {
+    beforeEach(() => {
+      jest.spyOn(dbService.user, 'findUnique').mockResolvedValue({
+        roles: [Role.ADMIN, Role.STAFF],
+        wcaUserId: null,
+      } as any);
+      jest.spyOn(dbService.user, 'update').mockResolvedValue({} as any);
+    });
+    const update = (roles: Role[]) =>
+      service.updateUser(
+        'admin1',
+        { username: 'admin', fullName: 'New Name', roles },
+        'admin1',
+      );
+
+    it('refuses to delete it', async () => {
+      await expect(
+        service.deleteUser('admin1', 'admin1'),
+      ).rejects.toMatchObject({ status: 403 });
+      expect(dbService.user.delete).not.toHaveBeenCalled();
+    });
+
+    it('refuses to take away one of its roles', async () => {
+      await expect(update([Role.STAFF])).rejects.toMatchObject({
+        status: 403,
+        message: 'You cannot take away your own roles',
+      });
+      expect(dbService.user.update).not.toHaveBeenCalled();
+    });
+
+    it('still saves the other fields', async () => {
+      await update([Role.STAFF, Role.ADMIN]);
+      expect(dbService.user.update).toHaveBeenCalled();
+    });
+  });
+
   describe('changing a user ranked above the caller', () => {
     // findUnique is called for the target first, then for the caller
     const asOrganizerTargeting = (targetRoles: Role[]) =>
@@ -403,7 +450,7 @@ describe('UserService', () => {
             Promise.resolve(
               args.where.id === 'org1'
                 ? { roles: [Role.ORGANIZER] }
-                : { roles: targetRoles },
+                : { roles: targetRoles, wcaUserId: null },
             ) as any,
         );
 

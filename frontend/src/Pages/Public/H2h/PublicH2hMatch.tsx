@@ -1,6 +1,6 @@
 import { useAtom } from "jotai";
 import { ChevronLeft } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { Link, useParams } from "react-router-dom";
 
 import H2hScoreboard from "@/Components/h2h/H2hScoreboard";
@@ -13,13 +13,13 @@ import { useLiveQuery } from "@/hooks/useLiveQuery";
 import { useLiveStations } from "@/hooks/useLiveStations";
 import { useRefetchOnReconnect } from "@/hooks/useRefetchOnReconnect";
 import { useSocketRoom } from "@/hooks/useSocketRoom";
+import { useTvSocket } from "@/hooks/useTvSocket";
 import { useWakeLock } from "@/hooks/useWakeLock";
 import { competitionAtom } from "@/lib/atoms";
 import { getPublicCompetitionInfo } from "@/lib/competition";
 import { getEventName, getEvents } from "@/lib/events";
 import { publicH2hPath, publicH2hQuery } from "@/lib/h2hPublic";
 import { QueryError } from "@/lib/queryCache";
-import { socket } from "@/socket";
 
 /**
  * One head-to-head match for the projector: both competitors, their sets
@@ -32,7 +32,6 @@ const PublicH2hMatch = () => {
         matchNumber: string;
     }>();
     const [competition, setCompetition] = useAtom(competitionAtom);
-    const [isLive, setIsLive] = useState(socket.connected);
     const query = publicH2hQuery(roundId);
     const {
         data: view,
@@ -56,19 +55,7 @@ const PublicH2hMatch = () => {
         );
     }, [setCompetition]);
 
-    // This page runs its own connection, outside the layouts
-    useEffect(() => {
-        const handleConnect = () => setIsLive(true);
-        const handleDisconnect = () => setIsLive(false);
-        socket.on("connect", handleConnect);
-        socket.on("disconnect", handleDisconnect);
-        socket.connect();
-        return () => {
-            socket.off("connect", handleConnect);
-            socket.off("disconnect", handleDisconnect);
-            socket.disconnect();
-        };
-    }, []);
+    const isLive = useTvSocket();
 
     const match = view?.matches.find(
         (m) => String(m.matchNumber) === matchNumber

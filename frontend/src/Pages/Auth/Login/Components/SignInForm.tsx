@@ -9,6 +9,8 @@ import { cn } from "@/lib/utils";
 
 interface SignInFormProps {
     error: string;
+    /** The error is about what was typed, so the fields are marked too */
+    isWrongCredentials: boolean;
     isLoading: boolean;
     showScramblingDevice: boolean;
     onSubmit: (username: string, password: string) => void;
@@ -26,6 +28,7 @@ const largeButtonClassName = "h-11 text-[15px] md:h-11";
 
 const SignInForm = ({
     error,
+    isWrongCredentials,
     isLoading,
     showScramblingDevice,
     onSubmit,
@@ -44,7 +47,8 @@ const SignInForm = ({
 
     const inputClassName = cn(
         fieldClassName,
-        error && "border-destructive focus-visible:border-destructive"
+        isWrongCredentials &&
+            "border-destructive focus-visible:border-destructive"
     );
 
     return (
@@ -62,7 +66,7 @@ const SignInForm = ({
                         autoComplete="username"
                         required
                         disabled={isLoading}
-                        aria-invalid={!!error}
+                        aria-invalid={isWrongCredentials}
                         className={inputClassName}
                     />
                 </label>
@@ -79,7 +83,7 @@ const SignInForm = ({
                         autoComplete="current-password"
                         required
                         disabled={isLoading}
-                        aria-invalid={!!error}
+                        aria-invalid={isWrongCredentials}
                         className={inputClassName}
                     />
                 </label>

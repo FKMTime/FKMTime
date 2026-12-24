@@ -1,22 +1,28 @@
-import { useEffect, useState } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 
 import { socket } from "@/socket";
 
+const subscribe = (onChange: () => void) => {
+    socket.on("connect", onChange);
+    socket.on("disconnect", onChange);
+    return () => {
+        socket.off("connect", onChange);
+        socket.off("disconnect", onChange);
+    };
+};
+const isConnected = () => socket.connected;
+
 /**
- * A TV page runs its own connection, outside the layouts. True while
+ * A public page runs its own connection, apart from the panel's. True while
  * connected, so the screen can say it is reconnecting.
  */
 export const useTvSocket = () => {
-    const [isLive, setIsLive] = useState(socket.connected);
+    // Read again once subscribed: the panel closes its connection between the
+    // first render and then
+    const isLive = useSyncExternalStore(subscribe, isConnected);
     useEffect(() => {
-        const handleConnect = () => setIsLive(true);
-        const handleDisconnect = () => setIsLive(false);
-        socket.on("connect", handleConnect);
-        socket.on("disconnect", handleDisconnect);
         socket.connect();
         return () => {
-            socket.off("connect", handleConnect);
-            socket.off("disconnect", handleDisconnect);
             socket.disconnect();
         };
     }, []);

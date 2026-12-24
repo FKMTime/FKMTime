@@ -135,7 +135,7 @@ test.describe("persons list as a delegate", () => {
         await expect(row).toBeVisible();
         await expect(row).toContainText("Female");
         await expect(row.getByLabel("Card assigned")).toBeVisible();
-        await expect(row.getByLabel("Not can compete")).toBeVisible();
+        await expect(row.getByLabel("Can't compete")).toBeVisible();
     });
 
     test("adds an unofficial-events competitor", async ({ page }) => {

@@ -1,3 +1,4 @@
+import "./lib/zodConfig";
 import "@cubing/icons";
 import "@fontsource/public-sans/400.css";
 import "@fontsource/public-sans/500.css";
@@ -12,16 +13,6 @@ import ReactDOM from "react-dom/client";
 
 import App from "./App";
 import { installStaleChunkReload } from "./lib/staleChunkReload";
-
-// React 19 reads intrinsic elements from React.JSX, not the global JSX
-declare module "react" {
-    namespace JSX {
-        interface IntrinsicElements {
-            //eslint-disable-next-line @typescript-eslint/no-explicit-any
-            "scramble-display": any;
-        }
-    }
-}
 
 installStaleChunkReload();
 

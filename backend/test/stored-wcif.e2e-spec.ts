@@ -192,7 +192,7 @@ describe('The WCIF entering an attempt reads (e2e)', () => {
 
     // The WCA's own time limit comes back
     await asAdmin(
-      request(server()).get(`/competition/sync/${original.wcaId}`),
+      request(server()).post(`/competition/sync/${original.wcaId}`),
     ).expect(200);
 
     expect(await isEnteredAsDnf(`${ROUND}-g1`)).toBe(false);

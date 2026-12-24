@@ -9,6 +9,7 @@ import {
   GroupAnnouncementSettings,
   settingsOf,
 } from 'src/competition/groupAnnouncement';
+import { requireImportedCompetition } from 'src/competition/importedCompetition';
 import { DbService } from 'src/db/db.service';
 import { Competition as Wcif } from 'wcif-helpers';
 
@@ -91,6 +92,7 @@ export class AnnouncementService {
   }
 
   async create(dto: CreateAnnouncementDto, now = new Date()) {
+    await requireImportedCompetition(this.prisma, 'announcements');
     const title = dto.title.trim();
     if (!title) throw new BadRequestException('Write what the screens say');
     const roomId = dto.roomId ?? null;
@@ -173,6 +175,7 @@ export class AnnouncementService {
   }
 
   async addPreset(dto: AnnouncementPresetDto): Promise<AnnouncementPreset> {
+    await requireImportedCompetition(this.prisma, 'saved messages');
     const title = dto.title.trim();
     if (!title) throw new BadRequestException('Write what the screens say');
     const last = await this.prisma.announcementPreset.aggregate({

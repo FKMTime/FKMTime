@@ -194,6 +194,19 @@ describe('Head-to-head match exceptions (e2e)', () => {
       .post(`/h2h/match/${matchId}/reopen`)
       .set(as(user))
       .send({ comment });
+  const arrange = (
+    resultId: string,
+    chains: string[][],
+    notCounted: string[] = [],
+  ) =>
+    request(server())
+      .put('/attempt/arrangement')
+      .set(as(users.DELEGATE))
+      .send({
+        resultId,
+        attempts: chains.map((chain) => ({ chain })),
+        notCounted,
+      });
   const deleteAttempt = (attemptId: string) =>
     request(server()).delete(`/attempt/${attemptId}`).set(as(users.DELEGATE));
   /** Attempts given an extra that hasn't been raced yet */
@@ -413,11 +426,6 @@ describe('Head-to-head match exceptions (e2e)', () => {
       expect(single.body.message).toContain(
         'Use Extra granted on the point in the Matches tab',
       );
-      await request(server())
-        .put(`/attempt/${attemptA.id}/replacement`)
-        .set(as(users.DELEGATE))
-        .send({ replacedByExtraNumber: 1 })
-        .expect(409);
 
       // No extra: the attempt counts as it is
       await edit(attemptA, { status: 'RESOLVED' }).expect(200);
@@ -465,7 +473,7 @@ describe('Head-to-head match exceptions (e2e)', () => {
       expect([a.status, b.status]).toEqual(['EXTRA_GIVEN', 'EXTRA_GIVEN']);
     });
 
-    it('refuses to reorder, swap or delete attempts raced on a point', async () => {
+    it('refuses to rearrange or delete attempts raced on a point', async () => {
       await setUpBracket();
       const semi = await sides(1);
       await start(semi.id);
@@ -473,17 +481,11 @@ describe('Head-to-head match exceptions (e2e)', () => {
       await point(semi.a, semi.b);
       const [first, second] = await attemptsOf(semi.a);
 
-      const reorder = await request(server())
-        .put('/attempt/reorder')
-        .set(as(users.DELEGATE))
-        .send({ resultId: first.resultId, attemptIds: [second.id, first.id] })
-        .expect(409);
+      const reorder = await arrange(first.resultId, [
+        [second.id],
+        [first.id],
+      ]).expect(409);
       expect(reorder.body.message).toContain('keep the order of their points');
-      await request(server())
-        .put('/attempt/swap')
-        .set(as(users.DELEGATE))
-        .send({ firstAttemptId: first.id, secondAttemptId: second.id })
-        .expect(409);
 
       // A race replaced by an extra stays as its record
       const view = await getView();
@@ -493,6 +495,22 @@ describe('Head-to-head match exceptions (e2e)', () => {
         .set(as(users.DELEGATE))
         .expect(409);
       expect(deleted.body.message).toContain('replaced by an extra');
+
+      // The extra raced on the point stays the one that replaces it
+      await point(semi.a, semi.b);
+      const reraced = found(
+        (await attemptsOf(semi.a)).find((a) => a.type === 'EXTRA_ATTEMPT'),
+        're-race',
+      );
+      const relinked = await arrange(
+        first.resultId,
+        [[first.id], [second.id]],
+        [reraced.id],
+      ).expect(409);
+      expect(relinked.body.message).toContain('keep the order of their points');
+      expect(
+        await db.attempt.findUniqueOrThrow({ where: { id: second.id } }),
+      ).toMatchObject({ replacedBy: reraced.attemptNumber });
     });
 
     it('keeps the point and its extras when a re-race is deleted, so no scramble is raced twice', async () => {

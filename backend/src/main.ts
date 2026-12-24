@@ -17,6 +17,7 @@ const { PORT = 5000 } = process.env;
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
   trustNginxProxy(app);
+  app.disable('x-powered-by');
   app.use(passport.initialize());
   app.useGlobalPipes(
     new ValidationPipe({

@@ -1,6 +1,6 @@
 import { useAtom } from "jotai";
 import { ChevronRight } from "lucide-react";
-import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo } from "react";
 import { Outlet, useLocation } from "react-router-dom";
 
 import ModeToggle from "@/Components/ModeToggle";
@@ -9,11 +9,12 @@ import { StatusDot } from "@/Components/shared/StatusBadge";
 import { useDocumentTitle } from "@/hooks/useDocumentTitle";
 import { useLiveQuery } from "@/hooks/useLiveQuery";
 import { useRefetchOnReconnect } from "@/hooks/useRefetchOnReconnect";
+import { useScrollToTop } from "@/hooks/useScrollToTop";
+import { useTvSocket } from "@/hooks/useTvSocket";
 import { competitionAtom } from "@/lib/atoms";
 import { getPublicCompetitionInfo, publicRoomsQuery } from "@/lib/competition";
 import { getEvents } from "@/lib/events";
 import { cn } from "@/lib/utils";
-import { socket } from "@/socket";
 
 import {
     getH2hRoundIds,
@@ -50,7 +51,7 @@ const PublicLayout = () => {
         [rooms]
     );
     useRefetchOnReconnect();
-    const [isLive, setIsLive] = useState(socket.connected);
+    useScrollToTop();
     const isResults = isPublicResultsPath(location.pathname);
     const h2hRoundIds = useMemo(
         () => getH2hRoundIds(competition?.wcif),
@@ -74,18 +75,7 @@ const PublicLayout = () => {
         fetchCompetition();
     }, [fetchCompetition]);
 
-    useEffect(() => {
-        const handleConnect = () => setIsLive(true);
-        const handleDisconnect = () => setIsLive(false);
-        socket.on("connect", handleConnect);
-        socket.on("disconnect", handleDisconnect);
-        socket.connect();
-        return () => {
-            socket.off("connect", handleConnect);
-            socket.off("disconnect", handleDisconnect);
-            socket.disconnect();
-        };
-    }, []);
+    const isLive = useTvSocket();
 
     useDocumentTitle(title, competition?.name);
 

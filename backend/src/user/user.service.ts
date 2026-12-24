@@ -1,5 +1,6 @@
 import { HttpException, Injectable } from '@nestjs/common';
 import * as bcrypt from 'bcrypt';
+import { requireImportedCompetition } from 'src/competition/importedCompetition';
 import { WcaService } from 'src/wca/wca.service';
 
 import { userDeletionChanges } from '../change-log/cascades';
@@ -9,6 +10,7 @@ import { Prisma, Role } from '../generated/prisma/client';
 import { CreateUserDto } from './dto/createUser.dto';
 import { UpdateUserDto } from './dto/updateUser.dto';
 import { resolveStageLeadRooms, StageLeadRoomsInput } from './stageLeadRooms';
+import { assertNotWcaAccount } from './wcaAccount';
 
 @Injectable()
 export class UserService {
@@ -57,15 +59,7 @@ export class UserService {
     // Until a competition is imported, anyone who signs in with the WCA gets
     // a role (see AuthService.loginWithWca), so accounts made then could
     // outlive the import. Accounts can only be added once the instance is set up.
-    const competition = await this.prisma.competition.findFirst({
-      select: { id: true },
-    });
-    if (!competition) {
-      throw new HttpException(
-        'Import the competition before adding users',
-        409,
-      );
-    }
+    await requireImportedCompetition(this.prisma, 'users');
     const filteredRoles = await this.getFilteredRoles(userId, data.roles);
     if (filteredRoles.length !== data.roles.length) {
       throw new HttpException(
@@ -81,6 +75,9 @@ export class UserService {
       const userInfo = await this.wcaService.getUserInfoByWcaId(data.wcaId);
       if (!userInfo?.user) {
         throw new HttpException('WCA user not found', 404);
+      }
+      if (data.username || data.password) {
+        assertNotWcaAccount({ wcaUserId: userInfo.user.id });
       }
       await this.prisma.user.create({
         data: {
@@ -137,18 +134,31 @@ export class UserService {
     ) {
       throw new HttpException({ message: ['Username must not be empty'] }, 400);
     }
+    // The panel sends the username along with every edit
+    if (data.username && data.username !== user.username) {
+      assertNotWcaAccount(user);
+    }
     if (filteredRoles.length !== data.roles.length) {
       throw new HttpException(
         'You cannot assign roles higher than your own',
         403,
       );
     }
+    // Someone else has to do it, so nobody locks themselves out by mistake
+    // and the panel always keeps someone who can manage it
+    if (
+      id === userId &&
+      user.roles.some((role) => !data.roles.includes(role))
+    ) {
+      throw new HttpException('You cannot take away your own roles', 403);
+    }
     const roomIds = await this.stageLeadRoomIds(data.roles, data);
     try {
       await this.prisma.user.update({
         where: { id: id },
         data: {
-          username: data.username,
+          // Empty only for a WCA account, which has none to save
+          username: data.username || undefined,
           fullName: data.fullName,
           roles: data.roles,
           // Replaced, and cleared for anyone who is no longer a stage lead
@@ -172,7 +182,7 @@ export class UserService {
   }
 
   async updatePassword(id: string, password: string, userId: string) {
-    await this.assertCanManage(userId, id);
+    assertNotWcaAccount(await this.assertCanManage(userId, id));
     await this.prisma.user.update({
       where: { id: id },
       // Signs the user out everywhere
@@ -195,6 +205,9 @@ export class UserService {
   }
 
   async deleteUser(id: string, userId: string) {
+    if (id === userId) {
+      throw new HttpException('You cannot delete your own account', 403);
+    }
     await this.assertCanManage(userId, id);
     return runInTransaction(this.prisma, async ({ db }) => {
       // Results and devices that name them are cleared with them
@@ -216,7 +229,11 @@ export class UserService {
   private async assertCanManage(userId: string, targetId: string) {
     const target = await this.prisma.user.findUnique({
       where: { id: targetId },
-      select: { roles: true, teamIdentity: { select: { userId: true } } },
+      select: {
+        roles: true,
+        wcaUserId: true,
+        teamIdentity: { select: { userId: true } },
+      },
     });
     if (target?.teamIdentity) {
       throw new HttpException('Manage team accounts in FKMTime Auth', 403);
@@ -231,6 +248,7 @@ export class UserService {
         403,
       );
     }
+    return target;
   }
 
   async getFilteredRoles(userId: string, roles: Role[]) {

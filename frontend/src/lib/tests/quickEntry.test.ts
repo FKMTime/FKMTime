@@ -120,6 +120,27 @@ describe("getAttemptOptions for a redo", () => {
     });
 });
 
+describe("getAttemptOptions for an attempt numbered past the format", () => {
+    const past = { attemptNumber: 5, type: AttemptType.STANDARD_ATTEMPT };
+    const values = (options: { value: string }[]) =>
+        options.map((o) => o.value);
+
+    it("offers its own number while it is edited", () => {
+        expect(values(getAttemptOptions(3, [past], past))).toEqual([
+            "1",
+            "2",
+            "3",
+            "5",
+            "E1",
+            "E2",
+        ]);
+    });
+
+    it("doesn't offer it for another attempt", () => {
+        expect(values(getAttemptOptions(3, [past]))).not.toContain("5");
+    });
+});
+
 describe("getNextAttemptValue", () => {
     const options = getAttemptOptions(5);
     const standard = (attemptNumber: number) => ({

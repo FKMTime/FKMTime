@@ -162,8 +162,8 @@ So add `AttemptStatus.VOIDED`: replaced, and no replacement needed. A new helper
 counting attempts have reached `numberOfAttempts` and none meets it, every
 attempt still waiting becomes `VOIDED`, logged as `'No longer needed: cutoff not
 met'`. It runs after anything that can change counting attempts: an extra entered
-at a station, and `updateAttempt`, `createAttempt` and `setAttemptReplacement` on
-the panel, so an extra that went through an incident is covered.
+at a station, and `updateAttempt`, `createAttempt` and `arrangeAttempts` on the
+panel, so an extra that went through an incident is covered.
 
 `VOIDED` attempts never count, aren't waiting, and aren't incidents or statistics.
 The row and its edit history stay, because the solve really happened, and because

@@ -124,6 +124,18 @@ describe('EventsService', () => {
       });
     });
 
+    it('refuses to add one before a competition is imported', async () => {
+      jest.spyOn(dbService.competition, 'findFirst').mockResolvedValue(null);
+
+      await expect(
+        service.createUnofficialEvent({ eventId: 'mirror', rounds: [] }),
+      ).rejects.toMatchObject({
+        status: 409,
+        message: 'Import the competition before adding unofficial events',
+      });
+      expect(dbService.unofficialEvent.create).not.toHaveBeenCalled();
+    });
+
     it('should throw error if unofficial event already exists', async () => {
       const eventData = {
         eventId: 'mirror',

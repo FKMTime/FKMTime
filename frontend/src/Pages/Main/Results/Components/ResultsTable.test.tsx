@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 
 import { updateAttempt } from "@/lib/attempt";
+import { refreshMyDelegateGrants } from "@/lib/delegateGrants";
 import { Attempt, Result } from "@/lib/interfaces";
 import { RankedResult } from "@/lib/ranking";
 import { ConfirmProvider } from "@/providers/ConfirmProvider";
@@ -15,8 +16,18 @@ vi.mock("@/lib/attempt", async (importOriginal) => ({
     updateAttempt: vi.fn(async () => ({ status: 200 })),
 }));
 vi.mock("@/hooks/useDelegateAccess", () => ({
-    useDelegateAccess: () => ({ can: () => true }),
+    useDelegateAccess: () => ({
+        active: access.active,
+        can: () => true,
+        canEditResult: () => true,
+    }),
 }));
+vi.mock("@/lib/delegateGrants", async (importOriginal) => ({
+    ...(await importOriginal<object>()),
+    refreshMyDelegateGrants: vi.fn(async () => undefined),
+}));
+
+const access = vi.hoisted(() => ({ active: [] as { id: string }[] }));
 
 /** The phone row's own button, which opens its attempts */
 const rowToggle = () =>
@@ -226,6 +237,32 @@ describe("ResultsTable", () => {
             screen.getByRole("button", { name: "All attempts of Anna Example" })
         );
         expect(await screen.findByText("Result page")).toBeTruthy();
+    });
+
+    it("checks again who delegate access covers when a phone row opens", async () => {
+        const open = async (active: { id: string }[]) => {
+            access.active = active;
+            const { unmount } = render(
+                <ConfirmProvider>
+                    <MemoryRouter>
+                        <ResultsTable
+                            rows={[row]}
+                            maxAttempts={5}
+                            format="a"
+                            onChanged={vi.fn()}
+                        />
+                    </MemoryRouter>
+                </ConfirmProvider>
+            );
+            await userEvent.click(rowToggle());
+            await userEvent.click(rowToggle());
+            unmount();
+        };
+        await open([]);
+        expect(refreshMyDelegateGrants).not.toHaveBeenCalled();
+        await open([{ id: "grant1" }]);
+        expect(refreshMyDelegateGrants).toHaveBeenCalledTimes(1);
+        access.active = [];
     });
 
     it("says which attempt was entered last in Latest order", () => {

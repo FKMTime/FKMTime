@@ -101,6 +101,8 @@ This works the same way stations appear under *Devices → Waiting to be added*.
    a new one appears.
 3. In the panel, *Screens* lists the screen under **Waiting to be added**, with its code.
    An admin clicks **Add**, names it, picks a room (or "All rooms") and an initial program.
+   Screens can be added once the competition is imported, like users. So can announcements,
+   saved messages and scenes.
 4. The backend issues the screen a token. The screen keeps it in `localStorage` and reopens
    as that screen after a reload, a reboot or a lost connection. Removing the screen in the
    panel revokes the token, and the screen goes back to showing a code.

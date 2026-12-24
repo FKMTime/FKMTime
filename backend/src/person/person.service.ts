@@ -283,7 +283,6 @@ export class PersonService {
         cardId: true,
         canCompete: true,
         countryIso2: true,
-        birthdate: true,
       },
     });
     return {
@@ -354,7 +353,7 @@ export class PersonService {
   }
 
   async getPersonById(id: string) {
-    return this.prisma.person.findFirst({
+    const person = await this.prisma.person.findFirst({
       where: {
         id,
       },
@@ -373,6 +372,8 @@ export class PersonService {
         },
       },
     });
+    if (!person) throw new HttpException('Person not found', 404);
+    return person;
   }
 
   async getPersonByCardId(cardId: string, tx?: Tx) {
@@ -443,7 +444,6 @@ export class PersonService {
         cardId: true,
         name: true,
         countryIso2: true,
-        birthdate: true,
         checkedInAt: true,
       },
     });

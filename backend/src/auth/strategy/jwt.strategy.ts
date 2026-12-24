@@ -33,15 +33,23 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       throw new UnauthorizedException('Invalid token payload');
     }
 
-    const user = await this.authService.userExists(userId);
+    const [user, isEnded] = await Promise.all([
+      this.authService.userExists(userId),
+      this.authService.isSessionEnded(payload.jti),
+    ]);
 
     if (!user) {
       throw new UnauthorizedException('User not found');
     }
-    if (!isCurrentTokenVersion(payload, user)) {
+    if (isEnded || !isCurrentTokenVersion(payload, user)) {
       throw new UnauthorizedException('Session ended');
     }
 
-    return { userId, roles: user.roles };
+    return {
+      userId,
+      roles: user.roles,
+      exp: payload.exp,
+      sessionId: payload.jti,
+    };
   }
 }

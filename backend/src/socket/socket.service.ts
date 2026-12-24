@@ -1,4 +1,5 @@
 import { forwardRef, Inject, Injectable } from '@nestjs/common';
+import type * as net from 'net';
 import { PersonService } from 'src/person/person.service';
 import { PersonForDeviceService } from 'src/person/personForDevice.service';
 import { PhoneProof, PhoneTapService } from 'src/phone-key/phone-tap.service';
@@ -24,6 +25,8 @@ import { TUTORIAL_GROUP_ID } from '../device/tutorial';
 import { CheckIfAttemptEnteredDto } from '../result/dto/checkIfAttemptEntered.dto';
 import { EnterAttemptDto } from '../result/dto/enterAttempt.dto';
 import { ResultService } from '../result/result.service';
+import { ConnectorStatusService } from './connectorStatus.service';
+import { ConnectorStatusDto } from './dto/connectorStatus.dto';
 import { CurrentTimeInfoDto } from './dto/currentTimeInfo.dto';
 
 /**
@@ -65,6 +68,7 @@ export class SocketService {
     private readonly cardAssign: CardAssignService,
     @Inject(forwardRef(() => PhoneTapService))
     private readonly phoneTaps: PhoneTapService,
+    private readonly connectorStatus: ConnectorStatusService,
   ) {}
 
   async enterAttempt(data: EnterAttemptDto) {
@@ -142,6 +146,16 @@ export class SocketService {
     if (typeof data?.espId === 'number') {
       this.cardAssign.recordStationPacket(data.espId);
     }
+  }
+
+  /** What the connector on this connection says about itself (SPEC-018) */
+  handleConnectorStatus(data: ConnectorStatusDto, source: net.Socket) {
+    this.connectorStatus.record(data, source);
+  }
+
+  /** A connection from the connector closed or broke */
+  handleConnectorDisconnected(source: net.Socket) {
+    this.connectorStatus.disconnected(source);
   }
 
   /** A card tapped on a station in card mode */

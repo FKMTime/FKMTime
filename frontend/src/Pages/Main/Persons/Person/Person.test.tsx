@@ -12,7 +12,7 @@ import {
 } from "@/lib/interfaces";
 import { isDelegate } from "@/lib/permissions";
 import { getPersonById, updatePerson } from "@/lib/persons";
-import { clearQueryCache } from "@/lib/queryCache";
+import { clearQueryCache, QueryError } from "@/lib/queryCache";
 import { getWarningsForPerson, issueWarning } from "@/lib/warnings";
 import { renderWithQueryClient } from "@/test/queryClient";
 
@@ -215,6 +215,13 @@ describe("Person", () => {
         expect(
             await screen.findByRole("link", { name: /1 warning/ })
         ).toBeTruthy();
+    });
+
+    it("says so when there is no such person", async () => {
+        vi.mocked(getPersonById).mockRejectedValue(new QueryError(404));
+        renderAt("/persons/bad");
+        await screen.findByText("This person doesn't exist.");
+        vi.mocked(getPersonById).mockResolvedValue(person);
     });
 
     it("shows the schedule built from the assignments", async () => {

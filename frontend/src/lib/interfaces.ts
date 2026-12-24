@@ -294,7 +294,6 @@ export interface Person {
     wcaId?: string;
     countryIso2?: string;
     gender: string;
-    birthdate?: Date;
     cardId?: string;
     checkedInAt?: Date;
     /** In the persons list: whether a phone is linked to them */
@@ -814,6 +813,20 @@ export interface DeviceErrorEvent {
 /** The deviceSignal socket event */
 export interface DeviceSignalEvent extends StationSignal {
     espId: number;
+}
+
+/**
+ * Bluetooth on the computer running FKMTime, which auto setup needs; null
+ * while unknown (SPEC-018)
+ */
+export type BluetoothState = "ok" | "no_adapter" | "disabled" | null;
+
+/** The `autoSetupStatus` socket event */
+export interface AutoSetupStatusEvent {
+    /** Null while auto setup is off */
+    remainingMs: number | null;
+    durationMs: number;
+    bluetooth: BluetoothState;
 }
 
 export enum DeviceType {

@@ -19,9 +19,7 @@ export const changePassword = async (
     });
     // Changing the password ends every session, this one included; the
     // backend sends a fresh token for this one
-    if (response.status === 200) {
-        const data = await response.json().catch(() => ({}));
-        if (data?.token) setToken(data.token);
-    }
-    return response.status;
+    const data = await response.json().catch(() => ({}));
+    if (response.status === 200 && data?.token) setToken(data.token);
+    return { status: response.status, message: data?.message as unknown };
 };

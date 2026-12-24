@@ -26,9 +26,11 @@ import {
 } from './helpers/setup-roles.helper';
 import {
   connectSocketIo,
+  isSocketInRoom,
   joinRoom,
   listenOnRandomPort,
   waitForEvent,
+  waitForRoomMembership,
 } from './helpers/socketio.helper';
 import { StationFixtures } from './helpers/station-fixtures.helper';
 
@@ -104,6 +106,17 @@ describe('Delegate access for one group (e2e)', () => {
         type: AttemptType.STANDARD_ATTEMPT,
         deviceId: device.id,
         solvedAt: new Date(),
+        editLogs: {
+          create: {
+            editedAt: new Date(),
+            comment: 'Entered on a station',
+            value: 1234,
+            penalty: 0,
+            status,
+            type: AttemptType.STANDARD_ATTEMPT,
+            attemptNumber,
+          },
+        },
       },
     });
   };
@@ -316,6 +329,78 @@ describe('Delegate access for one group (e2e)', () => {
       });
     });
 
+    it('edits an attempt that is not an incident, without a tick for it', async () => {
+      const saved = await incident(walkIn, station, 4, AttemptStatus.STANDARD);
+      const change = { attemptNumber: 4, status: AttemptStatus.STANDARD };
+      await resolve(helper.token, saved, change).expect(200);
+      expect(
+        await db.attempt.findUniqueOrThrow({ where: { id: saved.id } }),
+      ).toMatchObject({ penalty: 2, status: AttemptStatus.STANDARD });
+      expect(
+        await db.delegateGrantAction.findFirstOrThrow({
+          where: { grantId, attemptId: saved.id },
+        }),
+      ).toMatchObject({
+        kind: 'EDIT_ATTEMPT',
+        summary: 'Edited attempt 4: 12.34 → 14.34 (+2)',
+      });
+      await db.attempt.delete({ where: { id: saved.id } });
+    });
+
+    it('lists a change to an incident that does not resolve it as an edit', async () => {
+      const open = await incident(walkIn, station, 4);
+      await resolve(helper.token, open, {
+        attemptNumber: 4,
+        status: AttemptStatus.UNRESOLVED,
+      }).expect(200);
+      expect(
+        await db.delegateGrantAction.findFirstOrThrow({
+          where: { grantId, attemptId: open.id },
+        }),
+      ).toMatchObject({
+        kind: 'EDIT_ATTEMPT',
+        summary: 'Edited attempt 4: 12.34 → 14.34 (+2)',
+      });
+      await db.attempt.delete({ where: { id: open.id } });
+    });
+
+    it('refuses editing outside the group and the round', async () => {
+      const elsewhere = await incident(
+        outsider,
+        otherStation,
+        2,
+        AttemptStatus.STANDARD,
+      );
+      const otherRound = await db.result.create({
+        data: { personId: assigned.id, roundId: '333-r2', eventId: '333' },
+      });
+      const later = await db.attempt.create({
+        data: {
+          resultId: otherRound.id,
+          attemptNumber: 2,
+          value: 1234,
+          penalty: 0,
+          status: AttemptStatus.STANDARD,
+          type: AttemptType.STANDARD_ATTEMPT,
+          deviceId: station.id,
+          solvedAt: new Date(),
+        },
+      });
+      for (const { id } of [elsewhere, later]) {
+        const res = await resolve(
+          helper.token,
+          { id },
+          { attemptNumber: 2, status: AttemptStatus.STANDARD },
+        ).expect(403);
+        expect(res.body.message).toMatch(/doesn't cover this competitor/);
+        expect(
+          await db.attempt.findUniqueOrThrow({ where: { id } }),
+        ).toMatchObject({ value: 1234, penalty: 0 });
+      }
+      await db.attempt.delete({ where: { id: elsewhere.id } });
+      await db.result.delete({ where: { id: otherRound.id } });
+    });
+
     it('gives an extra on an incident', async () => {
       await resolve(helper.token, assignedIncident, {
         status: AttemptStatus.EXTRA_GIVEN,
@@ -471,6 +556,48 @@ describe('Delegate access for one group (e2e)', () => {
         }),
       ).toBe(1);
     });
+
+    it('undoes a ruling in its own round', async () => {
+      const res = await request(server())
+        .post('/attempt/restore-dnf')
+        .set(auth(helper.token))
+        .send({ resultId: walkInIncident.resultId })
+        .expect(200);
+      expect(res.body).toEqual({ restored: 1, removed: 0, broughtBack: 0 });
+    });
+
+    it('leaves a ruling that removed later rounds to delegates', async () => {
+      const nextRound = await db.result.create({
+        data: { personId: walkIn.id, roundId: '333-r2', eventId: '333' },
+      });
+      const ruled = await db.attempt.findFirstOrThrow({
+        where: { resultId: walkInIncident.resultId, attemptNumber: 2 },
+      });
+      await request(server())
+        .post('/attempt/dnf')
+        .set(auth(delegate.token))
+        .send({ attemptIds: [ruled.id], removeLaterRounds: true })
+        .expect(200);
+      const restore = (token: string) =>
+        request(server())
+          .post('/attempt/restore-dnf')
+          .set(auth(token))
+          .send({ resultId: walkInIncident.resultId });
+
+      const refused = await restore(helper.token).expect(403);
+      expect(refused.body.message).toBe(
+        'Only delegates can bring back results in later rounds',
+      );
+      expect(
+        await db.attempt.findUniqueOrThrow({ where: { id: ruled.id } }),
+      ).toMatchObject({ penalty: -1 });
+      expect(
+        await db.result.findUniqueOrThrow({ where: { id: nextRound.id } }),
+      ).toMatchObject({ removedByRulingOfId: walkInIncident.resultId });
+
+      const restored = await restore(delegate.token).expect(200);
+      expect(restored.body).toMatchObject({ restored: 1, broughtBack: 1 });
+    });
   });
 
   describe('when the group ends', () => {
@@ -516,6 +643,119 @@ describe('Delegate access for one group (e2e)', () => {
       await db.attempt.delete({ where: { id: before.id } });
     });
 
+    it('includes editing, but no extras, when nothing was ticked', async () => {
+      const given = await request(server())
+        .post('/delegate-grant')
+        .set(auth(delegate.token))
+        .send({ userId: helper.id, groupId: GROUP, permissions: [] })
+        .expect(201);
+      expect(given.body.permissions).toEqual([]);
+      const saved = await incident(walkIn, station, 8, AttemptStatus.STANDARD);
+      // Keeps its number: 3x3x3 goes up to attempt 5
+      const change = {
+        attemptNumber: 8,
+        value: 1100,
+        penalty: 0,
+        status: AttemptStatus.STANDARD,
+      };
+      const refused = await resolve(helper.token, saved, {
+        ...change,
+        status: AttemptStatus.EXTRA_GIVEN,
+      }).expect(403);
+      expect(refused.body.message).toMatch(/doesn't include giving extras/);
+      await resolve(helper.token, saved, change).expect(200);
+      expect(
+        await db.attempt.findUniqueOrThrow({ where: { id: saved.id } }),
+      ).toMatchObject({ value: 1100, status: AttemptStatus.STANDARD });
+      await db.attempt.delete({ where: { id: saved.id } });
+    });
+
+    const giveAccess = (permissions: string[]) =>
+      request(server())
+        .post('/delegate-grant')
+        .set(auth(delegate.token))
+        .send({ userId: helper.id, groupId: GROUP, permissions })
+        .expect(201);
+
+    it('corrects attempts without "Reorder attempts", but does not rearrange them', async () => {
+      await giveAccess(['GIVE_EXTRA']);
+      const saved = await incident(walkIn, station, 8, AttemptStatus.STANDARD);
+      const replaced = await incident(walkIn, station, 9);
+      const stored = { status: AttemptStatus.EXTRA_GIVEN, replacedBy: 1 };
+      await db.attempt.update({ where: { id: replaced.id }, data: stored });
+      const same = { attemptNumber: 9, ...stored };
+
+      for (const [attempt, change] of [
+        [saved, { attemptNumber: 5, status: AttemptStatus.STANDARD }],
+        [replaced, { ...same, replacedBy: 2 }],
+        [replaced, { ...same, status: AttemptStatus.STANDARD, replacedBy: 0 }],
+        // Resolved from a page opened before the extra was given
+        [replaced, { ...same, status: AttemptStatus.RESOLVED, replacedBy: 0 }],
+      ] as const) {
+        const res = await resolve(helper.token, attempt, change).expect(403);
+        expect(res.body.message).toMatch(/doesn't include reordering attempts/);
+      }
+      expect(
+        await db.attempt.findUniqueOrThrow({ where: { id: replaced.id } }),
+      ).toMatchObject({ ...stored, penalty: 0 });
+
+      await resolve(helper.token, replaced, same).expect(200);
+      expect(
+        await db.attempt.findUniqueOrThrow({ where: { id: replaced.id } }),
+      ).toMatchObject({ ...stored, penalty: 2 });
+      await db.attempt.deleteMany({
+        where: { id: { in: [saved.id, replaced.id] } },
+      });
+    });
+
+    it('corrects the number while resolving without "Reorder attempts"', async () => {
+      await giveAccess([]);
+      const open = await incident(walkIn, station, 8);
+      await resolve(helper.token, open, { attemptNumber: 5 }).expect(200);
+      expect(
+        await db.attempt.findUniqueOrThrow({ where: { id: open.id } }),
+      ).toMatchObject({ attemptNumber: 5, status: AttemptStatus.RESOLVED });
+      expect(
+        await db.delegateGrantAction.findFirstOrThrow({
+          where: { attemptId: open.id },
+        }),
+      ).toMatchObject({
+        kind: 'RESOLVE_INCIDENT',
+        summary: 'Resolved attempt 8 → attempt 5: 12.34 → 14.34 (+2)',
+      });
+      await db.attempt.delete({ where: { id: open.id } });
+    });
+
+    it('needs "Give an extra" to make a replaced attempt wait again', async () => {
+      await giveAccess(['REORDER_ATTEMPTS']);
+      const replaced = await incident(walkIn, station, 8);
+      const stored = { status: AttemptStatus.EXTRA_GIVEN, replacedBy: 1 };
+      await db.attempt.update({ where: { id: replaced.id }, data: stored });
+      const res = await resolve(helper.token, replaced, {
+        attemptNumber: 8,
+        status: AttemptStatus.EXTRA_GIVEN,
+        replacedBy: 0,
+      }).expect(403);
+      expect(res.body.message).toMatch(/doesn't include giving extras/);
+      expect(
+        await db.attempt.findUniqueOrThrow({ where: { id: replaced.id } }),
+      ).toMatchObject(stored);
+      await db.attempt.delete({ where: { id: replaced.id } });
+    });
+
+    it('needs "Delete an attempt" to void one', async () => {
+      await giveAccess(['REORDER_ATTEMPTS']);
+      const saved = await incident(walkIn, station, 8, AttemptStatus.STANDARD);
+      for (const status of [AttemptStatus.VOIDED, AttemptStatus.SCRAMBLED]) {
+        const res = await resolve(helper.token, saved, {
+          attemptNumber: 8,
+          status,
+        }).expect(403);
+        expect(res.body.message).toMatch(/doesn't include deleting attempts/);
+      }
+      await db.attempt.delete({ where: { id: saved.id } });
+    });
+
     it('ends a new access early when a delegate says so', async () => {
       const given = await request(server())
         .post('/delegate-grant')
@@ -530,6 +770,11 @@ describe('Delegate access for one group (e2e)', () => {
         .expect(200);
       const another = await incident(assigned, station, 6);
       await resolve(helper.token, another, { attemptNumber: 6 }).expect(403);
+      await resolve(helper.token, later, {
+        attemptNumber: 5,
+        status: AttemptStatus.RESOLVED,
+        penalty: 0,
+      }).expect(403);
     });
 
     it('never changed the user roles', async () => {
@@ -595,6 +840,39 @@ describe('Delegate access for one group (e2e)', () => {
       const open = await incident(assigned, station, 7);
       await resolve(helper.token, open, { attemptNumber: 7 }).expect(200);
       expect(await action).toMatchObject({ grantId: given.body.id });
+
+      // ...and leaves it when the access ends, staying connected
+      const cleared = waitForEvent(helperSocket, 'stationIncidents');
+      const ended = waitForEvent(helperSocket, 'delegateGrantChanged');
+      await request(server())
+        .post(`/delegate-grant/${given.body.id}/end`)
+        .set(auth(delegate.token))
+        .expect(200);
+      expect(await cleared).toEqual([]);
+      await ended;
+      expect(await isSocketInRoom(gateway, 'incidents', helperSocket)).toBe(
+        false,
+      );
+      expect(helperSocket.connected).toBe(true);
+    });
+
+    it('takes the user out of the incidents room when the group stops, not a delegate', async () => {
+      await request(server())
+        .post('/delegate-grant')
+        .set(auth(delegate.token))
+        .send({ userId: helper.id, groupId: GROUP, permissions: [] })
+        .expect(201);
+      const helperSocket = await connect(helper.token);
+      const delegateSocket = await connect(delegate.token);
+      await joinRoom(gateway, helperSocket, 'joinIncidents', 'incidents');
+      await joinRoom(gateway, delegateSocket, 'joinIncidents', 'incidents');
+
+      await setRoomGroups([NEXT_GROUP]);
+
+      await waitForRoomMembership(gateway, 'incidents', helperSocket, false);
+      expect(await isSocketInRoom(gateway, 'incidents', delegateSocket)).toBe(
+        true,
+      );
     });
   });
 });

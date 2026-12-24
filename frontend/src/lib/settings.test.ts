@@ -22,17 +22,22 @@ describe("changePassword", () => {
             json: async () => ({ message: "Password changed", token: "new" }),
         });
 
-        expect(await changePassword("old", "new-password")).toBe(200);
+        expect(await changePassword("old", "new-password")).toMatchObject({
+            status: 200,
+        });
         expect(getToken()).toBe("new");
     });
 
     it("keeps the old token when the change is refused", async () => {
         backendRequest.mockResolvedValue({
             status: 403,
-            json: async () => ({ message: "Wrong password" }),
+            json: async () => ({ message: "Current password is wrong" }),
         });
 
-        expect(await changePassword("wrong", "new-password")).toBe(403);
+        expect(await changePassword("wrong", "new-password")).toEqual({
+            status: 403,
+            message: "Current password is wrong",
+        });
         expect(getToken()).toBe("old-token");
     });
 });

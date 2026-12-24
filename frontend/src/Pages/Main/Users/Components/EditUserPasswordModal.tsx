@@ -83,7 +83,7 @@ const EditUserPasswordModal = ({
                     />
                     <ModalActions>
                         <Button type="submit" disabled={isLoading}>
-                            Edit
+                            Save
                         </Button>
                     </ModalActions>
                 </form>

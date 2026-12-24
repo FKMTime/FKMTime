@@ -433,6 +433,8 @@ const AttemptListRow = ({
                     onClose={closeModal}
                     attempt={attempt}
                     result={result}
+                    canGiveExtra={access.can("GIVE_EXTRA")}
+                    canReorder={access.can("REORDER_ATTEMPTS")}
                 />
             )}
             {modal === "extra" && (

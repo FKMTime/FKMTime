@@ -17,6 +17,7 @@ import { SignedInGuard } from './auth/guards/signedIn.guard';
 import { StageLeaderGuard } from './auth/guards/stageLeader.guard';
 import { AUTO_SETUP_DURATION_MS } from './competition/autoSetup';
 import type { GroupAnnouncement } from './competition/groupAnnouncement';
+import { roundIdRegex } from './constants';
 import type { UncoveredGroup } from './delegate-grant/delegateCoverage';
 import { DeviceRequest } from './device/dto/requestToConnect.dto';
 import type { DeviceErrorEvent } from './device/stationError.service';
@@ -69,6 +70,12 @@ export interface StationIncident {
 export type PendingPenalty = number;
 
 /**
+ * Bluetooth on the machine the connector runs on, which auto setup needs
+ * (SPEC-018). `disabled` is on purpose, `no_adapter` is a fault.
+ */
+export type BluetoothState = 'ok' | 'no_adapter' | 'disabled';
+
+/**
  * Panels picking a station as the card scanner. The card assign
  * service listens, so a session can follow its panel's connection without
  * the gateway depending on the service
@@ -111,6 +118,35 @@ export interface EnteredAttempt {
   attemptNumber: number;
 }
 
+const MAX_ROUND_ID_LENGTH = 40;
+/** Far more rounds than any page follows at once */
+const MAX_PUBLIC_ROUND_ROOMS = 20;
+const roundIdPattern = new RegExp(roundIdRegex);
+
+/**
+ * Joins a round's results or head-to-head room. Anyone may, without signing
+ * in, so only round ids are taken and one connection holds a limited number
+ * of these rooms.
+ */
+const joinPublicRound = (
+  socket: Socket,
+  kind: 'results' | 'h2h',
+  roundId: unknown,
+) => {
+  if (
+    typeof roundId !== 'string' ||
+    roundId.length > MAX_ROUND_ID_LENGTH ||
+    !roundIdPattern.test(roundId)
+  )
+    return;
+  const joined = [...socket.rooms].filter(
+    (room) => room.startsWith('results-') || room.startsWith('h2h-'),
+  );
+  // Joining a room again changes nothing, so it needs no check of its own
+  if (joined.length >= MAX_PUBLIC_ROUND_ROOMS) return;
+  socket.join(`${kind}-${roundId}`);
+};
+
 @WebSocketGateway({
   namespace: '/',
   transports: ['websocket'],
@@ -123,6 +159,8 @@ export class AppGateway implements OnGatewayDisconnect {
   deviceRequests: DeviceRequest[] = [];
   /** When auto setup switches itself off, in ms since epoch; null while off */
   autoSetupEndsAt: number | null = null;
+  /** Null while unknown: no connector, or one that doesn't report it */
+  private bluetooth: BluetoothState | null = null;
   private stations: Map<number, StationInfo> = new Map();
   private lastSolves: Map<number, LastSolve> = new Map();
   private stationIncidents: StationIncident[] = [];
@@ -136,9 +174,9 @@ export class AppGateway implements OnGatewayDisconnect {
   @SubscribeMessage('joinResults')
   async handleJoinResults(
     @ConnectedSocket() socket: Socket,
-    @MessageBody('roundId') roundId: string,
+    @MessageBody('roundId') roundId: unknown,
   ) {
-    socket.join(`results-${roundId}`);
+    joinPublicRound(socket, 'results', roundId);
   }
 
   @SubscribeMessage('leaveResults')
@@ -156,9 +194,9 @@ export class AppGateway implements OnGatewayDisconnect {
   @SubscribeMessage('joinH2h')
   async handleJoinH2h(
     @ConnectedSocket() socket: Socket,
-    @MessageBody('roundId') roundId: string,
+    @MessageBody('roundId') roundId: unknown,
   ) {
-    socket.join(`h2h-${roundId}`);
+    joinPublicRound(socket, 'h2h', roundId);
   }
 
   @SubscribeMessage('leaveH2h')
@@ -225,6 +263,13 @@ export class AppGateway implements OnGatewayDisconnect {
     this.server.to(`device`).emit('autoSetupStatus', this.autoSetupStatus());
   }
 
+  // Server-side only: the connector reported Bluetooth, or went away (SPEC-018)
+  setBluetoothState(bluetooth: BluetoothState | null) {
+    if (bluetooth === this.bluetooth) return;
+    this.bluetooth = bluetooth;
+    this.server.to(`device`).emit('autoSetupStatus', this.autoSetupStatus());
+  }
+
   // Time left rather than the deadline, so a panel whose clock is off by a
   // few minutes still counts down correctly
   private autoSetupStatus() {
@@ -234,6 +279,7 @@ export class AppGateway implements OnGatewayDisconnect {
           ? null
           : Math.max(0, this.autoSetupEndsAt - Date.now()),
       durationMs: AUTO_SETUP_DURATION_MS,
+      bluetooth: this.bluetooth,
     };
   }
 
@@ -462,6 +508,18 @@ export class AppGateway implements OnGatewayDisconnect {
   @UseGuards(DelegateOrGrantGuard)
   async handleLeaveIncidents(@ConnectedSocket() socket: Socket) {
     socket.leave(`incidents`);
+  }
+
+  // Server-side only: the user's last delegate access ended (SPEC-013). Their
+  // connection stays, for everything else they may still see
+  async removeFromIncidents(userId: string) {
+    const sockets = await this.server.in(`incidents`).fetchSockets();
+    for (const socket of sockets) {
+      if (socket.data.session?.userId !== userId) continue;
+      socket.leave(`incidents`);
+      // No more updates come, so the last list must not stay on screen
+      socket.emit('stationIncidents', []);
+    }
   }
 
   /* ====================== */

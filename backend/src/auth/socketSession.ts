@@ -1,7 +1,7 @@
 import { Role } from '../generated/prisma/client';
 import { JwtAuthDto } from './dto/jwt-auth.dto';
 
-/** Who a socket.io connection belongs to, recorded when a guard admits it */
+/** Who a socket.io connection belongs to, recorded when a guard checks it */
 export interface SocketSession {
   userId: string;
   /** Sorted, to compare with the user's current roles */
@@ -9,6 +9,8 @@ export interface SocketSession {
   tokenVersion: number;
   /** Token expiry, in seconds since epoch */
   exp?: number;
+  /** Id of the token; absent on older tokens */
+  sessionId?: string;
 }
 
 const sortedRoles = (roles: Role[]) => [...roles].sort();
@@ -17,16 +19,20 @@ const sortedRoles = (roles: Role[]) => [...roles].sort();
  * Remembers the user on a socket the first time a guard checks it, so the
  * session sweep can disconnect it once that access ends. Rooms joined over
  * the socket keep receiving pushes otherwise.
+ *
+ * The first record stays for the life of the socket; the sweep compares it with
+ * the user's present access.
  */
 export const rememberSocketSession = (req: unknown, user: JwtAuthDto) => {
   if (!req || typeof req !== 'object' || !('handshake' in req)) return;
   const socket = req as { data?: { session?: SocketSession } };
-  if (!socket.data) return;
+  if (!socket.data || socket.data.session) return;
   socket.data.session = {
     userId: user.userId,
     roles: sortedRoles(user.roles),
     tokenVersion: user.tokenVersion ?? 0,
     exp: user.exp,
+    sessionId: user.sessionId,
   };
 };
 

@@ -1096,7 +1096,9 @@ reopened with points after the end.
 socket.io:
 
 - Clients join with `joinH2h { roundId }`, which adds them to the room
-  `h2h-${roundId}`.
+  `h2h-${roundId}`. It is open to anyone, so anything that isn't a round id is
+  ignored, and one connection is in at most 20 round rooms (`joinResults` and
+  `joinH2h` together).
 - After any change the server emits `h2hUpdated { roundId, matchId }` to that
   room, and clients refetch. This is the same pattern as `resultEntered`.
 - The existing `resultEntered` still fires for the round, so the generic

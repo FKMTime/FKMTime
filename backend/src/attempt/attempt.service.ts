@@ -47,6 +47,7 @@ import {
 import { ResultService } from '../result/result.service';
 import { SocketController } from '../socket/socket.controller';
 import { planArrangement } from './arrangement';
+import { assertNumberInFormat } from './attemptNumber';
 import {
   DNF_RULING_UNDONE,
   getStateBeforeRuling,
@@ -58,7 +59,6 @@ import { CreateAttemptDto } from './dto/createAttempt.dto';
 import { DnfAttemptsDto } from './dto/dnfAttempts.dto';
 import { EnterScorecardDto } from './dto/enterScorecard.dto';
 import { GiveExtrasDto } from './dto/giveExtras.dto';
-import { MAX_REORDERED_ATTEMPTS } from './dto/reorderAttempts.dto';
 import { UpdateAttemptDto } from './dto/updateAttempt.dto';
 
 const roundNumber = (roundId: string) => +roundId.split('-r')[1];
@@ -108,9 +108,11 @@ export class AttemptService {
       );
     }
     assertPenaltyAllowed(data.penalty, data.roundId);
-    if (isH2hRound(data.roundId, await this.getWcif())) {
+    const wcif = await this.getWcif();
+    if (isH2hRound(data.roundId, wcif)) {
       return this.createH2hAttempt(data, userId);
     }
+    assertNumberInFormat(data, data.roundId, wcif);
 
     const result = await this.resultService.getResultOrCreate(
       data.competitorId,
@@ -427,51 +429,6 @@ export class AttemptService {
     };
   }
 
-  async reorderAttempts(
-    attemptIds: string[],
-    resultId: string,
-    userId: string,
-  ) {
-    if (attemptIds.length > MAX_REORDERED_ATTEMPTS) {
-      throw new HttpException(
-        `At most ${MAX_REORDERED_ATTEMPTS} attempts can be reordered at once`,
-        400,
-      );
-    }
-    await this.h2hMatchService.assertNotRenumbered(this.prisma, attemptIds);
-    await runInTransaction(this.prisma, async (tx) => {
-      const resultIds: string[] = [];
-      // Two-pass update to avoid any transient number conflicts
-      for (let i = 0; i < attemptIds.length; i++) {
-        await tx.db.attempt.update({
-          where: { id: attemptIds[i] },
-          data: { attemptNumber: 1000 + i },
-        });
-      }
-      for (let i = 0; i < attemptIds.length; i++) {
-        const updated = await tx.db.attempt.update({
-          where: { id: attemptIds[i] },
-          data: {
-            attemptNumber: i + 1,
-            updatedBy: { connect: { id: userId } },
-          },
-        });
-        await this.attemptEditLogService.log(
-          updated as AttemptSnapshot,
-          new Date(),
-          userId,
-          'Reordered',
-          tx,
-        );
-        resultIds.push(updated.resultId);
-      }
-      await logChanges(tx.db, { result: resultIds });
-    });
-    await this.resultService.sendResult(resultId);
-    this.appGateway.handleAttemptUpdated();
-    return { message: 'Attempts reordered successfully' };
-  }
-
   /**
    * Saves a whole arrangement at once (SPEC-019): the order of the attempts
    * and the extras that redo each one. One transaction and one send to WCA
@@ -521,47 +478,6 @@ export class AttemptService {
     await this.resultService.sendResult(result.id);
     this.appGateway.handleAttemptUpdated();
     return { changed: changes.length };
-  }
-
-  async setAttemptReplacement(
-    id: string,
-    replacedByExtraNumber: number | null,
-    userId: string,
-  ) {
-    const attempt = await this.prisma.attempt.findUnique({ where: { id } });
-    if (!attempt) throw new HttpException('Attempt not found', 404);
-    await this.h2hMatchService.assertNotRenumbered(this.prisma, [id]);
-
-    const newStatus =
-      replacedByExtraNumber !== null
-        ? AttemptStatus.EXTRA_GIVEN
-        : AttemptStatus.STANDARD;
-
-    await runInTransaction(this.prisma, async (tx) => {
-      const updated = await tx.db.attempt.update({
-        where: { id },
-        data: {
-          status: newStatus,
-          replacedBy: replacedByExtraNumber,
-          updatedBy: { connect: { id: userId } },
-        },
-      });
-      await this.attemptEditLogService.log(
-        updated as AttemptSnapshot,
-        new Date(),
-        userId,
-        replacedByExtraNumber !== null
-          ? 'Replacement set'
-          : 'Replacement cleared',
-        tx,
-      );
-      await logChanges(tx.db, { result: [updated.resultId] });
-    });
-    await this.resultService.settleWaitingExtras(attempt.resultId);
-
-    await this.resultService.sendResult(attempt.resultId);
-    this.appGateway.handleAttemptUpdated();
-    return { message: 'Replacement updated successfully' };
   }
 
   async giveExtras(data: GiveExtrasDto, userId: string) {
@@ -1042,12 +958,22 @@ export class AttemptService {
    * Undo a DNF ruling: the attempts get their own penalty back, and remaining
    * attempts it recorded are removed so the competitor can do them
    */
-  async restoreDnfAttempts(resultId: string, userId: string) {
+  async restoreDnfAttempts(
+    resultId: string,
+    userId: string,
+    { mayBringBackLaterRounds = true } = {},
+  ) {
     const result = await this.getResultForExtras(resultId);
     const { attempts: ruled, removedResults } =
       await this.getDnfRuling(resultId);
     if (!ruled.length && !removedResults.length) {
       throw new HttpException('No attempts were ruled DNF', 400);
+    }
+    if (removedResults.length && !mayBringBackLaterRounds) {
+      throw new HttpException(
+        'Only delegates can bring back results in later rounds',
+        403,
+      );
     }
     const toRestore = ruled.filter((attempt) => !attempt.addedByRuling);
     const toRemove = ruled.filter((attempt) => attempt.addedByRuling);
@@ -1210,64 +1136,6 @@ export class AttemptService {
     }
   }
 
-  async swapAttempts(
-    attemptId: string,
-    secondAttemptId: string,
-    userId: string,
-  ) {
-    const firstAttempt = await this.prisma.attempt.findUnique({
-      where: { id: attemptId },
-    });
-    const secondAttempt = await this.prisma.attempt.findUnique({
-      where: { id: secondAttemptId },
-    });
-    if (!firstAttempt || !secondAttempt) {
-      throw new HttpException('Attempt not found', 404);
-    }
-    await this.h2hMatchService.assertNotRenumbered(this.prisma, [
-      attemptId,
-      secondAttemptId,
-    ]);
-
-    await runInTransaction(this.prisma, async (tx) => {
-      const updatedFirst = await tx.db.attempt.update({
-        where: { id: attemptId },
-        data: {
-          attemptNumber: secondAttempt.attemptNumber,
-          updatedBy: { connect: { id: userId } },
-        },
-      });
-      const updatedSecond = await tx.db.attempt.update({
-        where: { id: secondAttemptId },
-        data: {
-          attemptNumber: firstAttempt.attemptNumber,
-          updatedBy: { connect: { id: userId } },
-        },
-      });
-      const now = new Date();
-      await this.attemptEditLogService.log(
-        updatedFirst as AttemptSnapshot,
-        now,
-        userId,
-        `Swapped with attempt ${firstAttempt.attemptNumber}`,
-        tx,
-      );
-      await this.attemptEditLogService.log(
-        updatedSecond as AttemptSnapshot,
-        now,
-        userId,
-        `Swapped with attempt ${secondAttempt.attemptNumber}`,
-        tx,
-      );
-      await logChanges(tx.db, {
-        result: [updatedFirst.resultId, updatedSecond.resultId],
-      });
-    });
-    return {
-      message: 'Attempts swapped successfully',
-    };
-  }
-
   async updateAttempt(id: string, data: UpdateAttemptDto, userId: string) {
     const attemptToUpdate = await this.prisma.attempt.findUnique({
       where: { id: id },
@@ -1328,6 +1196,16 @@ export class AttemptService {
           400,
         );
       }
+    }
+    // Head-to-head attempts are numbered by their matches instead. One saved
+    // past the format before this check can still be edited otherwise
+    if (
+      data.attemptNumber !== attemptToUpdate.attemptNumber ||
+      data.type !== attemptToUpdate.type
+    ) {
+      const { roundId } = attemptToUpdate.result;
+      const wcif = await this.getWcif();
+      if (!isH2hRound(roundId, wcif)) assertNumberInFormat(data, roundId, wcif);
     }
 
     const duplicate = await this.prisma.attempt.findFirst({

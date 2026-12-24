@@ -1,6 +1,7 @@
 import { INestApplication } from '@nestjs/common';
 import { Socket } from 'socket.io-client';
 import { AppGateway } from 'src/app.gateway';
+import { SocketSessionSweepService } from 'src/auth/socketSessionSweep.service';
 import { AUTO_SETUP_DURATION_MS } from 'src/competition/autoSetup';
 import { CompetitionService } from 'src/competition/competition.service';
 import { DbService } from 'src/db/db.service';
@@ -14,6 +15,10 @@ import {
 } from '../src/generated/prisma/client';
 import { found } from '../src/test-utils/found';
 import { createTestApp } from './helpers/app.helper';
+import {
+  createUserWithRoles,
+  deleteSetupUsers,
+} from './helpers/setup-roles.helper';
 import {
   connectSocketIo,
   isSocketInRoom,
@@ -98,6 +103,16 @@ describe('socket.io gateways (e2e)', () => {
     await waitForRoomMembership(gateway, 'live-solving', socket, false);
   };
 
+  /** The rounds' results and head-to-head rooms the server has the socket in */
+  const publicRoundRooms = async (socket: Socket) => {
+    const connected = await gateway.server.fetchSockets();
+    const { rooms } = found(
+      connected.find((s) => s.id === socket.id),
+      'socket',
+    );
+    return [...rooms].filter((room) => /^(results|h2h)-/.test(room));
+  };
+
   beforeAll(async () => {
     ({ app, db, adminToken } = await createTestApp());
     url = await listenOnRandomPort(app);
@@ -154,6 +169,62 @@ describe('socket.io gateways (e2e)', () => {
       });
       socket.emit('leaveResults', { roundId: '333-r1' });
       await waitForRoomMembership(gateway, 'results-333-r1', socket, false);
+    });
+
+    it.each([
+      ['a number', 3331],
+      ['nothing', undefined],
+      ['a list', ['333-r1']],
+      ['text that is not a round', 'not a round'],
+      ['a round id that is too long', `${'a'.repeat(38)}-r1`],
+    ])('ignores %s in place of a round id', async (_, roundId) => {
+      const socket = await connect();
+
+      socket.emit('joinResults', { roundId });
+      socket.emit('joinH2h', { roundId });
+      await flush(socket);
+
+      expect(await publicRoundRooms(socket)).toEqual([]);
+    });
+
+    it('follows at most 20 rounds at once, results and head-to-head together', async () => {
+      const socket = await connect();
+      for (let round = 1; round <= 10; round++) {
+        // Asking twice takes one place
+        socket.emit('joinResults', { roundId: `333-r${round}` });
+        socket.emit('joinResults', { roundId: `333-r${round}` });
+        socket.emit('joinH2h', { roundId: `333-r${round}` });
+      }
+      socket.emit('joinResults', { roundId: '222-r1' });
+      socket.emit('joinH2h', { roundId: '222-r1' });
+      await flush(socket);
+
+      expect(await publicRoundRooms(socket)).toHaveLength(20);
+      expect(await publicRoundRooms(socket)).not.toContain('results-222-r1');
+      expect(await publicRoundRooms(socket)).not.toContain('h2h-222-r1');
+
+      // Leaving one makes room for another, whose events arrive
+      socket.emit('leaveH2h', { roundId: '333-r1' });
+      await joinRoom(gateway, socket, 'joinResults', 'results-222-r1', {
+        roundId: '222-r1',
+      });
+      const entered = waitForEvent(socket, 'resultEntered');
+      gateway.handleResultEntered('222-r1');
+      await entered;
+    });
+
+    it('counts none of the other rooms of a signed-in user', async () => {
+      const socket = await connect(adminTokenRef());
+      for (let i = 0; i < 25; i++)
+        socket.emit('joinCardAssign', { deviceId: `device-${i}` });
+      await joinRoom(gateway, socket, 'joinH2h', 'h2h-333-r1', {
+        roundId: '333-r1',
+      });
+      for (let round = 1; round <= 25; round++)
+        socket.emit('joinResults', { roundId: `333-r${round}` });
+      await joinRoom(gateway, socket, 'joinDevices', 'device');
+
+      expect(await publicRoundRooms(socket)).toHaveLength(20);
     });
 
     it('joins live solving and gets the current stations right away', async () => {
@@ -818,6 +889,7 @@ describe('socket.io gateways (e2e)', () => {
       expect(await onJoin).toEqual({
         remainingMs: null,
         durationMs: AUTO_SETUP_DURATION_MS,
+        bluetooth: null,
       });
 
       const started = waitForEvent(organizer, 'autoSetupStatus');
@@ -831,7 +903,34 @@ describe('socket.io gateways (e2e)', () => {
       expect(await stopped).toEqual({
         remainingMs: null,
         durationMs: AUTO_SETUP_DURATION_MS,
+        bluetooth: null,
       });
+    });
+
+    it('tells the devices page when Bluetooth stops responding (SPEC-018)', async () => {
+      const organizer = await connect(organizerToken);
+      const onJoin = waitForEvent(organizer, 'autoSetupStatus');
+      organizer.emit('joinDevices');
+      expect(await onJoin).toMatchObject({ bluetooth: null });
+
+      const connector = await StationClient.connect(stationServer.path);
+      try {
+        const reported = waitForEvent(organizer, 'autoSetupStatus');
+        const reply = await connector.request('ConnectorStatus', {
+          bluetooth: 'no_adapter',
+        });
+        expect(reply).toMatchObject({
+          type: 'EmptyResp',
+          data: { error: false },
+        });
+        expect(await reported).toMatchObject({ bluetooth: 'no_adapter' });
+
+        const gone = waitForEvent(organizer, 'autoSetupStatus');
+        connector.close();
+        expect(await gone).toMatchObject({ bluetooth: null });
+      } finally {
+        connector.close();
+      }
     });
 
     it('switches itself off after five minutes', async () => {
@@ -865,5 +964,81 @@ describe('socket.io gateways (e2e)', () => {
         await service.stopAutoSetup();
       }
     });
+  });
+
+  describe("when a connected user's access changes", () => {
+    const SUFFIX = 'rt-sessions';
+    const sweep = () => app.get(SocketSessionSweepService).sweep();
+
+    beforeAll(() => deleteSetupUsers(db, SUFFIX));
+    afterAll(() => deleteSetupUsers(db, SUFFIX));
+
+    it('ends the connection after a role change', async () => {
+      const user = await createUserWithRoles(app, db, `demoted-${SUFFIX}`, [
+        Role.DELEGATE,
+        Role.STAFF,
+      ]);
+      const socket = await connect(user.token);
+      await joinRoom(gateway, socket, 'joinIncidents', 'incidents');
+      await db.user.update({
+        where: { id: user.id },
+        data: { roles: [Role.STAFF] },
+      });
+      const refused = waitForEvent(socket, 'exception');
+      socket.emit('joinCompetition');
+      await refused;
+
+      const ended = waitForEvent(socket, 'disconnect');
+      await sweep();
+      expect(await ended).toBe('io server disconnect');
+
+      // The panel connects again and keeps what the user may still use
+      const again = await connect(user.token);
+      await joinRoom(gateway, again, 'joinDelegateAccess', `user-${user.id}`);
+      await sweep();
+      expect(await isSocketInRoom(gateway, `user-${user.id}`, again)).toBe(
+        true,
+      );
+    });
+
+    it('ends the connection of a session that logged out', async () => {
+      const user = await createUserWithRoles(app, db, `logout-${SUFFIX}`, [
+        Role.DELEGATE,
+      ]);
+      const socket = await connect(user.token);
+      await joinRoom(gateway, socket, 'joinIncidents', 'incidents');
+      await request(app.getHttpServer())
+        .post('/auth/logout')
+        .set('Authorization', `Bearer ${user.token}`)
+        .expect(204);
+
+      const ended = waitForEvent(socket, 'disconnect');
+      await sweep();
+      expect(await ended).toBe('io server disconnect');
+    });
+
+    it.each([
+      ['incidents', 'joinIncidents', undefined],
+      ['card-assign-rt-sessions', 'joinCardAssign', { deviceId: SUFFIX }],
+    ])(
+      'ends the connection of a deleted user in %s',
+      async (room, message, payload) => {
+        const user = await createUserWithRoles(
+          app,
+          db,
+          `${message}-${SUFFIX}`,
+          [Role.DELEGATE],
+        );
+        const socket = await connect(user.token);
+        await joinRoom(gateway, socket, message, room, payload);
+        await sweep();
+        expect(await isSocketInRoom(gateway, room, socket)).toBe(true);
+
+        await db.user.delete({ where: { id: user.id } });
+        const ended = waitForEvent(socket, 'disconnect');
+        await sweep();
+        await ended;
+      },
+    );
   });
 });

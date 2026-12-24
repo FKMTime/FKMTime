@@ -2,6 +2,7 @@ import { WandSparkles } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
+import { StatusDot } from "@/Components/shared/StatusBadge";
 import { Button } from "@/Components/ui/button";
 import { ToastAction } from "@/Components/ui/toast";
 import { useIsMobile } from "@/hooks/useMobile";
@@ -23,6 +24,8 @@ interface AutoSetupSwitchProps {
     endsAt: number | null;
     /** How long a run lasts, for the bar that drains as it runs out */
     durationMs: number;
+    /** On, but Bluetooth isn't responding, so it reaches no station */
+    isBluetoothDown?: boolean;
 }
 
 /**
@@ -32,6 +35,7 @@ interface AutoSetupSwitchProps {
 export const AutoSetupSwitch = ({
     endsAt,
     durationMs,
+    isBluetoothDown = false,
 }: AutoSetupSwitchProps) => {
     const { toast } = useToast();
     const navigate = useNavigate();
@@ -107,7 +111,9 @@ export const AutoSetupSwitch = ({
             title={isOn ? "Stop auto setup" : "New devices set themselves up"}
             onClick={() => void handleCheckedChange(!isOn)}
         >
-            {isOn ? (
+            {isOn && isBluetoothDown ? (
+                <StatusDot tone="warning" className="size-2.5" />
+            ) : isOn ? (
                 <span aria-hidden className="relative flex size-2.5">
                     <span className="absolute inline-flex size-full animate-ping rounded-full bg-primary opacity-75" />
                     <span className="relative inline-flex size-2.5 rounded-full bg-primary" />

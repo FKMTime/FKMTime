@@ -77,7 +77,7 @@ Each error has a **kind**:
 | `stationRoundChanged` | problem | The room's group, or the station's round, changed during the solve (SPEC-007) | The solve was not saved. Enter it by hand in Results, or give an extra. |
 | `competitorNotFound` | problem | The scanned card belongs to nobody | Card {cardId} isn't assigned. Assign it on the Cards page. |
 | `judgeNotFound` | problem | The judge's card belongs to nobody | Card {cardId} isn't assigned. Assign it on the Cards page. |
-| `judgeIsCompetitor` | problem | The competitor's card was scanned as the judge's | Another person has to scan their card as the judge. |
+| `judgeIsCompetitor` | problem | The competitor's card or phone was scanned as the judge's, also when entering a resolved incident | Another person has to scan their card as the judge. |
 | `judgeCardNotScanned` | problem | A resolved incident is being re-entered without a judge card | The judge has to scan their card to enter the redo. |
 | `competitorIsNotSignedInForEvent` | problem | The competitor isn't registered for the event | Check that the competitor is at the right station, or fix their registration. |
 | `internalError` | problem | The backend failed while handling the request | Something failed on the server. Try again, and check the backend logs if it happens again. |

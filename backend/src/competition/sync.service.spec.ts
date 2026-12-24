@@ -90,7 +90,9 @@ describe('SyncService', () => {
           deleteMany: jest.fn(),
         },
         competition: {
-          findFirst: jest.fn().mockResolvedValue({ wcif }),
+          findFirst: jest
+            .fn()
+            .mockResolvedValue({ wcaId: 'TestOpen2026', wcif }),
           updateManyAndReturn: jest
             .fn()
             .mockResolvedValue([{ wcaId: 'TestOpen2026' }]),
@@ -103,9 +105,10 @@ describe('SyncService', () => {
         refreshWcaScoretakingSoftware: jest.fn().mockResolvedValue(null),
       };
       const personHistoryService = { refreshQuietly: jest.fn() };
+      const getWcif = jest.fn().mockResolvedValue(wcif);
       const service = new SyncService(
         prisma as never,
-        { getWcif: jest.fn().mockResolvedValue(wcif) } as never,
+        { getWcif } as never,
         competitionService as never,
         { invalidateCardCache: jest.fn() } as never,
         { refreshQuietly: jest.fn() } as never,
@@ -113,8 +116,47 @@ describe('SyncService', () => {
         personHistoryService as never,
       );
       jest.spyOn(service, 'addUnofficialEventsToWcif').mockResolvedValue();
-      return { prisma, service, competitionService, personHistoryService };
+      return {
+        prisma,
+        service,
+        getWcif,
+        competitionService,
+        personHistoryService,
+      };
     };
+
+    it('refuses a competition other than the imported one before reading or writing anything', async () => {
+      const { prisma, service, getWcif } = setup([]);
+
+      await expect(
+        service.updateWcif('OtherOpen2026', 'user-1'),
+      ).rejects.toMatchObject({ status: 400 });
+
+      expect(getWcif).not.toHaveBeenCalled();
+      expect(prisma.$transaction).not.toHaveBeenCalled();
+    });
+
+    it('returns 404 while no competition is imported', async () => {
+      const { prisma, service, getWcif } = setup([]);
+      prisma.competition.findFirst.mockResolvedValue(null);
+
+      await expect(
+        service.updateWcif('TestOpen2026', 'user-1'),
+      ).rejects.toMatchObject({ status: 404 });
+
+      expect(getWcif).not.toHaveBeenCalled();
+    });
+
+    it('returns 404 and writes nothing when the WCA website does not have the competition', async () => {
+      const { prisma, service, getWcif } = setup([]);
+      getWcif.mockResolvedValue({ statusCode: 404 });
+
+      await expect(
+        service.updateWcif('TestOpen2026', 'user-1'),
+      ).rejects.toMatchObject({ status: 404 });
+
+      expect(prisma.$transaction).not.toHaveBeenCalled();
+    });
 
     it('reads the WCA scoretaking software, and a failed read does not fail the sync', async () => {
       const { service, competitionService } = setup([]);
@@ -136,6 +178,32 @@ describe('SyncService', () => {
       await service.updateWcif('TestOpen2026', 'user-1');
 
       expect(personHistoryService.refreshQuietly).toHaveBeenCalledTimes(1);
+    });
+
+    it('never stores the birthdates the private WCIF has', async () => {
+      const { prisma, service } = setup([]);
+      const accepted = { status: 'accepted', isCompeting: true };
+      prisma.user.findFirst.mockResolvedValue({
+        id: 'user-1',
+        wcaUserId: 1,
+        wcaAccessToken: 'token',
+      });
+      // Neither is imported yet, so both are created
+      prisma.person.findMany.mockResolvedValue([]);
+      jest.spyOn(service['wcaService'], 'getWcif').mockResolvedValue({
+        ...wcif,
+        persons: wcif.persons.map((person) => ({
+          ...person,
+          registration: accepted,
+          birthdate: '2001-02-03',
+        })),
+      } as never);
+
+      await service.updateWcif('TestOpen2026', 'user-1');
+
+      const [{ data }] = prisma.person.createManyAndReturn.mock.calls[0];
+      expect(data).toHaveLength(2);
+      for (const person of data) expect(person).not.toHaveProperty('birthdate');
     });
 
     it('removes assignments that are no longer in the WCIF', async () => {

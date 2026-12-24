@@ -32,11 +32,21 @@ interface PersonsListProps {
     onOpenDialog: (dialog: PersonDialog, person: Person) => void;
 }
 
-const YesMark = ({ value, label }: { value: unknown; label: string }) =>
+interface YesMarkProps {
+    value: unknown;
+    yes: string;
+    no: string;
+}
+
+const YesMark = ({ value, yes, no }: YesMarkProps) =>
     value ? (
-        <Check className="size-[18px] text-success" aria-label={label} />
+        <Check
+            className="size-[18px] text-success"
+            role="img"
+            aria-label={yes}
+        />
     ) : (
-        <span className="text-faint" aria-label={`Not ${label.toLowerCase()}`}>
+        <span className="text-faint" role="img" aria-label={no}>
             —
         </span>
     );
@@ -207,7 +217,8 @@ const PersonsList = ({
                                     <TableCell>
                                         <YesMark
                                             value={person.cardId}
-                                            label="Card assigned"
+                                            yes="Card assigned"
+                                            no="No card assigned"
                                         />
                                     </TableCell>
                                 )}
@@ -215,21 +226,24 @@ const PersonsList = ({
                                     <TableCell>
                                         <YesMark
                                             value={person.hasPhone}
-                                            label="Phone linked"
+                                            yes="Phone linked"
+                                            no="No phone linked"
                                         />
                                     </TableCell>
                                 )}
                                 <TableCell>
                                     <YesMark
                                         value={person.checkedInAt}
-                                        label="Checked in"
+                                        yes="Checked in"
+                                        no="Not checked in"
                                     />
                                 </TableCell>
                                 {useDevices && (
                                     <TableCell>
                                         <YesMark
                                             value={person.canCompete}
-                                            label="Can compete"
+                                            yes="Can compete"
+                                            no="Can't compete"
                                         />
                                     </TableCell>
                                 )}

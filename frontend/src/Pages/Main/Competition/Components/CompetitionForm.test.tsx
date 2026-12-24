@@ -306,6 +306,27 @@ describe("CompetitionForm", () => {
         );
     });
 
+    it("hides the CubingContests token and removes it when the field is saved empty", async () => {
+        const handleSubmit = savesAll();
+        render(
+            <CompetitionForm
+                competition={competition}
+                handleSubmit={handleSubmit}
+            />
+        );
+
+        const token = screen.getByLabelText("CubingContests token");
+        expect(token.getAttribute("type")).toBe("password");
+        await userEvent.clear(token);
+        await userEvent.click(screen.getByRole("button", { name: "Save" }));
+
+        await waitFor(() => expect(handleSubmit).toHaveBeenCalledTimes(1));
+        expect(handleSubmit).toHaveBeenCalledWith(
+            expect.objectContaining({ cubingContestsToken: "" }),
+            { competition: true, devices: false }
+        );
+    });
+
     it("saves a freshly imported competition whose optional settings are unset", async () => {
         const handleSubmit = savesAll();
         // As the API returns a new competition: the database leaves these

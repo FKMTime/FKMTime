@@ -42,7 +42,8 @@ const userLabel = (user: User) =>
 
 /**
  * Gives a user delegate access for one group (SPEC-013): resolving its
- * incidents while it runs, and the actions ticked here.
+ * incidents and editing its attempts while it runs, and the actions ticked
+ * here.
  */
 const GiveDelegateAccessModal = ({
     isOpen,
@@ -105,8 +106,9 @@ const GiveDelegateAccessModal = ({
             error={error}
         >
             <p className="text-sm text-muted-foreground">
-                They can resolve incidents of competitors in the group while it
-                runs. Access ends by itself when the group ends.
+                They can resolve incidents and edit attempts of competitors in
+                the group while it runs. Access ends by itself when the group
+                ends.
             </p>
             {fixedUser ? (
                 <p className="text-sm">
@@ -159,7 +161,7 @@ const GiveDelegateAccessModal = ({
             )}
             <fieldset className="flex flex-col gap-1">
                 <legend className="mb-1 text-sm font-medium">
-                    Besides resolving incidents, they can
+                    They can also
                 </legend>
                 {PERMISSION_OPTIONS.map((option) => (
                     <Label

@@ -66,6 +66,28 @@ const wcif = {
                 },
             ],
         },
+        {
+            id: "444",
+            rounds: [
+                {
+                    id: "444-r1",
+                    format: "a",
+                    timeLimit: { centiseconds: 8000, cumulativeRoundIds: [] },
+                    cutoff: { numberOfAttempts: 2, resultValue: 6000 },
+                },
+                {
+                    id: "444-r2",
+                    format: "a",
+                    participationRuleset: {
+                        participationSource: {
+                            type: "round",
+                            roundId: "444-r1",
+                            resultCondition: { type: "ranking", value: 12 },
+                        },
+                    },
+                },
+            ],
+        },
     ],
     schedule: {
         startDate: "2026-04-18",
@@ -115,7 +137,8 @@ describe("Schedule", () => {
             (await screen.findAllByText("3x3x3 Cube · Round 1")).length
         ).toBeGreaterThan(0);
         expect(screen.getAllByText("Lunch").length).toBeGreaterThan(0);
-        expect(screen.getByText("10:05–11:10")).toBeTruthy();
+        // The phone list and the desktop table
+        expect(screen.getAllByText(/Real 10:05–11:10/)).toHaveLength(2);
         expect(screen.getAllByText("10:00.00").length).toBeGreaterThan(0);
         expect(getRoomActivities).toHaveBeenCalledWith(
             1,
@@ -191,7 +214,7 @@ describe("Schedule", () => {
 
         // A row sized to its own content (min-w-max) stretches its flexible
         // columns and drifts out of line with the header (#788)
-        const header = screen.getByText("Scheduled").parentElement!;
+        const header = screen.getByText("Limits").parentElement!;
         const rows = Array.from(header.parentElement!.children);
         expect(rows).toHaveLength(3);
         for (const row of rows) {
@@ -212,8 +235,7 @@ describe("Schedule", () => {
             ]);
             renderPage();
 
-            const header = (await screen.findByText("Scheduled"))
-                .parentElement!;
+            const header = (await screen.findByText("Limits")).parentElement!;
             const row = header.nextElementSibling as HTMLElement;
             expect(
                 within(row).getByText("3x3x3 One-Handed · Round 1")
@@ -223,6 +245,43 @@ describe("Schedule", () => {
             }
         }
     );
+
+    it("shows everything about a round in the desktop table", async () => {
+        vi.mocked(getRoomActivities).mockResolvedValue([
+            { ...round, activityCode: "444-r1" },
+        ]);
+        renderPage();
+
+        const row = (await screen.findByText("Limits")).parentElement!
+            .nextElementSibling as HTMLElement;
+        for (const text of [
+            "10:00–11:00",
+            "Real 10:05–11:10",
+            "2\u00a0groups",
+            "Average of 5",
+            "Proceed Top 12",
+            "1:20.00",
+            "Cutoff 1:00.00 (2 attempts)",
+        ]) {
+            expect(row.textContent).toContain(text);
+        }
+    });
+
+    it("says when a running round started and marks it", async () => {
+        vi.mocked(getRoomActivities).mockResolvedValue([
+            {
+                ...round,
+                startTime: new Date(Date.now() - 600_000).toISOString(),
+                endTime: new Date(Date.now() + 600_000).toISOString(),
+                realEndTime: undefined,
+            } as unknown as Activity,
+        ]);
+        renderPage();
+
+        expect(await screen.findAllByText(/Started 10:05/)).toHaveLength(2);
+        expect(screen.queryByText(/Real Started/)).toBeNull();
+        expect(screen.getAllByText("Now")).toHaveLength(2);
+    });
 
     it("shows long activity names in full in the mobile list", async () => {
         renderPage();

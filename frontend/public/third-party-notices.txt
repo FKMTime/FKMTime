@@ -1,0 +1,7 @@
+Third-party software in FKMTime
+
+cubing.js (npm package "cubing", version 0.66.1)
+Draws the scramble images. Used unchanged under the Mozilla Public License 2.0.
+License: https://www.mozilla.org/MPL/2.0/
+Source code: https://github.com/cubing/cubing.js
+Package: https://www.npmjs.com/package/cubing/v/0.66.1
