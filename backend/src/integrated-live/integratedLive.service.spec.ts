@@ -1,3 +1,5 @@
+import { Logger } from '@nestjs/common';
+
 import {
   AttemptStatus,
   AttemptType,
@@ -13,6 +15,7 @@ const BASE = `${WCA}/api/v1/competitions/ExampleOpen2026/live`;
 type Sync = {
   resultId: string;
   status: LiveSyncStatus;
+  version: number;
   sentHash: string | null;
   sentAt: Date | null;
   checks: number;
@@ -73,6 +76,11 @@ const createStore = () => {
     if (where.resultId?.in && !where.resultId.in.includes(sync.resultId)) {
       return false;
     }
+    if (typeof where.resultId === 'string' && where.resultId !== sync.resultId)
+      return false;
+    if (where.version !== undefined && where.version !== sync.version) {
+      return false;
+    }
     if (where.updatedAt?.lte && sync.updatedAt > where.updatedAt.lte) {
       return false;
     }
@@ -90,8 +98,12 @@ const createStore = () => {
     }
     return true;
   };
-  const write = (resultId: string, data: Partial<Sync>) => {
+  const write = (
+    resultId: string,
+    { version, ...data }: Omit<Partial<Sync>, 'version'> & { version?: any },
+  ) => {
     const sync = found(syncs.get(resultId), `sync for ${resultId}`);
+    sync.version += version?.increment ?? 0;
     Object.assign(sync, data, { updatedAt: new Date() });
     return sync;
   };
@@ -115,6 +127,7 @@ const createStore = () => {
       upsert: jest.fn(async ({ where, create, update }) => {
         if (syncs.has(where.resultId)) return write(where.resultId, update);
         const sync = {
+          version: 0,
           sentHash: null,
           sentAt: null,
           checks: 0,
@@ -160,7 +173,20 @@ const createStore = () => {
   /** The sync row a test knows the worker made */
   const sync = (resultId: string) =>
     found(syncs.get(resultId), `sync for ${resultId}`);
-  return { prisma, syncs, sync, clears, competition, addResult };
+  /** Deletes a result the way the database does: its sync row goes with it */
+  const deleteResult = (id: string) => {
+    results.delete(id);
+    syncs.delete(id);
+  };
+  return {
+    prisma,
+    syncs,
+    sync,
+    clears,
+    competition,
+    addResult,
+    deleteResult,
+  };
 };
 
 describe('IntegratedLiveService', () => {
@@ -218,6 +244,7 @@ describe('IntegratedLiveService', () => {
   });
 
   afterEach(() => {
+    jest.restoreAllMocks();
     process.env.WCA_ORIGIN = origin;
   });
 
@@ -410,6 +437,180 @@ describe('IntegratedLiveService', () => {
       await service.run();
 
       expect(store.sync('r1').status).toBe(LiveSyncStatus.DIRTY);
+    });
+  });
+
+  describe('a result that changes while it is being sent', () => {
+    /** Runs `change` once, after the WCA took the request, before we hear */
+    const during = (method: string, path: string, change: () => unknown) => {
+      const answer = found(
+        connection.authorizedFetch.getMockImplementation(),
+        'the fake WCA',
+      );
+      let done = false;
+      connection.authorizedFetch.mockImplementation(
+        async (url: string, init: RequestInit = {}) => {
+          const response = await answer(url, init);
+          if (!done && init.method === method && url.endsWith(path)) {
+            done = true;
+            await change();
+          }
+          return response;
+        },
+      );
+    };
+
+    it('goes again with its new attempts', async () => {
+      const result = store.addResult('r1', 101, [attempt(1, 1234)]);
+      store.addResult('r2', 102, [attempt(1, 2000)]);
+      await service.markDirty(['r1', 'r2']);
+      during('POST', '/batch', async () => {
+        result.attempts = [attempt(1, 1434)];
+        await service.markDirty(['r1']);
+      });
+
+      await service.run();
+      expect(store.sync('r1').status).toBe(LiveSyncStatus.DIRTY);
+      expect(store.sync('r2').status).toBe(LiveSyncStatus.SENT);
+
+      await service.run();
+      expect(held.get(101)).toEqual([{ attempt_number: 1, value: 1434 }]);
+      expect(store.syncs.get('r1')).toMatchObject({
+        status: LiveSyncStatus.SENT,
+        sentHash: liveAttemptsHash([{ attempt_number: 1, value: 1434 }]),
+      });
+    });
+
+    it('goes again when the WCA refused what it was before', async () => {
+      const result = store.addResult('r1', 101, [attempt(1, 1234)]);
+      await service.markDirty(['r1']);
+      respond = (url) =>
+        url.endsWith('/batch') ? json(422, { status: 'wrong attempts' }) : null;
+      during('POST', '/batch', async () => {
+        result.attempts = [attempt(1, 1434)];
+        await service.markDirty(['r1']);
+      });
+
+      await service.run();
+
+      expect(store.syncs.get('r1')).toMatchObject({
+        status: LiveSyncStatus.DIRTY,
+        error: null,
+      });
+    });
+
+    it('goes again when it was being emptied', async () => {
+      const result = store.addResult('r1', 101, []);
+      await service.markDirty(['r1']);
+      during('PUT', '/101/clear', async () => {
+        result.attempts = [attempt(1, 1234)];
+        await service.markDirty(['r1']);
+      });
+
+      await service.run();
+      expect(store.sync('r1').status).toBe(LiveSyncStatus.DIRTY);
+
+      await service.run();
+      expect(held.get(101)).toEqual([{ attempt_number: 1, value: 1234 }]);
+    });
+
+    it.each([
+      ['matches', [{ attempt_number: 1, value: 1234 }]],
+      ['does not match', []],
+    ])(
+      'goes again when what the WCA holds %s the last send',
+      async (_, holds) => {
+        store.addResult('r1', 101, [attempt(1, 1234)]);
+        await service.markDirty(['r1']);
+        Object.assign(store.sync('r1'), {
+          status: LiveSyncStatus.SENT,
+          sentHash: liveAttemptsHash([{ attempt_number: 1, value: 1234 }]),
+          sentAt: new Date(Date.now() - 60_000),
+        });
+        held.set(101, holds);
+        const answer = found(
+          connection.authorizedFetch.getMockImplementation(),
+          'the fake WCA',
+        );
+        connection.authorizedFetch.mockImplementationOnce(async (url, init) => {
+          const response = await answer(url, init);
+          await service.markDirty(['r1']);
+          return response;
+        });
+
+        await service.run();
+
+        expect(store.syncs.get('r1')).toMatchObject({
+          status: LiveSyncStatus.DIRTY,
+          checks: 0,
+        });
+      },
+    );
+
+    it('comes back to the round when its removal is undone meanwhile', async () => {
+      const result = store.addResult('r2', 101, [attempt(1, 1234)], '333-r2');
+      result.removedAt = new Date();
+      await service.markDirty(['r2']);
+      respond = (url, init) => {
+        if (init.method === 'DELETE') {
+          held.delete(101);
+          return json(200, { status: 'ok', quit: 1 });
+        }
+        if (init.method === 'PUT' && url.endsWith('/rounds/333-r2/101')) {
+          held.set(101, []);
+          return json(200, { status: 'ok' });
+        }
+        return null;
+      };
+      during('DELETE', '/101', async () => {
+        result.removedAt = null;
+        await service.markDirty(['r2']);
+      });
+
+      await service.run();
+      expect(store.sync('r2')).toMatchObject({
+        status: LiveSyncStatus.DIRTY,
+        removedFromRound: true,
+      });
+
+      await service.run();
+      expect(held.get(101)).toEqual([{ attempt_number: 1, value: 1234 }]);
+      expect(store.sync('r2')).toMatchObject({
+        status: LiveSyncStatus.SENT,
+        removedFromRound: false,
+      });
+    });
+
+    it('does not hold up the others when it is deleted', async () => {
+      store.addResult('r1', 101, [attempt(1, 1234)]);
+      store.addResult('r2', 102, [attempt(1, 2000)]);
+      await service.markDirty(['r1', 'r2']);
+      during('POST', '/batch', () => store.deleteResult('r1'));
+      const logged = jest.spyOn(Logger.prototype, 'error');
+
+      await service.run();
+
+      // One failed update would undo the whole batch's
+      expect(logged).not.toHaveBeenCalled();
+      expect(store.syncs.has('r1')).toBe(false);
+      expect(store.sync('r2').status).toBe(LiveSyncStatus.SENT);
+    });
+
+    it('is in the answer to a resubmit made during another send', async () => {
+      const result = store.addResult('r1', 101, [attempt(1, 1234)]);
+      await service.markDirty(['r1']);
+      let resubmitted: ReturnType<typeof service.sendRoundNow> | undefined;
+      during('POST', '/batch', async () => {
+        result.attempts = [attempt(1, 1434)];
+        resubmitted = service.sendRoundNow('333-r1');
+        // Lets it queue the round before this send ends
+        await new Promise((resolve) => setImmediate(resolve));
+      });
+
+      await service.run();
+
+      expect(await resubmitted).toMatchObject({ accepted: 1, waiting: 0 });
+      expect(held.get(101)).toEqual([{ attempt_number: 1, value: 1434 }]);
     });
   });
 

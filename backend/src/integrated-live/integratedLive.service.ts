@@ -35,6 +35,17 @@ type SyncWithResult = Prisma.LiveSyncGetPayload<{
   include: { result: { include: { attempts: true; person: true } } };
 }>;
 
+type QueuedVersion = Pick<SyncWithResult, 'resultId' | 'version'>;
+
+/**
+ * Matches the row only if the result wasn't queued again since it was read:
+ * then the outcome is about old attempts, and the result has to go again.
+ */
+const unchanged = ({ resultId, version }: QueuedVersion) => ({
+  resultId,
+  version,
+});
+
 interface AddableRegistration {
   id: number;
   competing?: { event_ids?: string[] };
@@ -75,7 +86,12 @@ export class IntegratedLiveService {
         this.prisma.liveSync.upsert({
           where: { resultId },
           create: { resultId, status: LiveSyncStatus.DIRTY },
-          update: { status: LiveSyncStatus.DIRTY, checks: 0, error: null },
+          update: {
+            status: LiveSyncStatus.DIRTY,
+            version: { increment: 1 },
+            checks: 0,
+            error: null,
+          },
         }),
       ),
     );
@@ -102,6 +118,8 @@ export class IntegratedLiveService {
   /** "Resubmit round": sends it straight away and says how it went */
   async sendRoundNow(roundId: string) {
     await this.markRoundDirty(roundId);
+    // A run already under way may be past these results
+    await this.running;
     await this.run();
     const syncs = await this.prisma.liveSync.findMany({
       where: { result: { roundId } },
@@ -287,14 +305,7 @@ export class IntegratedLiveService {
       if (!inRound.has(registrationId)) {
         if (sync.result.removedAt) {
           // Removed under Regulation 9t and already out of the round
-          await this.prisma.liveSync.update({
-            where: { resultId: sync.resultId },
-            data: {
-              status: LiveSyncStatus.CONFIRMED,
-              removedFromRound: true,
-              error: null,
-            },
-          });
+          await this.markOutOfRound(sync);
           continue;
         }
         if (inRound.size === 0) {
@@ -344,14 +355,7 @@ export class IntegratedLiveService {
           );
           if (!quit) return false;
           if (quit.ok) {
-            await this.prisma.liveSync.update({
-              where: { resultId: sync.resultId },
-              data: {
-                status: LiveSyncStatus.CONFIRMED,
-                removedFromRound: true,
-                error: null,
-              },
-            });
+            await this.markOutOfRound(sync);
           } else {
             // Left in the round with an empty result, they'd keep the next
             // round pending on the WCA: say so rather than look done
@@ -429,7 +433,7 @@ export class IntegratedLiveService {
       return body?.status ?? body?.error ?? `The WCA answered ${added.status}`;
     }
     if (sync.removedFromRound) {
-      await this.prisma.liveSync.update({
+      await this.prisma.liveSync.updateMany({
         where: { resultId: sync.resultId },
         data: { removedFromRound: false },
       });
@@ -457,8 +461,8 @@ export class IntegratedLiveService {
       const sentAt = new Date();
       await this.prisma.$transaction(
         entries.map(({ sync, attempts }) =>
-          this.prisma.liveSync.update({
-            where: { resultId: sync.resultId },
+          this.prisma.liveSync.updateMany({
+            where: unchanged(sync),
             data: {
               status: LiveSyncStatus.SENT,
               sentHash: liveAttemptsHash(attempts),
@@ -531,16 +535,16 @@ export class IntegratedLiveService {
         const heldHash =
           registrationId === null ? undefined : held.get(registrationId);
         if (heldHash === sync.sentHash) {
-          await this.prisma.liveSync.update({
-            where: { resultId: sync.resultId },
+          await this.prisma.liveSync.updateMany({
+            where: unchanged(sync),
             data: { status: LiveSyncStatus.CONFIRMED },
           });
           continue;
         }
         // Not there yet, or an older write overtook it in the WCA's queue
         const checks = sync.checks + 1;
-        await this.prisma.liveSync.update({
-          where: { resultId: sync.resultId },
+        await this.prisma.liveSync.updateMany({
+          where: unchanged(sync),
           data:
             checks >= MAX_READ_BACKS
               ? { status: LiveSyncStatus.DIRTY, checks: 0 }
@@ -587,14 +591,33 @@ export class IntegratedLiveService {
   }
 
   private async setStatus(
-    syncs: { resultId: string }[],
+    syncs: QueuedVersion[],
     status: LiveSyncStatus,
     error: string | null,
   ) {
-    await this.prisma.liveSync.updateMany({
-      where: { resultId: { in: syncs.map((sync) => sync.resultId) } },
-      data: { status, error },
-    });
+    await this.prisma.$transaction(
+      syncs.map((sync) =>
+        this.prisma.liveSync.updateMany({
+          where: unchanged(sync),
+          data: { status, error },
+        }),
+      ),
+    );
+  }
+
+  /** The competitor is out of the WCA's round (Regulation 9t) */
+  private async markOutOfRound(sync: QueuedVersion) {
+    await this.prisma.$transaction([
+      // Whatever changed meanwhile: restoring the result has to add them back
+      this.prisma.liveSync.updateMany({
+        where: { resultId: sync.resultId },
+        data: { removedFromRound: true },
+      }),
+      this.prisma.liveSync.updateMany({
+        where: unchanged(sync),
+        data: { status: LiveSyncStatus.CONFIRMED, error: null },
+      }),
+    ]);
   }
 
   private async setError(syncs: { resultId: string }[], error: string) {

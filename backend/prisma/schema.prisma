@@ -908,6 +908,9 @@ model LiveSync {
   resultId         String         @id @map("result_id")
   result           Result         @relation(fields: [resultId], references: [id], onDelete: Cascade)
   status           LiveSyncStatus
+  // Goes up each time the result is queued: a send that ends after the result
+  // was queued again is about old attempts, and doesn't settle its status
+  version          Int            @default(0)
   // Hash of the attempts last sent, compared with what the WCA holds
   sentHash         String?        @map("sent_hash")
   sentAt           DateTime?      @map("sent_at")
