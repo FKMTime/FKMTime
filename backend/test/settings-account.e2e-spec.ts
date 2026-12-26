@@ -123,6 +123,54 @@ describe('Account settings & quick actions (e2e)', () => {
     });
   });
 
+  describe('page tips', () => {
+    it('starts with no answer', async () => {
+      const res = await as(
+        alice,
+        request(server()).get('/settings/tips'),
+      ).expect(200);
+      expect(res.body).toEqual({ enabled: null, seen: [] });
+    });
+
+    it('keeps the answer and the seen tips of this user only', async () => {
+      await as(alice, request(server()).put('/settings/tips'))
+        .send({ enabled: true, seen: ['home', 'incidents'] })
+        .expect(200);
+
+      const mine = await as(
+        alice,
+        request(server()).get('/settings/tips'),
+      ).expect(200);
+      expect(mine.body).toEqual({ enabled: true, seen: ['home', 'incidents'] });
+      const other = await as(
+        bob,
+        request(server()).get('/settings/tips'),
+      ).expect(200);
+      expect(other.body).toEqual({ enabled: null, seen: [] });
+    });
+
+    it('works for staff', async () => {
+      await as(staff, request(server()).put('/settings/tips'))
+        .send({ enabled: false, seen: [] })
+        .expect(200);
+    });
+
+    it.each([
+      { seen: [] },
+      { enabled: null, seen: [] },
+      { enabled: true, seen: [1] },
+      { enabled: true, seen: ['x'.repeat(41)] },
+    ])('rejects %j', async (body) => {
+      await as(alice, request(server()).put('/settings/tips'))
+        .send(body)
+        .expect(400);
+    });
+
+    it('needs a signed-in user', async () => {
+      await request(server()).get('/settings/tips').expect(401);
+    });
+  });
+
   describe('quick actions', () => {
     it('creates a private and a shared quick action', async () => {
       const privateRes = await as(

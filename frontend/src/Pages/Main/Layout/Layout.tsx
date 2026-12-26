@@ -2,6 +2,7 @@ import { useAtom, useAtomValue, useSetAtom } from "jotai";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { matchPath, Outlet, useNavigate } from "react-router-dom";
 
+import PageTip from "@/Components/shared/PageTip";
 import RequestError from "@/Components/shared/RequestError";
 import SectionLoading from "@/Components/shared/SectionLoading";
 import {
@@ -12,6 +13,7 @@ import { useDelegateAccess } from "@/hooks/useDelegateAccess";
 import { useDelegateAccessSocket } from "@/hooks/useDelegateAccessSocket";
 import { useDocumentTitle } from "@/hooks/useDocumentTitle";
 import { useNavItems } from "@/hooks/useNavItems";
+import { useClosePageTipOnLeave } from "@/hooks/usePageTip";
 import { useRefetchOnReconnect } from "@/hooks/useRefetchOnReconnect";
 import { useScrollToTop } from "@/hooks/useScrollToTop";
 import { useToast } from "@/hooks/useToast";
@@ -278,6 +280,7 @@ interface AppShellProps {
 
 const AppShell = ({ competition, unresolvedIncidentsCount }: AppShellProps) => {
     useScrollToTop();
+    useClosePageTipOnLeave();
     const { items, activeItem, pathname } = useNavItems();
     const firstRound = competition.wcif.events[0]?.rounds[0]?.id;
     useEffect(() => prefetchMainTabs(items, firstRound), [items, firstRound]);
@@ -358,13 +361,16 @@ const AppShell = ({ competition, unresolvedIncidentsCount }: AppShellProps) => {
                     <DelegateAccessBanner grants={delegateAccess.grants} />
                 )}
                 <main
+                    tabIndex={-1}
                     className={cn(
-                        "flex flex-1 flex-col gap-5 px-4 pb-[calc(max(env(safe-area-inset-bottom),0.375rem)+5.5rem)] pt-4 md:px-8 md:pb-10 md:pt-6",
+                        "flex flex-1 flex-col gap-5 px-4 pb-[calc(max(env(safe-area-inset-bottom),0.375rem)+5.5rem)] pt-4 outline-hidden md:px-8 md:pb-10 md:pt-6",
                         // Room for the Enter attempt button above the tab bar
                         showFab &&
                             "pb-[calc(max(env(safe-area-inset-bottom),0.375rem)+9rem)]"
                     )}
                 >
+                    {/* Home shows it below its alerts */}
+                    {!isHome && <PageTip />}
                     <Suspense
                         fallback={<SectionLoading label="Loading page" />}
                     >

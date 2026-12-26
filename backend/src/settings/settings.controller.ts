@@ -15,6 +15,7 @@ import { GetUser } from 'src/auth/decorator/getUser.decorator';
 import { DelegateGuard } from 'src/auth/guards/delegate.guard';
 
 import { JwtAuthDto } from '../auth/dto/jwt-auth.dto';
+import { PageTipsDto } from './dto/pageTips.dto';
 import { QuickActionDto } from './dto/quickAction.dto';
 import { UpdateSettingsDto } from './dto/updateSettings.dto';
 import { SettingsService } from './settings.service';
@@ -35,6 +36,16 @@ export class SettingsController {
     @GetUser() user: JwtAuthDto,
   ) {
     return await this.settingsService.updateSettings(user.userId, data);
+  }
+
+  @Get('tips')
+  async getPageTips(@GetUser() user: JwtAuthDto) {
+    return await this.settingsService.getPageTips(user.userId);
+  }
+
+  @Put('tips')
+  async updatePageTips(@Body() data: PageTipsDto, @GetUser() user: JwtAuthDto) {
+    return await this.settingsService.updatePageTips(user.userId, data);
   }
 
   @UseGuards(DelegateGuard)
