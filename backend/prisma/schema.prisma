@@ -52,6 +52,10 @@ model User {
   endedDelegateGrants        DelegateGrant[]      @relation("delegate_grant_ended_by")
   /// Rooms a stage lead takes attendance in; none means all rooms (SPEC-016)
   stageLeadRooms             StageLeadRoom[]
+  /// Whether the panel shows page tips; null until the user answers the welcome
+  pageTips                   Boolean?             @map("page_tips")
+  /// Pages whose tip the user has already seen
+  seenTips                   String[]             @default([]) @map("seen_tips")
 
   @@map("users")
 }

@@ -104,18 +104,19 @@ const runSeedScript = () => {
     }
 };
 
+/** The role accounts have already skipped the welcome on Home */
 const addRoleUsers = async (db: Client) => {
     for (const user of Object.values(ROLE_USERS)) {
         if (user.username === "admin") {
-            await db.query("UPDATE users SET id = $1 WHERE username = $2", [
-                user.id,
-                user.username,
-            ]);
+            await db.query(
+                "UPDATE users SET id = $1, page_tips = false WHERE username = $2",
+                [user.id, user.username]
+            );
             continue;
         }
         await db.query(
-            `INSERT INTO users (id, username, full_name, roles, password, updated_at)
-             VALUES ($1, $2, $3, $4::"Role"[], $5, now())`,
+            `INSERT INTO users (id, username, full_name, roles, password, updated_at, page_tips)
+             VALUES ($1, $2, $3, $4::"Role"[], $5, now(), false)`,
             [
                 user.id,
                 user.username,

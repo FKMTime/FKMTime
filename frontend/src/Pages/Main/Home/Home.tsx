@@ -3,6 +3,7 @@ import { useAtomValue, useSetAtom } from "jotai";
 import { useEffect, useMemo, useState } from "react";
 
 import EmptyState from "@/Components/shared/EmptyState";
+import PageTip from "@/Components/shared/PageTip";
 import SectionLoading from "@/Components/shared/SectionLoading";
 import SegmentedControl from "@/Components/shared/SegmentedControl";
 import { useAttendanceScope } from "@/hooks/useAttendanceScope";
@@ -218,7 +219,13 @@ const Home = () => {
         return () => clearInterval(interval);
     }, []);
 
-    if (!competition || !rooms) return <SectionLoading label="Loading rooms" />;
+    if (!competition || !rooms)
+        return (
+            <>
+                <PageTip />
+                <SectionLoading label="Loading rooms" />
+            </>
+        );
 
     const incidentsByRoom = (roomId: string) =>
         incidents.filter((incident) => incident.device?.roomId === roomId);
@@ -352,7 +359,12 @@ const Home = () => {
     );
 
     if (rooms.length === 0)
-        return <EmptyState>This competition has no rooms.</EmptyState>;
+        return (
+            <>
+                <PageTip />
+                <EmptyState>This competition has no rooms.</EmptyState>
+            </>
+        );
 
     return (
         <>
@@ -422,6 +434,7 @@ const Home = () => {
                     />
                 </>
             )}
+            <PageTip />
             {rooms.length > 1 && (
                 <SegmentedControl
                     label="Room"

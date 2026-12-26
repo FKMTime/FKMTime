@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import GithubIcon from "@/assets/github.svg?react";
 import {
     DropdownMenu,
+    DropdownMenuCheckboxItem,
     DropdownMenuContent,
     DropdownMenuItem,
     DropdownMenuLabel,
@@ -11,10 +12,12 @@ import {
     DropdownMenuTrigger,
 } from "@/Components/ui/dropdown-menu";
 import UserAvatar from "@/Components/UserAvatar";
+import { useLiveQuery } from "@/hooks/useLiveQuery";
 import { useLogout } from "@/hooks/useLogout";
 import { getUserInfo } from "@/lib/auth";
 import { GITHUB_URL } from "@/lib/constants";
 import { UserInfo } from "@/lib/interfaces";
+import { pageTipsQuery, turnOffPageTips, turnOnPageTips } from "@/lib/pageTips";
 
 import { getAccountDescription } from "./accountDescription";
 
@@ -25,6 +28,7 @@ interface UserMenuProps {
 const UserMenu = ({ canAccessSettings }: UserMenuProps) => {
     const userInfo: UserInfo = getUserInfo();
     const handleLogout = useLogout();
+    const { data: tips } = useLiveQuery(pageTipsQuery);
 
     return (
         <DropdownMenu modal={false}>
@@ -54,6 +58,16 @@ const UserMenu = ({ canAccessSettings }: UserMenuProps) => {
                         </Link>
                     </DropdownMenuItem>
                 )}
+                <DropdownMenuCheckboxItem
+                    className="pl-[34px]"
+                    checked={!!tips?.enabled}
+                    disabled={!tips}
+                    onCheckedChange={(isOn) =>
+                        isOn ? turnOnPageTips() : turnOffPageTips()
+                    }
+                >
+                    Show page tips
+                </DropdownMenuCheckboxItem>
                 <DropdownMenuItem asChild>
                     <a href={GITHUB_URL} target="_blank" rel="noreferrer">
                         <GithubIcon />

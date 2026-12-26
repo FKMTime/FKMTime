@@ -16,6 +16,7 @@ describe('SettingsService', () => {
           useValue: {
             user: {
               findFirst: jest.fn(),
+              findUniqueOrThrow: jest.fn(),
               update: jest.fn(),
             },
             quickAction: {
@@ -62,6 +63,37 @@ describe('SettingsService', () => {
           createdAt: true,
           updatedAt: true,
         },
+      });
+    });
+  });
+
+  describe('page tips', () => {
+    it('returns null until the user answers the welcome', async () => {
+      jest
+        .spyOn(dbService.user, 'findUniqueOrThrow')
+        .mockResolvedValue({ pageTips: null, seenTips: [] } as any);
+
+      expect(await service.getPageTips('user123')).toEqual({
+        enabled: null,
+        seen: [],
+      });
+    });
+
+    it("saves the user's answer and the tips they have seen", async () => {
+      jest
+        .spyOn(dbService.user, 'update')
+        .mockResolvedValue({ pageTips: true, seenTips: ['home'] } as any);
+
+      expect(
+        await service.updatePageTips('user123', {
+          enabled: true,
+          seen: ['home'],
+        }),
+      ).toEqual({ enabled: true, seen: ['home'] });
+      expect(dbService.user.update).toHaveBeenCalledWith({
+        where: { id: 'user123' },
+        data: { pageTips: true, seenTips: ['home'] },
+        select: { pageTips: true, seenTips: true },
       });
     });
   });

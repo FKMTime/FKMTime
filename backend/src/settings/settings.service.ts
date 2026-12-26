@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 
 import { DbService } from '../db/db.service';
 import { assertNotWcaAccount } from '../user/wcaAccount';
+import { PageTipsDto } from './dto/pageTips.dto';
 import { QuickActionDto } from './dto/quickAction.dto';
 import { UpdateSettingsDto } from './dto/updateSettings.dto';
 
@@ -37,6 +38,24 @@ export class SettingsService {
         updatedAt: true,
       },
     });
+  }
+
+  /** `enabled` is null until the user answers the welcome */
+  async getPageTips(userId: string) {
+    const user = await this.prisma.user.findUniqueOrThrow({
+      where: { id: userId },
+      select: { pageTips: true, seenTips: true },
+    });
+    return { enabled: user.pageTips, seen: user.seenTips };
+  }
+
+  async updatePageTips(userId: string, { enabled, seen }: PageTipsDto) {
+    const user = await this.prisma.user.update({
+      where: { id: userId },
+      data: { pageTips: enabled, seenTips: seen },
+      select: { pageTips: true, seenTips: true },
+    });
+    return { enabled: user.pageTips, seen: user.seenTips };
   }
 
   async getMyQuickActions(userId: string) {

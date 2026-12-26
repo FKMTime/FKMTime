@@ -1,4 +1,4 @@
-import { LogOut, Settings } from "lucide-react";
+import { Lightbulb, LogOut, Settings } from "lucide-react";
 import { Link } from "react-router-dom";
 
 import GithubIcon from "@/assets/github.svg?react";
@@ -8,11 +8,14 @@ import {
     SheetDescription,
     SheetTitle,
 } from "@/Components/ui/sheet";
+import { Switch } from "@/Components/ui/switch";
 import UserAvatar from "@/Components/UserAvatar";
+import { useLiveQuery } from "@/hooks/useLiveQuery";
 import { useLogout } from "@/hooks/useLogout";
 import { getUserInfo } from "@/lib/auth";
 import { GITHUB_URL } from "@/lib/constants";
 import { UserInfo } from "@/lib/interfaces";
+import { pageTipsQuery, turnOffPageTips, turnOnPageTips } from "@/lib/pageTips";
 
 import { getAccountDescription } from "./accountDescription";
 
@@ -32,6 +35,7 @@ const MobileUserSheet = ({
 }: MobileUserSheetProps) => {
     const userInfo: UserInfo = getUserInfo();
     const handleLogout = useLogout();
+    const { data: tips } = useLiveQuery(pageTipsQuery);
     const close = () => onOpenChange(false);
 
     return (
@@ -63,6 +67,18 @@ const MobileUserSheet = ({
                         Settings
                     </Link>
                 )}
+                <label className={itemClassName}>
+                    <Lightbulb />
+                    Show page tips
+                    <Switch
+                        className="ml-auto"
+                        checked={!!tips?.enabled}
+                        disabled={!tips}
+                        onCheckedChange={(isOn) =>
+                            isOn ? turnOnPageTips() : turnOffPageTips()
+                        }
+                    />
+                </label>
                 <a
                     href={GITHUB_URL}
                     target="_blank"
