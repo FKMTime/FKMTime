@@ -13,6 +13,7 @@ import {
     ShieldAlert,
     UserMinus,
     UserPlus,
+    UserSearch,
     X,
 } from "lucide-react";
 import { ReactNode, useState } from "react";
@@ -23,6 +24,7 @@ import RowActions, { RowAction } from "@/Components/shared/RowActions";
 import { StatusBadge } from "@/Components/shared/StatusBadge";
 import { Button } from "@/Components/ui/button";
 import { competitionAtom } from "@/lib/atoms";
+import { firstNeedingCover, GroupPhase } from "@/lib/attendance";
 import { StaffActivity, StaffActivityStatus } from "@/lib/interfaces";
 import { isDelegate, isOrganizerOrDelegate } from "@/lib/permissions";
 import { getRankingFromPreviousRound } from "@/lib/results";
@@ -32,6 +34,7 @@ import IssueWarningModal from "@/Pages/Main/Persons/Components/IssueWarningModal
 import ChangeCompetingGroupModal from "./AbsentCompetitors/ChangeCompetingGroupModal";
 import AddNotAssignedPersonModal from "./AddNotAssignedPersonModal";
 import DetailsModal from "./DetailsModal";
+import FindReplacementModal from "./FindReplacementModal";
 import ReplacedModal from "./ReplacedModal";
 
 export interface AttendanceHandlers {
@@ -58,6 +61,8 @@ interface RoleCardProps extends AttendanceHandlers {
     icon: LucideIcon;
     attendance: StaffActivity[];
     groupId: string;
+    /** Undefined until the rooms load; replacements wait for it */
+    phase?: GroupPhase;
     /** Judges only: stations once runners are assigned for the round */
     showStations?: boolean;
     /** For competitors' rankings in the previous round */
@@ -76,6 +81,8 @@ type Dialog =
           type: "comment" | "warning" | "group" | "replaced" | "quit";
           activity: StaffActivity;
       }
+    /** Without an activity, for whoever needs cover first */
+    | { type: "find"; activity?: StaffActivity }
     | { type: "add" };
 
 const DID_THE_JOB = [StaffActivityStatus.PRESENT, StaffActivityStatus.LATE];
@@ -87,6 +94,7 @@ const RoleCard = ({
     icon: Icon,
     attendance,
     groupId,
+    phase,
     showStations,
     wcif,
     onChanged,
@@ -108,6 +116,17 @@ const RoleCard = ({
         .sort((a, b) => Number(a.noShow) - Number(b.noShow));
 
     const roundId = groupId.split("-g")[0];
+    // Anyone free can run, so there is nothing to choose by (SPEC-024)
+    const replacementRole =
+        role === "SCRAMBLER" || role === "JUDGE" ? role : null;
+    const canFind =
+        !!replacementRole && phase !== undefined && phase !== "over";
+    // Fewest Moves has no scramblers (Regulation 1f)
+    const isMissingAll =
+        people.length === 0 &&
+        !(role === "SCRAMBLER" && roundId.startsWith("333fm-"));
+    const showFind =
+        canFind && (isMissingAll || !!firstNeedingCover(people, phase));
     const isLaterRound = Number(roundId.split("-r")[1]) > 1;
     const competition = useAtomValue(competitionAtom);
     // Quitting the round; in a later round with the WCA's next in line (9p3)
@@ -219,55 +238,46 @@ const RoleCard = ({
                     {
                         label: "Replaced…",
                         icon: Replace,
+                        hidden: !activity.isAssigned,
                         onSelect: () =>
                             setDialog({ type: "replaced", activity }),
                     },
-                    activity.noShow
-                        ? {
-                              label: "Coming after all",
-                              icon: CalendarCheck,
-                              onSelect: () => onSetNoShow(activity, false),
-                          }
-                        : {
-                              label: "Not coming today",
-                              icon: CalendarX,
-                              onSelect: () => onSetNoShow(activity, true),
-                          },
+                    {
+                        label: "Find a replacement…",
+                        icon: UserSearch,
+                        hidden:
+                            !canFind ||
+                            !activity.isAssigned ||
+                            !!activity.replacedById,
+                        onSelect: () => setDialog({ type: "find", activity }),
+                    },
+                    {
+                        ...(activity.noShow
+                            ? {
+                                  label: "Coming after all",
+                                  icon: CalendarCheck,
+                              }
+                            : { label: "Not coming today", icon: CalendarX }),
+                        hidden: !activity.isAssigned,
+                        onSelect: () => onSetNoShow(activity, !activity.noShow),
+                    },
                     ...commentAndWarning(activity),
+                    {
+                        label: "Remove from group",
+                        icon: X,
+                        destructive: true,
+                        hidden: activity.isAssigned,
+                        onSelect: () => onMarkAbsent(activity.id),
+                    },
                 ]}
             />
         );
 
-    const absentTags = (activity: StaffActivity) => (
-        <>
-            {activity.noShow && (
-                <StatusBadge tone="destructive">Not coming</StatusBadge>
-            )}
-            {activity.replacedBy && (
-                <StatusBadge tone="neutral">
-                    Covered by {activity.replacedBy.name}
-                </StatusBadge>
-            )}
-        </>
-    );
-
-    const presentTags = (activity: StaffActivity) => {
+    /** What someone not on the plan is here for */
+    const helpTags = (activity: StaffActivity) => {
         const covering = coveringFor(activity);
         return (
             <>
-                {activity.status === StaffActivityStatus.LATE && (
-                    <StatusBadge tone="warning">Late</StatusBadge>
-                )}
-                {activity.leftEarly && (
-                    <StatusBadge tone="warning">Left early</StatusBadge>
-                )}
-                {activity.status === StaffActivityStatus.REPLACED && (
-                    <StatusBadge tone="neutral">
-                        {activity.replacedBy
-                            ? `Replaced by ${activity.replacedBy.name}`
-                            : "Replaced"}
-                    </StatusBadge>
-                )}
                 {covering.length > 0 && (
                     <StatusBadge tone="primary">
                         Covering for {covering.join(", ")}
@@ -279,6 +289,51 @@ const RoleCard = ({
             </>
         );
     };
+
+    const absentTags = (activity: StaffActivity) => (
+        <>
+            {activity.noShow && (
+                <StatusBadge tone="destructive">Not coming</StatusBadge>
+            )}
+            {activity.replacedBy && (
+                <StatusBadge tone="neutral">
+                    Covered by {activity.replacedBy.name}
+                </StatusBadge>
+            )}
+            {!isCompetitor && helpTags(activity)}
+        </>
+    );
+
+    const presentTags = (activity: StaffActivity) => (
+        <>
+            {activity.status === StaffActivityStatus.LATE && (
+                <StatusBadge tone="warning">Late</StatusBadge>
+            )}
+            {activity.leftEarly && (
+                <StatusBadge tone="warning">Left early</StatusBadge>
+            )}
+            {activity.status === StaffActivityStatus.REPLACED && (
+                <StatusBadge tone="neutral">
+                    {activity.replacedBy
+                        ? `Replaced by ${activity.replacedBy.name}`
+                        : "Replaced"}
+                </StatusBadge>
+            )}
+            {helpTags(activity)}
+        </>
+    );
+
+    const findButton = showFind && (
+        <Button
+            variant="outline"
+            size="sm"
+            className="mx-4 my-2"
+            onClick={() => setDialog({ type: "find" })}
+        >
+            <UserSearch />
+            Find replacements
+        </Button>
+    );
 
     const presentActions = (activity: StaffActivity) => (
         <RowActions
@@ -331,9 +386,12 @@ const RoleCard = ({
             </header>
 
             {people.length === 0 ? (
-                <p className="px-4 py-5 text-sm text-muted-foreground">
-                    Nobody assigned
-                </p>
+                <div className="flex flex-col py-1">
+                    <p className="px-4 py-4 text-sm text-muted-foreground">
+                        Nobody assigned
+                    </p>
+                    {findButton}
+                </div>
             ) : (
                 <div className="flex flex-col py-1">
                     {absent.length > 0 && (
@@ -364,16 +422,20 @@ const RoleCard = ({
                                     key={activity.id}
                                     className="flex min-h-11 items-center gap-2 py-1 pl-4 pr-2"
                                 >
-                                    <span className="min-w-0 flex-1 truncate text-sm">
-                                        {activity.person.name}
-                                        {previousRanking(activity)}
+                                    {/* The tags go under a name they don't fit next to */}
+                                    <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
+                                        <span className="min-w-0 flex-1 basis-32 truncate text-sm">
+                                            {activity.person.name}
+                                            {previousRanking(activity)}
+                                        </span>
+                                        {absentTags(activity)}
                                     </span>
-                                    {absentTags(activity)}
                                     {absentActions(activity)}
                                 </li>
                             ))}
                         </PeopleSection>
                     )}
+                    {findButton}
                     {present.length > 0 && (
                         <PeopleSection title="Present" tone="success">
                             {present.map((activity) => (
@@ -381,17 +443,21 @@ const RoleCard = ({
                                     key={activity.id}
                                     className="flex min-h-11 items-center gap-2 py-1 pl-4 pr-2"
                                 >
-                                    <span className="min-w-0 flex-1 truncate text-sm">
-                                        {activity.person.name}
-                                        {previousRanking(activity)}
-                                        {showStations && activity.device && (
-                                            <span className="text-muted-foreground">
-                                                {" "}
-                                                · Station {activity.device.name}
-                                            </span>
-                                        )}
+                                    <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
+                                        <span className="min-w-0 flex-1 basis-32 truncate text-sm">
+                                            {activity.person.name}
+                                            {previousRanking(activity)}
+                                            {showStations &&
+                                                activity.device && (
+                                                    <span className="text-muted-foreground">
+                                                        {" "}
+                                                        · Station{" "}
+                                                        {activity.device.name}
+                                                    </span>
+                                                )}
+                                        </span>
+                                        {presentTags(activity)}
                                     </span>
-                                    {presentTags(activity)}
                                     {!isCompetitor && presentActions(activity)}
                                 </li>
                             ))}
@@ -407,6 +473,19 @@ const RoleCard = ({
                     role={role}
                     groupId={groupId}
                     groupAttendance={attendance}
+                />
+            )}
+            {dialog?.type === "find" && replacementRole && phase && (
+                <FindReplacementModal
+                    groupId={groupId}
+                    role={replacementRole}
+                    phase={phase}
+                    coverFor={
+                        dialog.activity ?? firstNeedingCover(people, phase)
+                    }
+                    wcif={wcif}
+                    onClose={closeDialog}
+                    onAddUnassigned={() => setDialog({ type: "add" })}
                 />
             )}
             {dialog?.type === "comment" && (

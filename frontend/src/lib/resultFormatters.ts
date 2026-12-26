@@ -1,3 +1,5 @@
+import { decodeMultiResult, formatMultiResult } from "@wca/helpers";
+
 import { DNF_VALUE, DNS_VALUE, SKIPPED_VALUE } from "./constants";
 import { Attempt } from "./interfaces";
 
@@ -10,6 +12,12 @@ export const resultToString = (result: number) => {
     }
     return centisecondsToClockFormat(result).toString();
 };
+
+/** A personal best: a time, or "11/13 58:20" in Multi-Blind */
+export const personalBestToString = (eventId: string, value: number) =>
+    eventId === "333mbf"
+        ? formatMultiResult(decodeMultiResult(value))
+        : resultToString(value);
 
 export const centisecondsToClockFormat = (centiseconds: number) => {
     if (!Number.isFinite(centiseconds)) {

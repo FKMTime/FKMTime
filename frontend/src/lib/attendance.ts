@@ -3,6 +3,7 @@ import { Competition as WCIF } from "wcif-helpers";
 import {
     AttendanceStatistics,
     MissedAssignments,
+    Person,
     Room,
     StaffActivity,
     StaffActivityStatus,
@@ -50,6 +51,70 @@ export const attendanceScopeQuery =
 export const groupAttendanceQuery = queryFamily((groupId) =>
     backendQuery<StaffActivity[]>(`attendance/group/${groupId}`)
 );
+
+/** Whether a room runs the group now, ran it already, or hasn't yet */
+export type GroupPhase = "ahead" | "running" | "over";
+
+export const getGroupPhase = (groupId: string, rooms: Room[]): GroupPhase => {
+    if (rooms.some((room) => room.currentGroupIds.includes(groupId)))
+        return "running";
+    return rooms.some((room) => room.startedGroupIds?.includes(groupId))
+        ? "over"
+        : "ahead";
+};
+
+/** The jobs a replacement can be found for (SPEC-024) */
+export type ReplacementRole = "SCRAMBLER" | "JUDGE";
+
+/** Someone free to do the job in a group */
+export interface Replacement {
+    person: Pick<Person, "id" | "name"> & {
+        avatarUrl: string | null;
+        registrantId: number | null;
+    };
+    /** Scramblers only, in the group's event */
+    personalBest: { type: "single" | "average"; value: number } | null;
+    /** Only when they compete right after the group */
+    competesAt: string | null;
+    /** Null for a group on a later day */
+    seenToday: boolean | null;
+}
+
+/** In the order to show them */
+export interface Replacements {
+    recommended: Replacement[];
+    experienced: Replacement[];
+    others: Replacement[];
+}
+
+const replacementsByPath = queryFamily((path) =>
+    backendQuery<Replacements>(path)
+);
+
+/** Who is free to scramble or judge in a group (SPEC-024) */
+export const replacementsQuery = (groupId: string, role: ReplacementRole) =>
+    replacementsByPath(`attendance/group/${groupId}/replacements?role=${role}`);
+
+/**
+ * Whoever a new replacement should cover for: the first person assigned who
+ * is absent without cover, those marked as not coming first. Before the
+ * group starts everyone is absent, so only not coming counts.
+ */
+export const firstNeedingCover = (
+    activities: StaffActivity[],
+    phase: GroupPhase
+) => {
+    const uncovered = activities.filter(
+        (activity) =>
+            activity.isAssigned &&
+            activity.status === StaffActivityStatus.ABSENT &&
+            !activity.replacedById
+    );
+    return (
+        uncovered.find((activity) => activity.noShow) ??
+        (phase === "running" ? uncovered[0] : undefined)
+    );
+};
 
 export const getAttendanceByGroupId = async (groupId: string) => {
     const response = await backendRequest(
@@ -101,17 +166,21 @@ export const markAsLate = async (id: string) => {
     return response.status;
 };
 
-/** Someone else did the job, whether or not the person was here */
+/**
+ * Someone else did the job, whether or not the person was here. In a group
+ * still ahead the replacement is `expected`, not present yet.
+ */
 export const markAsReplaced = async (
     id: string,
     wasPresent: boolean,
-    replacedById?: string
+    replacedById?: string,
+    expected?: boolean
 ) => {
     const response = await backendRequest(
         `attendance/replaced/${id}`,
         "POST",
         true,
-        { wasPresent, replacedById }
+        { wasPresent, replacedById, expected }
     );
     return response.status;
 };
@@ -234,13 +303,14 @@ export const updateComment = async (id: string, comment: string) => {
 export const addUnassignedPerson = async (
     groupId: string,
     personId: string,
-    role: string
+    role: string,
+    expected?: boolean
 ) => {
     const response = await backendRequest(
         `attendance/unassigned/${groupId}`,
         "POST",
         true,
-        { personId, role }
+        { personId, role, expected }
     );
     const message: string | undefined = response.ok
         ? undefined
