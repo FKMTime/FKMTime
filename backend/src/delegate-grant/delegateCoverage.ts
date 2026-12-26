@@ -3,7 +3,7 @@ import { Competition as Wcif } from 'wcif-helpers';
 import { groupName } from './delegateGrantRules';
 
 /** WCIF roles of the competition's delegates, trainees included */
-const DELEGATE_ROLES = ['delegate', 'trainee-delegate'];
+export const DELEGATE_ROLES = ['delegate', 'trainee-delegate'];
 
 interface WcifActivity {
   id: number;

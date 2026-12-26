@@ -75,8 +75,10 @@ A group that a room has started and is no longer running is over and clashes
 with nothing, even if the schedule says it should still be on. A competitor
 who has finished all their attempts in a running group is free, and so is a
 staff member who was replaced or covered there. When the group in question is
-running past its scheduled end, its slot is counted up to now, so a group due
-to start in the meantime clashes.
+running past its scheduled end, it also clashes with the group another room is
+about to start: that room's next one, if it was due by now. Groups later in the
+queue don't count, and neither do the ones waiting for this room: they are as
+late as this group, and counting them would leave nobody free on a late day.
 
 ### The three sections
 
@@ -105,9 +107,9 @@ show them how, and the group is about to start. There is no minimum level, not
 even for big cubes, Megaminx or Square-1. Speed isn't used for judges: a fast
 solver isn't a better judge.
 
-"Seen today" means that on the group's venue day the person was marked present
-or late in any group, had an attempt, judged or scrambled one, or was checked
-in. For a group on a later day it is ignored.
+"Seen today" means that on the group's venue day the person was marked present,
+late or replaced after turning up in any group, had an attempt, judged or
+scrambled one, or was checked in. For a group on a later day it is ignored.
 
 ### Where the facts come from
 
@@ -116,7 +118,7 @@ Nothing new is collected, and the database schema doesn't change.
 | Fact | Source |
 |---|---|
 | Personal best | `personalBests` in the stored WCIF, lowered by results here (`personalBestBefore`, SPEC-017); unofficial events have only results here |
-| Scrambled or judged here | `Attempt.scramblerId` and `Attempt.judgeId` |
+| Scrambled or judged here | `Attempt.scramblerId` and `Attempt.judgeId`, `StaffActivity` rows marked present or late |
 | Assigned here | `StaffActivity` rows with `isAssigned` |
 | Earlier competitions | `FKMTimeHistory` (`scrambled`, `judged`) |
 | Jobs that day, next group to compete in | `StaffActivity` rows placed on the schedule |
@@ -126,8 +128,8 @@ Nothing new is collected, and the database schema doesn't change.
 cloud, or the cloud doesn't know the person. Experience then comes from this
 competition only.
 
-Competitions that don't record scramblers on stations have no scrambling
-counts from attempts. Assignments and earlier competitions still work.
+Competitions that don't record scramblers on stations have none in their
+attempts. Attendance, assignments and earlier competitions still work.
 
 ### API
 
@@ -141,7 +143,7 @@ group that isn't in the schedule and isn't running is 404.
 {
   "recommended": [
     {
-      "person": { "id": "…", "name": "Invented One", "avatarUrl": null },
+      "person": { "id": "…", "name": "Invented One", "avatarUrl": null, "registrantId": 12 },
       "personalBest": { "type": "average", "value": 3821 },
       "competesAt": null,
       "seenToday": true
@@ -160,7 +162,8 @@ sort.
 The rules are pure functions in `backend/src/attendance/replacements.ts`, next
 to `attendanceStatistics.ts`, with a thin service method that loads the rows.
 The person is selected field by field, so card ids and gender don't leave the
-server.
+server. The registrant id is there for the avatar: `avatars/:registrantId`
+works at a venue without internet.
 
 ### Recording the replacement
 

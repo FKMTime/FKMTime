@@ -8,7 +8,6 @@ import {
 } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { AppGateway } from 'src/app.gateway';
-import { isH2hRound } from 'src/h2h/h2hRound';
 import { ResultService } from 'src/result/result.service';
 import { getOfficialResultsDestination } from 'src/results-destination';
 import {
@@ -25,10 +24,6 @@ import {
   Room as WCIFRoom,
   Round,
   Venue,
-} from 'wcif-helpers';
-import {
-  getNumberOfAttemptsForRound,
-  getRoundInfoFromWcif,
 } from 'wcif-helpers';
 
 import { DbService } from '../db/db.service';
@@ -54,6 +49,7 @@ import {
   GroupStatus,
   isGroupQuiet,
   planNextGroups,
+  roundRulesFor,
 } from './groupChange';
 import { calculateGroupProgress, getGroupCompetitorIds } from './groupProgress';
 import { getIntegratedLiveConnectionState } from './integratedLiveConnection.service';
@@ -897,16 +893,10 @@ export class CompetitionService implements OnModuleDestroy {
         getGroupCompetitorIds(wcif, id),
       ),
       roomRoundGroupIds,
-      rules: {
-        // A head-to-head competitor is never done by count: the group
-        // waits for the delegate to move on (SPEC-001)
-        maxAttempts: isH2hRound(roundId, wcif)
-          ? Infinity
-          : getNumberOfAttemptsForRound(roundId, wcif),
-        cutoff: getRoundInfoFromWcif(roundId, wcif)?.cutoff,
+      rules: roundRulesFor(roundId, wcif, {
         freshSetGrantIds: round.freshSetGrantIds,
         hasNextGroup,
-      },
+      }),
     });
   }
 

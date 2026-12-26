@@ -1,3 +1,4 @@
+import { isH2hRound } from 'src/h2h/h2hRound';
 import {
   getAttemptsWaitingForExtra,
   getCountingAttempts,
@@ -12,6 +13,8 @@ import {
   Activity,
   Competition as Wcif,
   getActivityInfoFromScheduleWithRoom,
+  getNumberOfAttemptsForRound,
+  getRoundInfoFromWcif,
 } from 'wcif-helpers';
 
 import {
@@ -41,6 +44,25 @@ export interface RoundRules {
   /** Whether the room has another group of this round after this one */
   hasNextGroup: boolean;
 }
+
+/** The rules a group's results are held against, from the round in the WCIF */
+export const roundRulesFor = (
+  roundId: string,
+  wcif: Wcif,
+  {
+    freshSetGrantIds,
+    hasNextGroup,
+  }: Omit<RoundRules, 'maxAttempts' | 'cutoff'>,
+): RoundRules => ({
+  // A head-to-head competitor is never done by count: the group waits for
+  // the delegate to move on (SPEC-001)
+  maxAttempts: isH2hRound(roundId, wcif)
+    ? Infinity
+    : getNumberOfAttemptsForRound(roundId, wcif),
+  cutoff: getRoundInfoFromWcif(roundId, wcif)?.cutoff,
+  freshSetGrantIds,
+  hasNextGroup,
+});
 
 type ResultState = 'notStarted' | 'pending' | 'done';
 
@@ -170,7 +192,9 @@ export interface CompetitorRow {
   noShow?: boolean;
 }
 
-const countsInItsGroup = (row: CompetitorRow) =>
+export const countsInItsGroup = (
+  row: Pick<CompetitorRow, 'isAssigned' | 'status'>,
+) =>
   row.isAssigned ||
   row.status === StaffActivityStatus.PRESENT ||
   row.status === StaffActivityStatus.LATE;

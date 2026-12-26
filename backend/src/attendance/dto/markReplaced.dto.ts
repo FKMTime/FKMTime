@@ -8,4 +8,9 @@ export class MarkReplacedDto {
   @IsString()
   @IsOptional()
   replacedById?: string;
+
+  /** For a group still ahead: they are expected in it, not present yet */
+  @IsBoolean()
+  @IsOptional()
+  expected?: boolean;
 }

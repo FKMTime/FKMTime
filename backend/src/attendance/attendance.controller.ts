@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   forwardRef,
@@ -7,6 +8,7 @@ import {
   Param,
   Post,
   Put,
+  Query,
   UseGuards,
 } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
@@ -25,6 +27,8 @@ import { RestoreAttendanceDto } from './dto/restoreAttendance.dto';
 import { SetLeftEarlyDto } from './dto/setLeftEarly.dto';
 import { SetNoShowDto } from './dto/setNoShow.dto';
 import { UpdateCommentDto } from './dto/updateComment.dto';
+import { isReplacementRole } from './replacements';
+import { ReplacementsService } from './replacements.service';
 
 @UseGuards(AuthGuard('jwt'))
 @Controller('attendance')
@@ -32,6 +36,7 @@ export class AttendanceController {
   constructor(
     private readonly attendanceService: AttendanceService,
     private readonly scope: AttendanceScopeService,
+    private readonly replacementsService: ReplacementsService,
     @Inject(forwardRef(() => CompetitionService))
     private readonly competitionService: CompetitionService,
   ) {}
@@ -51,6 +56,26 @@ export class AttendanceController {
   ) {
     await this.scope.assertGroup(user.userId, groupId);
     return this.attendanceService.getAttendanceByGroupId(groupId);
+  }
+
+  /**
+   * Who is free to judge or scramble in the group (SPEC-024). They come from
+   * the whole competition, also for a stage lead of one room.
+   */
+  @UseGuards(StageLeaderGuard)
+  @Get('group/:groupId/replacements')
+  async getReplacements(
+    @Param('groupId') groupId: string,
+    @Query('role') role: string,
+    @GetUser() user: JwtAuthDto,
+  ) {
+    if (!isReplacementRole(role)) {
+      throw new BadRequestException(
+        'Replacements can be found for scramblers and judges only',
+      );
+    }
+    await this.scope.assertGroup(user.userId, groupId);
+    return this.replacementsService.forGroup(groupId, role);
   }
 
   @UseGuards(StageLeaderGuard)

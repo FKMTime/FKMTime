@@ -263,6 +263,7 @@ describe('venue screens (e2e, SPEC-022)', () => {
     const GROUP = 'e2e-r1-g1';
     let roomId: string;
     let judgeId: string;
+    let expectedName: string;
 
     beforeAll(async () => {
       const room = await db.room.create({
@@ -274,10 +275,11 @@ describe('venue screens (e2e, SPEC-022)', () => {
       });
       roomId = room.id;
       const people = await db.person.findMany({
-        take: 5,
+        take: 7,
         orderBy: { name: 'asc' },
       });
-      const [judge, scrambler, runner, noShow, replaced] = people;
+      const [judge, scrambler, runner, noShow, replaced, expected, extra] =
+        people;
       const activity = (
         personId: string,
         role: 'JUDGE' | 'SCRAMBLER' | 'RUNNER',
@@ -291,6 +293,11 @@ describe('venue screens (e2e, SPEC-022)', () => {
       await activity(runner.id, 'RUNNER');
       await activity(noShow.id, 'JUDGE', { noShow: true });
       await activity(replaced.id, 'JUDGE', { replacedById: judge.id });
+      await activity(replaced.id, 'RUNNER', { replacedById: expected.id });
+      await activity(expected.id, 'RUNNER', { isAssigned: false });
+      // Expected too, but in nobody's place
+      await activity(extra.id, 'RUNNER', { isAssigned: false });
+      expectedName = expected.name;
     });
 
     afterAll(async () => {
@@ -322,7 +329,11 @@ describe('venue screens (e2e, SPEC-022)', () => {
       expect(byRole.judges.total).toBe(3);
       expect(byRole.judges.missing).toHaveLength(1);
       expect(byRole.scramblers).toMatchObject({ total: 1, missing: [] });
-      expect(byRole.runners.missing).toHaveLength(1);
+      expect(byRole.runners.total).toBe(2);
+      expect(byRole.runners.missing).toHaveLength(2);
+      expect(
+        byRole.runners.missing.map((r: { name: string }) => r.name),
+      ).toContain(expectedName);
     });
 
     it('needs the token of a paired screen', async () => {
