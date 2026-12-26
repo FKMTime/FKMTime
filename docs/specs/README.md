@@ -77,3 +77,4 @@ Clickable design mockups, for trying options before building them, live in
 | [SPEC-021](SPEC-021-station-as-card-scanner.md) | A station as the card scanner on Assign cards | Implemented |
 | [SPEC-022](SPEC-022-venue-screens.md) | Venue screens controlled from the panel | Implemented |
 | [SPEC-023](SPEC-023-team-admin-sign-in.md) | Team admin access through FKMTime Auth | Implemented |
+| [SPEC-024](SPEC-024-find-replacements.md) | Finding a replacement judge or scrambler | Draft |
