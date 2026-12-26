@@ -6,9 +6,10 @@ import { AuthModule } from '../auth/auth.module';
 import { AttendanceController } from './attendance.controller';
 import { AttendanceService } from './attendance.service';
 import { AttendanceScopeModule } from './attendanceScope.module';
+import { ReplacementsService } from './replacements.service';
 
 @Module({
-  providers: [AttendanceService],
+  providers: [AttendanceService, ReplacementsService],
   controllers: [AttendanceController],
   imports: [
     AuthModule,

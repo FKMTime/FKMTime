@@ -133,6 +133,10 @@ export class AttendanceService {
     );
   }
 
+  /**
+   * Adds someone as present, or as expected in a group still ahead: absent
+   * until they scan in, like assigned staff (SPEC-024).
+   */
   async addNotAssignedPerson(groupId: string, data: AddNotAssignedPersonDto) {
     const person = await this.prisma.person.findUnique({
       where: {
@@ -170,10 +174,12 @@ export class AttendanceService {
             role: data.role,
           },
         },
-        update: {
-          status: StaffActivityStatus.PRESENT,
-          ...tagsClearedBy(StaffActivityStatus.PRESENT),
-        },
+        update: data.expected
+          ? {}
+          : {
+              status: StaffActivityStatus.PRESENT,
+              ...tagsClearedBy(StaffActivityStatus.PRESENT),
+            },
         create: {
           groupId: groupId,
           person: {
@@ -182,7 +188,9 @@ export class AttendanceService {
             },
           },
           role: data.role,
-          status: StaffActivityStatus.PRESENT,
+          status: data.expected
+            ? StaffActivityStatus.ABSENT
+            : StaffActivityStatus.PRESENT,
           isAssigned: false,
         },
       }),
@@ -596,6 +604,10 @@ export class AttendanceService {
     return attendance;
   }
 
+  /**
+   * Assigned staff become absent; anyone else is removed from the group, and
+   * whoever they covered for needs cover again.
+   */
   async markAsAbsent(id: string) {
     const attendance = await this.prisma.staffActivity.findUnique({
       where: {
@@ -605,26 +617,35 @@ export class AttendanceService {
     if (!attendance) {
       throw new HttpException('Attendance not found', HttpStatus.NOT_FOUND);
     }
-    await this.updateLogged((db) =>
-      attendance.isAssigned
-        ? db.staffActivity.update({
-            where: {
-              id: id,
-            },
-            data: {
-              status: StaffActivityStatus.ABSENT,
-              ...tagsClearedBy(StaffActivityStatus.ABSENT),
-            },
-          })
-        : db.staffActivity.delete({
-            where: {
-              id: id,
-            },
-          }),
-    );
-    this.appGateway.handleNewAttendance(
-      attendance.groupId,
-      attendance.personId,
+    const uncovered = await runInTransaction(this.prisma, async ({ db }) => {
+      if (attendance.isAssigned) {
+        await db.staffActivity.update({
+          where: { id },
+          data: {
+            status: StaffActivityStatus.ABSENT,
+            ...tagsClearedBy(StaffActivityStatus.ABSENT),
+          },
+        });
+        await logChanges(db, { staffActivity: [id] });
+        return [];
+      }
+      await db.staffActivity.delete({ where: { id } });
+      const covered = await db.staffActivity.updateManyAndReturn({
+        where: {
+          groupId: attendance.groupId,
+          role: attendance.role,
+          replacedById: attendance.personId,
+        },
+        data: { replacedById: null },
+        select: { id: true, personId: true },
+      });
+      await logChanges(db, {
+        staffActivity: [id, ...covered.map((activity) => activity.id)],
+      });
+      return covered.map((activity) => activity.personId);
+    });
+    [attendance.personId, ...uncovered].forEach((personId) =>
+      this.appGateway.handleNewAttendance(attendance.groupId, personId),
     );
     return attendance;
   }
@@ -675,7 +696,8 @@ export class AttendanceService {
 
   /**
    * Someone else did the job. A replacement who isn't present in this group
-   * and role yet is added as present, like a walk-in.
+   * and role yet is added as present, like a walk-in, or as expected when the
+   * group is still ahead (SPEC-024).
    */
   async markAsReplaced(id: string, data: MarkReplacedDto) {
     const activity = await this.findActivity(id);
@@ -724,13 +746,18 @@ export class AttendanceService {
             personId: data.replacedById,
             groupId: activity.groupId,
             role: activity.role,
-            status: StaffActivityStatus.PRESENT,
+            status: data.expected
+              ? StaffActivityStatus.ABSENT
+              : StaffActivityStatus.PRESENT,
             isAssigned: false,
           },
         });
         changed.push(created.id);
       }
-      if (replacementActivity?.status === StaffActivityStatus.ABSENT) {
+      if (
+        !data.expected &&
+        replacementActivity?.status === StaffActivityStatus.ABSENT
+      ) {
         await db.staffActivity.update({
           where: { id: replacementActivity.id },
           data: {

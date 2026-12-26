@@ -114,6 +114,7 @@ export interface StatisticsActivity {
 interface ScheduleActivity {
   activityCode: string;
   startTime: string;
+  endTime?: string;
   childActivities?: ScheduleActivity[];
 }
 
@@ -127,10 +128,13 @@ export interface ScheduleWcif {
 }
 
 /** When and where a group was scheduled */
-interface GroupSlot {
+export interface GroupSlot {
   start: number;
+  /** The start again when the schedule gives no end */
+  end: number;
   /** The venue's local date */
   date: string;
+  timeZone: string;
   room: string;
 }
 
@@ -217,9 +221,13 @@ export const groupSlots = (wcif: ScheduleWcif | null | undefined) => {
           if (Number.isNaN(start)) continue;
           const known = slots.get(group.activityCode);
           if (known && known.start <= start) continue;
+          const end = new Date(group.endTime ?? group.startTime).getTime();
+          const timeZone = venue.timezone ?? 'UTC';
           slots.set(group.activityCode, {
             start,
-            date: localDate(start, venue.timezone ?? 'UTC'),
+            end: Number.isNaN(end) ? start : end,
+            date: localDate(start, timeZone),
+            timeZone,
             room: roomKey,
           });
         }
