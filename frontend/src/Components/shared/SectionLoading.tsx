@@ -11,7 +11,7 @@ interface SectionLoadingProps {
  */
 const SectionLoading = ({ label }: SectionLoadingProps) => (
     <div aria-busy aria-label={label} className="flex justify-center py-16">
-        <GridLoader color="hsl(var(--primary))" />
+        <GridLoader color="hsl(var(--primary-text))" />
     </div>
 );
 

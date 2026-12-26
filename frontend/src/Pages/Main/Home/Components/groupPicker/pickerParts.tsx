@@ -96,13 +96,13 @@ export const RoundChip = ({
                 className={cn(
                     "flex items-center gap-1.5 text-xs",
                     state.kind === "running"
-                        ? "text-primary"
+                        ? "text-success"
                         : "text-muted-foreground"
                 )}
             >
                 {state.kind === "running" && (
                     <>
-                        <StatusDot tone="primary" />
+                        <StatusDot tone="live" />
                         Running · {state.roomNames.join(", ")}
                     </>
                 )}

@@ -25,7 +25,7 @@ const DesktopHeader = ({
     canAccessSettings,
     onEnterAttempt,
 }: DesktopHeaderProps) => (
-    <header className="sticky top-0 z-30 hidden h-16 shrink-0 items-center justify-between gap-4 border-b bg-background/95 px-8 backdrop-blur-sm md:flex">
+    <header className="sticky top-0 z-30 hidden h-16 shrink-0 items-center justify-between gap-2 border-b bg-background/95 px-7 backdrop-blur-sm md:flex">
         {/* The competition leads the breadcrumbs and links home; with no
             crumbs (Home) it is the heading itself */}
         <div className="flex min-w-0 items-center gap-1">
@@ -34,7 +34,7 @@ const DesktopHeader = ({
                     <Link
                         to="/"
                         title={competitionName}
-                        className="-ml-1.5 min-w-0 max-w-[18rem] shrink truncate rounded-md px-1.5 py-1 text-[15px] font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                        className="-ml-1.5 min-w-0 max-w-[18rem] truncate rounded-md px-1.5 py-1 text-[15px] font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
                     >
                         {competitionName}
                     </Link>
@@ -47,7 +47,7 @@ const DesktopHeader = ({
                 </h1>
             )}
         </div>
-        <div className="flex min-w-0 items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2">
             <ConnectionStatus />
             <GlobalSearch />
             {canEnterAttempts && (

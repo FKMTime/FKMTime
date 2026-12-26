@@ -179,7 +179,7 @@ const Scrambling = ({ roundId, groupId, scrambles }: ScramblingProps) => {
                     {lastSigned && (
                         <p
                             role="status"
-                            className="flex items-center gap-2 rounded-xl bg-success-soft px-4 py-2.5 text-sm font-semibold text-success"
+                            className="flex items-center gap-2 rounded-xl bg-secondary px-4 py-2.5 text-sm font-semibold text-foreground [&>svg]:text-success"
                         >
                             <CircleCheck className="size-[18px] shrink-0" />
                             Last signed: {lastSigned}

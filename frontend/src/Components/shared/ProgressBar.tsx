@@ -23,7 +23,7 @@ const ProgressBar = ({ value, max, label, className }: ProgressBarProps) => {
             )}
         >
             <div
-                className="h-full w-full rounded-full bg-primary transition-transform duration-300 motion-reduce:transition-none"
+                className="h-full w-full rounded-full bg-primary-text transition-transform duration-300 motion-reduce:transition-none"
                 // Slide a full-width bar in from the left: animates on the GPU and keeps the rounded end
                 style={{ transform: `translateX(${percent - 100}%)` }}
             />

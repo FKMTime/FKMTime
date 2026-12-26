@@ -260,7 +260,7 @@ const ReorderView = ({
                 className={cn(
                     "border-y px-4 py-2 text-[13px] @xl:px-5",
                     message.length
-                        ? "bg-primary/5 font-medium text-foreground"
+                        ? "bg-primary-soft font-medium text-foreground"
                         : "text-muted-foreground"
                 )}
             >

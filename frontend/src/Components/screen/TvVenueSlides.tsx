@@ -187,7 +187,7 @@ export const TvScheduleSlide = ({
                     aria-current={item.isRunning || undefined}
                     className={cn(
                         "flex items-center gap-6 rounded-lg px-4 py-2.5 text-2xl",
-                        item.isRunning && "bg-primary/10 font-bold"
+                        item.isRunning && "bg-primary-soft font-bold"
                     )}
                 >
                     <span className="w-48 shrink-0 tabular-nums text-muted-foreground">
@@ -201,7 +201,7 @@ export const TvScheduleSlide = ({
                         {item.name}
                     </span>
                     {item.isRunning && (
-                        <span className="shrink-0 text-xl text-primary">
+                        <span className="shrink-0 rounded-md bg-success px-2.5 py-0.5 text-xl text-success-foreground">
                             Now
                         </span>
                     )}

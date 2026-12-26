@@ -149,7 +149,7 @@ const RoomCard = ({
             <div className="flex flex-col gap-4 rounded-mobile-card border bg-card p-4 md:contents">
                 <header
                     className={cn(
-                        "flex items-center gap-3",
+                        "flex items-center gap-3 md:flex-wrap md:gap-2",
                         // The mobile room switcher already names the room
                         isRoomNamedElsewhere &&
                             !scheduleStatus &&
@@ -159,7 +159,7 @@ const RoomCard = ({
                 >
                     <h2
                         className={cn(
-                            "flex min-w-0 flex-1 items-center gap-2 text-sm font-medium text-muted-foreground",
+                            "flex min-w-0 flex-1 items-center gap-2 text-sm font-medium text-muted-foreground md:basis-24 md:font-semibold md:text-foreground",
                             isRoomNamedElsewhere && "max-md:sr-only"
                         )}
                     >
@@ -176,27 +176,27 @@ const RoomCard = ({
                         </StatusBadge>
                     )}
                     {groupControls && (
-                        <Button
-                            variant="ghost"
-                            size="sm"
-                            aria-label={`Change group in ${room.name}`}
-                            onClick={() => setIsChangingGroup(true)}
-                            className="-my-1"
-                        >
-                            <ArrowLeftRight />
-                            Change group
-                        </Button>
-                    )}
-                    {groupControls && (
-                        <RoomGroupMenu
-                            room={room}
-                            onSetGroups={groupControls.onSetGroups}
-                            onGiveDelegateAccess={
-                                isDelegate() && accessGroupIds.length > 0
-                                    ? () => setIsGivingAccess(true)
-                                    : undefined
-                            }
-                        />
+                        <div className="flex items-center gap-3 md:ml-auto md:gap-2">
+                            <Button
+                                variant="ghost"
+                                size="sm"
+                                aria-label={`Change group in ${room.name}`}
+                                onClick={() => setIsChangingGroup(true)}
+                                className="-my-1 md:px-1.5"
+                            >
+                                <ArrowLeftRight />
+                                Change group
+                            </Button>
+                            <RoomGroupMenu
+                                room={room}
+                                onSetGroups={groupControls.onSetGroups}
+                                onGiveDelegateAccess={
+                                    isDelegate() && accessGroupIds.length > 0
+                                        ? () => setIsGivingAccess(true)
+                                        : undefined
+                                }
+                            />
+                        </div>
                     )}
                 </header>
 

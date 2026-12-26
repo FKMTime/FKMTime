@@ -143,7 +143,7 @@ const GlobalSearch = () => {
     return (
         <Popover open={isOpen}>
             <PopoverAnchor asChild>
-                <label className="flex h-[38px] min-w-11 flex-[0_1_300px] cursor-text items-center gap-2 overflow-hidden rounded-lg border bg-card px-3 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20">
+                <label className="flex h-[38px] w-48 xl:w-60 cursor-text items-center gap-2 overflow-hidden rounded-lg border bg-card px-3 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20">
                     <Search className="size-[18px] shrink-0 text-faint" />
                     <input
                         value={query}
@@ -153,7 +153,7 @@ const GlobalSearch = () => {
                         }}
                         onBlur={() => setIsDismissed(true)}
                         onKeyDown={handleKeyDown}
-                        placeholder="Search competitors, rounds, pages…"
+                        placeholder="Search everything…"
                         aria-label="Search"
                         role="combobox"
                         aria-expanded={isOpen}

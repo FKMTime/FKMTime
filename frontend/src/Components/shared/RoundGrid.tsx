@@ -123,7 +123,7 @@ const RoundGrid = ({
                                             >
                                                 R{i + 1}
                                                 {isLive && (
-                                                    <StatusDot tone="primary" />
+                                                    <StatusDot tone="live" />
                                                 )}
                                             </button>
                                         </td>

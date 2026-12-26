@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 
 import FlagIcon from "@/Components/Icons/FlagIcon";
+import { RUNNING_TIME } from "@/Components/shared/status";
 import useStationTimer from "@/hooks/useStationTimer";
 import { H2hSideName } from "@/lib/h2h";
 import {
@@ -90,7 +91,7 @@ const TimeText = ({ text, live }: { text: string | null; live: boolean }) => (
         data-live={live ? "true" : undefined}
         className={cn(
             "font-mono text-3xl font-bold tabular-nums min-[760px]:text-5xl",
-            live ? "text-primary" : "text-foreground",
+            live ? cn(RUNNING_TIME, "w-fit px-2") : "text-foreground",
             text === null && "text-muted-foreground"
         )}
     >
@@ -124,7 +125,7 @@ const SidePanel = ({
             data-lit={isLit ? "true" : undefined}
             className={cn(
                 "flex flex-col gap-4 rounded-2xl border bg-card p-4 transition-colors duration-300 min-[760px]:gap-5 min-[760px]:p-6",
-                isLit && "border-success bg-success-soft ring-4 ring-success",
+                isLit && "border-success bg-primary-soft ring-4 ring-success",
                 isLoser && "opacity-60"
             )}
         >
@@ -266,7 +267,7 @@ const H2hScoreboard = ({ view, match, stations }: H2hScoreboardProps) => {
             {outcome && (
                 <div
                     role="status"
-                    className="flex flex-col items-center gap-1 rounded-2xl bg-success-soft px-6 py-5 text-center text-success"
+                    className="flex flex-col items-center gap-1 rounded-2xl bg-success px-6 py-5 text-center text-success-foreground"
                 >
                     <p className="text-2xl font-bold min-[760px]:text-4xl">
                         {outcome.winnerName} {outcome.how}

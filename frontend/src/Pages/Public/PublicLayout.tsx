@@ -108,7 +108,7 @@ const PublicLayout = () => {
                         </div>
                         <span className="flex items-center gap-1.5 whitespace-nowrap text-[13px] text-muted-foreground">
                             <StatusDot
-                                tone={isLive ? "success" : "neutral"}
+                                tone={isLive ? "live" : "neutral"}
                                 className="size-2"
                             />
                             {isLive ? "Live" : "Reconnecting"}

@@ -164,7 +164,6 @@ const Results = () => {
     usePageHeader({
         crumbs: roundId
             ? [
-                  { label: "Results", to: "/results" },
                   {
                       label: activityCodeToName(roundId).replace(", ", " · "),
                       eventId: roundId.split("-")[0],
@@ -380,8 +379,8 @@ const Results = () => {
                                             setSearch(e.target.value)
                                         }
                                         label="Search results"
-                                        placeholder="Search by name, WCA ID or ID"
-                                        className="md:max-w-xs"
+                                        placeholder="Find competitor…"
+                                        className="md:max-w-65"
                                     />
                                     <SegmentedControl
                                         label="Order"

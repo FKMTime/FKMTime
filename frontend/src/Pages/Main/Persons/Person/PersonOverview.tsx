@@ -204,7 +204,7 @@ const ScheduleSlot = ({
         <h3
             className={cn(
                 "text-xs font-semibold",
-                isLive ? "text-primary" : "text-muted-foreground"
+                isLive ? "text-success" : "text-muted-foreground"
             )}
         >
             {label}
@@ -321,7 +321,7 @@ const PersonEvents = ({
         );
         if (competing && isOngoing(competing, now))
             return (
-                <span className="font-semibold text-primary">
+                <span className="font-semibold text-success">
                     Competing now
                 </span>
             );

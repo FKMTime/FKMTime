@@ -363,7 +363,7 @@ const AppShell = ({ competition, unresolvedIncidentsCount }: AppShellProps) => {
                 <main
                     tabIndex={-1}
                     className={cn(
-                        "flex flex-1 flex-col gap-5 px-4 pb-[calc(max(env(safe-area-inset-bottom),0.375rem)+5.5rem)] pt-4 outline-hidden md:px-8 md:pb-10 md:pt-6",
+                        "flex flex-1 flex-col gap-5 px-4 pb-[calc(max(env(safe-area-inset-bottom),0.375rem)+5.5rem)] pt-4 outline-hidden md:px-7 md:pb-10 md:pt-5",
                         // Room for the Enter attempt button above the tab bar
                         showFab &&
                             "pb-[calc(max(env(safe-area-inset-bottom),0.375rem)+9rem)]"

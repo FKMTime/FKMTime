@@ -206,7 +206,7 @@ const TvResultsSlide = ({
                                             className={cn(
                                                 "rounded px-2 py-0.5 text-right text-muted-foreground motion-safe:transition-colors motion-safe:duration-700",
                                                 isNew &&
-                                                    "motion-safe:bg-primary/20 motion-safe:text-foreground"
+                                                    "motion-safe:bg-primary-soft motion-safe:text-foreground"
                                             )}
                                         >
                                             {attempt
@@ -301,7 +301,7 @@ const TvResultsSlide = ({
                                 className={cn(
                                     "size-2 rounded-full",
                                     i === shownPage
-                                        ? "bg-primary"
+                                        ? "bg-primary-text"
                                         : "bg-border-strong"
                                 )}
                             />

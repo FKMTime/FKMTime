@@ -597,7 +597,7 @@ const DoubleCheck = () => {
                                         )
                                     </span>
                                 </h3>
-                                <p className="rounded-chip bg-success-soft px-3 py-2.5 text-sm font-semibold text-success">
+                                <p className="rounded-chip bg-secondary px-3 py-2.5 text-sm font-semibold text-foreground">
                                     This scorecard has already been
                                     double-checked.
                                 </p>

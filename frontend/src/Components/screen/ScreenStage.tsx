@@ -690,7 +690,7 @@ const ScreenStage = ({
                                             className={cn(
                                                 "size-2.5 rounded-full",
                                                 index === currentIndex
-                                                    ? "bg-primary"
+                                                    ? "bg-primary-text"
                                                     : "bg-border-strong"
                                             )}
                                         />
@@ -735,7 +735,7 @@ const ScreenStage = ({
                                 className={cn(
                                     "size-2 rounded-full",
                                     page === slide.page
-                                        ? "bg-primary"
+                                        ? "bg-primary-text"
                                         : "bg-border-strong"
                                 )}
                             />

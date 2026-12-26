@@ -121,7 +121,7 @@ export const MatchCard = ({
                 <span className="flex items-center justify-between gap-2 text-xs font-semibold text-muted-foreground">
                     {match.label}
                     {isPlaying && (
-                        <StatusBadge tone="primary" withDot>
+                        <StatusBadge tone="live" withDot>
                             Playing
                         </StatusBadge>
                     )}

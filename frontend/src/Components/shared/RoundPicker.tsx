@@ -183,7 +183,7 @@ const RoundPicker = ({
                             <>
                                 Round {roundNumber(r.id)}
                                 {liveRoundIds.includes(r.id) && (
-                                    <StatusDot tone="primary" />
+                                    <StatusDot tone="live" />
                                 )}
                                 {getMarker?.(r.id)}
                             </>
