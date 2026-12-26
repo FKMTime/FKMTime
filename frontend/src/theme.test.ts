@@ -85,7 +85,7 @@ const TEXT_ON: [text: string, backgrounds: string[]][] = [
     ["destructive-foreground", ["destructive"]],
 ];
 
-describe("shared colours (SPEC-030)", () => {
+describe("shared colours", () => {
     it.each([":root", ".dark"] as const)(
         "%s has the shared navy and green",
         (selector) => {

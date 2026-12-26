@@ -1,8 +1,7 @@
 /**
  * Semantic status colours: live = happens now or advances, success =
  * done/ready, warning = delay/inspection, destructive =
- * incidents/destructive, primary = worth noticing. Only live is solid green
- * (SPEC-030 in FKMTime/fkm-monorepo).
+ * incidents/destructive, primary = worth noticing. Only live is solid green.
  */
 export type StatusTone =
     "live" | "success" | "warning" | "destructive" | "primary" | "neutral";

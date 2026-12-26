@@ -45,10 +45,10 @@
     --color-primary-muted: hsl(var(--primary-muted));
 
     /*
-     * Navy and green are the same backgrounds in both themes (SPEC-030 in
-     * FKMTime/fkm-monorepo). On dark surfaces, use the foreground colour
-     * for text, icons and outlines. Bars and dots use bg-primary-text
-     * and bg-success-text for the same reason.
+     * Navy and green are the same backgrounds in both themes. On dark
+     * surfaces, use the foreground colour for text, icons and outlines.
+     * Bars and dots use bg-primary-text and bg-success-text for the same
+     * reason.
      */
     --text-color-primary: hsl(var(--primary-text));
     --border-color-primary: hsl(var(--primary-text));
@@ -61,7 +61,7 @@
     --ring-color-success: hsl(var(--success-text));
     --background-color-success-text: hsl(var(--success-text));
 
-    /* The same in both themes, for records (SPEC-030) */
+    /* The same in both themes, for records */
     --color-brand-red: #b21a22;
     --color-brand-yellow: #ffd446;
 
@@ -140,7 +140,7 @@ body,
  * tokens: background = bg, card/popover = surface, secondary/muted = surface2,
  * accent = hover, destructive = bad, input = borderStrong. Primary is the
  * shared navy, success the shared green, primary-soft the navy tint and
- * destructive the shared red (SPEC-030).
+ * destructive the shared red.
  */
 @layer base {
     /* .light: a light part of a dark page, like a screen's preview */
