@@ -27,7 +27,7 @@ const ExchangePanel = ({ exchange, isSending }: ExchangePanelProps) => {
                 <CardTitle>Reply</CardTitle>
                 {exchange && (
                     <Badge
-                        variant={exchange.failed ? "destructive" : "success"}
+                        variant={exchange.failed ? "destructive" : "default"}
                     >
                         {exchange.failed ? "Refused" : "Accepted"}
                     </Badge>

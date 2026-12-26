@@ -48,7 +48,7 @@ const RoundName = ({ roundId }: { roundId: string }) => (
 const Bar = ({ value, max }: { value: number; max: number }) => (
     <span className="block h-1.5 overflow-hidden rounded-full bg-track md:h-2">
         <span
-            className="block h-full rounded-full bg-primary"
+            className="block h-full rounded-full bg-primary-text"
             style={{ width: `${max ? Math.round((value / max) * 100) : 0}%` }}
         />
     </span>

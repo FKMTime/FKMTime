@@ -484,7 +484,7 @@ const AssignCards = () => {
             {lastAssigned && (
                 <div
                     aria-hidden
-                    className="flex items-center gap-2.5 rounded-xl bg-success-soft px-3.5 py-3 text-sm font-medium text-success"
+                    className="flex items-center gap-2.5 rounded-xl bg-secondary px-3.5 py-3 text-sm font-medium text-foreground [&>svg]:text-success"
                 >
                     <CircleCheck aria-hidden className="size-[18px] shrink-0" />
                     Card assigned to {lastAssigned}. Pick the next person.

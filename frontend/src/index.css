@@ -29,6 +29,8 @@
     --color-foreground: hsl(var(--foreground));
     --color-faint: hsl(var(--faint));
     --color-track: hsl(var(--track));
+    /* The selected part of a segmented control: raised in both themes */
+    --color-segment: hsl(var(--segment));
     --color-hover: hsl(var(--accent));
 
     --color-card: hsl(var(--card));
@@ -41,6 +43,27 @@
     --color-primary-foreground: hsl(var(--primary-foreground));
     --color-primary-soft: hsl(var(--primary-soft));
     --color-primary-muted: hsl(var(--primary-muted));
+
+    /*
+     * Navy and green are the same backgrounds in both themes (SPEC-030 in
+     * FKMTime/fkm-monorepo). On dark surfaces, use the foreground colour
+     * for text, icons and outlines. Bars and dots use bg-primary-text
+     * and bg-success-text for the same reason.
+     */
+    --text-color-primary: hsl(var(--primary-text));
+    --border-color-primary: hsl(var(--primary-text));
+    --ring-color-primary: hsl(var(--primary-text));
+    --fill-primary: hsl(var(--primary-text));
+    --accent-color-primary: hsl(var(--primary-text));
+    --background-color-primary-text: hsl(var(--primary-text));
+    --text-color-success: hsl(var(--success-text));
+    --border-color-success: hsl(var(--success-text));
+    --ring-color-success: hsl(var(--success-text));
+    --background-color-success-text: hsl(var(--success-text));
+
+    /* The same in both themes, for records (SPEC-030) */
+    --color-brand-red: #b21a22;
+    --color-brand-yellow: #ffd446;
 
     --color-secondary: hsl(var(--secondary));
     --color-secondary-foreground: hsl(var(--secondary-foreground));
@@ -57,7 +80,6 @@
 
     --color-success: hsl(var(--success));
     --color-success-foreground: hsl(var(--success-foreground));
-    --color-success-soft: hsl(var(--success-soft));
 
     --color-warning: hsl(var(--warning));
     --color-warning-foreground: hsl(var(--warning-foreground));
@@ -116,7 +138,9 @@ body,
  * Design tokens. Values are HSL channels so Tailwind opacity modifiers
  * (bg-primary/50) keep working. The shadcn names map onto the design
  * tokens: background = bg, card/popover = surface, secondary/muted = surface2,
- * accent = hover, destructive = bad, input = borderStrong.
+ * accent = hover, destructive = bad, input = borderStrong. Primary is the
+ * shared navy, success the shared green, primary-soft the navy tint and
+ * destructive the shared red (SPEC-030).
  */
 @layer base {
     /* .light: a light part of a dark page, like a screen's preview */
@@ -130,23 +154,24 @@ body,
         --card-foreground: 216 27.3% 10.8%;
         --popover: 0 0% 100%;
         --popover-foreground: 216 27.3% 10.8%;
-        --primary: 224 69.8% 49.4%;
+        --primary: 220.9 61% 30.2%;
+        --primary-text: var(--primary);
         --primary-foreground: 0 0% 100%;
-        --primary-soft: 222 83.3% 95.3%;
-        --primary-muted: 224.1 67.5% 77.1%;
+        --primary-soft: 220 45.5% 93.5%;
+        --primary-muted: 220 36% 70%;
         --secondary: 216 20% 95.1%;
         --secondary-foreground: 216 27.3% 10.8%;
         --muted: 216 20% 95.1%;
         --muted-foreground: 216 12.1% 40.6%;
-        --faint: 215 11.2% 58%;
+        --faint: 215 11.2% 42%;
         --accent: 220 21.4% 94.5%;
         --accent-foreground: 216 27.3% 10.8%;
-        --destructive: 0 62.6% 46.1%;
+        --destructive: 356.8 74.5% 40%;
         --destructive-foreground: 0 0% 100%;
         --destructive-soft: 0 71.4% 94.5%;
-        --success: 152.9 73.9% 27.1%;
+        --success: 142.6 68% 24.5%;
+        --success-text: var(--success);
         --success-foreground: 0 0% 100%;
-        --success-soft: 148.2 41.5% 92%;
         --warning: 34.3 100% 30.2%;
         --warning-foreground: 0 0% 100%;
         --warning-soft: 38.2 84.6% 92.4%;
@@ -154,21 +179,22 @@ body,
         --border-strong: 216.9 13.7% 81.4%;
         --input: 216.9 13.7% 81.4%;
         --track: 217.5 16% 90.2%;
-        --ring: 224 69.8% 49.4%;
+        --segment: 0 0% 100%;
+        --ring: 220.9 61% 30.2%;
         --radius: 0.5rem;
-        --chart-1: 224 69.8% 49.4%;
-        --chart-2: 152.9 73.9% 27.1%;
+        --chart-1: 220.9 61% 30.2%;
+        --chart-2: 142.6 68% 24.5%;
         --chart-3: 34.3 100% 30.2%;
-        --chart-4: 0 62.6% 46.1%;
-        --chart-5: 224.1 67.5% 77.1%;
+        --chart-4: 356.8 74.5% 40%;
+        --chart-5: 220 36% 70%;
         --sidebar-background: 0 0% 100%;
         --sidebar-foreground: 216 27.3% 10.8%;
-        --sidebar-primary: 224 69.8% 49.4%;
+        --sidebar-primary: 220.9 61% 30.2%;
         --sidebar-primary-foreground: 0 0% 100%;
-        --sidebar-accent: 222 83.3% 95.3%;
-        --sidebar-accent-foreground: 224 69.8% 49.4%;
+        --sidebar-accent: 220 45.5% 93.5%;
+        --sidebar-accent-foreground: 220.9 61% 30.2%;
         --sidebar-border: 217.5 16% 90.2%;
-        --sidebar-ring: 224 69.8% 49.4%;
+        --sidebar-ring: 220.9 61% 30.2%;
     }
 
     .dark {
@@ -179,23 +205,24 @@ body,
         --card-foreground: 217.5 21.1% 92.5%;
         --popover: 218.2 19.3% 11.2%;
         --popover-foreground: 217.5 21.1% 92.5%;
-        --primary: 225.6 100% 76.3%;
-        --primary-foreground: 223.6 47.8% 9%;
-        --primary-soft: 223.8 37.4% 19.4%;
-        --primary-muted: 224.6 34.9% 41.6%;
+        --primary: 220.9 61% 30.2%;
+        --primary-text: var(--foreground);
+        --primary-foreground: 0 0% 100%;
+        --primary-soft: 220.9 45% 22%;
+        --primary-muted: 220 35% 45%;
         --secondary: 218.6 19.4% 14.1%;
         --secondary-foreground: 217.5 21.1% 92.5%;
         --muted: 218.6 19.4% 14.1%;
         --muted-foreground: 215.5 13.1% 67.1%;
-        --faint: 215 9.4% 49.8%;
+        --faint: 215 9.4% 60%;
         --accent: 218.8 20.5% 16.3%;
         --accent-foreground: 217.5 21.1% 92.5%;
         --destructive: 0 100% 77.1%;
         --destructive-foreground: 223.6 47.8% 9%;
         --destructive-soft: 0 33.3% 15.3%;
-        --success: 148.7 54.5% 58.6%;
-        --success-foreground: 223.6 47.8% 9%;
-        --success-soft: 150 32.3% 12.2%;
+        --success: 142.6 68% 24.5%;
+        --success-text: var(--foreground);
+        --success-foreground: 0 0% 100%;
         --warning: 36.2 84.9% 66.3%;
         --warning-foreground: 223.6 47.8% 9%;
         --warning-soft: 38.6 43.8% 12.5%;
@@ -203,20 +230,21 @@ body,
         --border-strong: 218.2 15.9% 27.1%;
         --input: 218.2 15.9% 27.1%;
         --track: 218.8 16.8% 19.8%;
-        --ring: 225.6 100% 76.3%;
+        --segment: 225 6% 26%;
+        --ring: 217.5 21.1% 92.5%;
         --chart-1: 225.6 100% 76.3%;
         --chart-2: 148.7 54.5% 58.6%;
         --chart-3: 36.2 84.9% 66.3%;
         --chart-4: 0 100% 77.1%;
-        --chart-5: 224.6 34.9% 41.6%;
+        --chart-5: 220 35% 45%;
         --sidebar-background: 218.2 19.3% 11.2%;
         --sidebar-foreground: 217.5 21.1% 92.5%;
-        --sidebar-primary: 225.6 100% 76.3%;
-        --sidebar-primary-foreground: 223.6 47.8% 9%;
-        --sidebar-accent: 223.8 37.4% 19.4%;
-        --sidebar-accent-foreground: 225.6 100% 76.3%;
+        --sidebar-primary: 220.9 61% 30.2%;
+        --sidebar-primary-foreground: 0 0% 100%;
+        --sidebar-accent: 220.9 45% 22%;
+        --sidebar-accent-foreground: 217.5 21.1% 92.5%;
         --sidebar-border: 218.8 17.5% 19%;
-        --sidebar-ring: 225.6 100% 76.3%;
+        --sidebar-ring: 217.5 21.1% 92.5%;
     }
 }
 
@@ -234,6 +262,9 @@ body,
     }
     ::selection {
         background-color: hsl(var(--primary) / 0.3);
+    }
+    .dark ::selection {
+        background-color: hsl(var(--primary));
     }
     html {
         scrollbar-color: hsl(var(--border-strong)) transparent;

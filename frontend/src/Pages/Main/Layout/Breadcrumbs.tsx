@@ -23,17 +23,22 @@ const CrumbIcon = ({ eventId }: { eventId?: string }) =>
 
 /** The last crumb is the page heading; earlier ones link back up */
 const Breadcrumbs = ({ crumbs }: BreadcrumbsProps) => (
-    <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1">
+    <nav
+        aria-label="Breadcrumb"
+        className="flex max-w-[75%] shrink-0 items-center gap-1 overflow-hidden"
+    >
         {crumbs.map((crumb, index) => {
             const isLast = index === crumbs.length - 1;
             if (isLast)
                 return (
                     <h1
                         key={index}
-                        className="flex shrink-0 items-center gap-2 whitespace-nowrap text-[15px] font-semibold"
+                        className="flex min-w-0 items-center gap-2 text-[15px] font-semibold"
                     >
                         <CrumbIcon eventId={crumb.eventId} />
-                        {crumb.label}
+                        <span className="truncate" title={crumb.label}>
+                            {crumb.label}
+                        </span>
                     </h1>
                 );
             return (

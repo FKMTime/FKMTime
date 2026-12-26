@@ -124,7 +124,7 @@ const GroupPicker = ({
                             label: (
                                 <>
                                     {liveGroupIds.includes(groupId) && (
-                                        <StatusDot tone="primary" />
+                                        <StatusDot tone="live" />
                                     )}
                                     Group {groupNumber(groupId)}
                                 </>

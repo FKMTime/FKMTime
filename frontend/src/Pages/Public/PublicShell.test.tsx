@@ -63,6 +63,11 @@ describe("PublicSidebar", () => {
         expect(roundLinks[1].getAttribute("aria-current")).toBe("page");
         expect(
             screen
+                .getAllByRole("link")
+                .filter((link) => link.classList.contains("bg-primary"))
+        ).toEqual([roundLinks[1]]);
+        expect(
+            screen
                 .getByRole("link", { name: "Staff sign in" })
                 .getAttribute("href")
         ).toBe("/auth/login");

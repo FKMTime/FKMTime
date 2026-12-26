@@ -59,7 +59,7 @@ const realTimeText = (real: string) =>
     real.startsWith("Started") ? real : `Real ${real}`;
 
 const NowBadge = () => (
-    <StatusBadge tone="primary" withDot>
+    <StatusBadge tone="live" withDot>
         Now
     </StatusBadge>
 );

@@ -9,7 +9,7 @@ import { StationPhase } from "@/lib/liveSolving";
 import { cn, getInitials, shortName } from "@/lib/utils";
 
 import RecordBadge from "./RecordBadge";
-import { STATUS_TEXT } from "./status";
+import { RUNNING_TIME, STATUS_TEXT } from "./status";
 import { StatusLabel } from "./StatusBadge";
 
 interface StationCardProps {
@@ -156,7 +156,7 @@ const StationCard = ({
                                         : phase === "finished"
                                           ? "text-foreground"
                                           : phase === "solving"
-                                            ? STATUS_TEXT.success
+                                            ? cn(RUNNING_TIME, "px-1.5")
                                             : STATUS_TEXT.warning
                                 )}
                             >
@@ -215,7 +215,7 @@ const StationCard = ({
                                             ? "bg-destructive"
                                             : cumulative.fraction < 0.25
                                               ? "bg-warning"
-                                              : "bg-primary"
+                                              : "bg-primary-text"
                                     )}
                                     style={{
                                         transform: `scaleX(${Math.max(0, Math.min(1, cumulative.fraction))})`,

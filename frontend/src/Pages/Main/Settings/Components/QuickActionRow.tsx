@@ -61,7 +61,7 @@ const QuickActionRow = ({
                 "whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold",
                 quickAction.giveExtra
                     ? "bg-primary-soft text-primary"
-                    : "bg-success-soft text-success"
+                    : "bg-secondary text-foreground"
             )}
         >
             {quickAction.giveExtra ? "Gives extra" : "Resolves, no extra"}

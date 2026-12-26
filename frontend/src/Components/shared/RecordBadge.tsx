@@ -2,8 +2,8 @@ import { RecordTag, recordTagLevel } from "@/lib/liveRecords";
 import { cn } from "@/lib/utils";
 
 const SOLID = {
-    world: "bg-destructive text-destructive-foreground",
-    continental: "bg-warning text-warning-foreground",
+    world: "bg-brand-red text-white",
+    continental: "bg-brand-yellow text-black",
     national: "bg-success text-success-foreground",
     personal: "bg-primary text-primary-foreground",
 };
@@ -22,7 +22,7 @@ interface RecordBadgeProps {
     className?: string;
 }
 
-/** WR, ER, NR…, coloured like WCA Live, and PR in the panel's blue (SPEC-017) */
+/** WR, ER, NR…, coloured like WCA Live, and PR in the shared navy (SPEC-017) */
 const RecordBadge = ({ tag, pace = false, className }: RecordBadgeProps) => {
     const level = recordTagLevel(tag);
     return (

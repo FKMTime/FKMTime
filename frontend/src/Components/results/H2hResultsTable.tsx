@@ -46,14 +46,14 @@ const H2hResultsTable = ({ entrants }: { entrants: PublicH2hEntrant[] }) => {
                                 key={entrant.id}
                                 className={cn(
                                     "border-t",
-                                    isPodium(entrant) && "bg-success-soft"
+                                    isPodium(entrant) && "bg-primary-soft"
                                 )}
                             >
                                 <td
                                     className={cn(
                                         "py-2.5 pl-5 pr-2",
                                         isPodium(entrant)
-                                            ? "font-bold text-success"
+                                            ? "font-bold text-primary"
                                             : "text-muted-foreground"
                                     )}
                                 >
@@ -93,14 +93,14 @@ const H2hResultsTable = ({ entrants }: { entrants: PublicH2hEntrant[] }) => {
                         key={entrant.id}
                         className={cn(
                             "flex items-center gap-3 px-4 py-2.5",
-                            isPodium(entrant) && "bg-success-soft"
+                            isPodium(entrant) && "bg-primary-soft"
                         )}
                     >
                         <span
                             className={cn(
                                 "w-6 text-sm",
                                 isPodium(entrant)
-                                    ? "font-bold text-success"
+                                    ? "font-bold text-primary"
                                     : "text-faint"
                             )}
                         >

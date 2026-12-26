@@ -101,7 +101,7 @@ const ScramblingDeviceHome = () => {
                                 className={cn(
                                     "text-[13px]",
                                     isRunningHere
-                                        ? "text-primary"
+                                        ? "text-success"
                                         : "text-muted-foreground"
                                 )}
                             >
@@ -123,7 +123,7 @@ const ScramblingDeviceHome = () => {
                                         <>
                                             Round {r.id.split("-r")[1]}
                                             {liveRoundIds.includes(r.id) && (
-                                                <StatusDot tone="primary" />
+                                                <StatusDot tone="live" />
                                             )}
                                         </>
                                     ),

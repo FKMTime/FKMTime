@@ -14,7 +14,7 @@ const COLORS = {
     muted: "#6b7280",
     grid: "#e5e7eb",
     zero: "#9ca3af",
-    line: "hsl(224, 70%, 49%)",
+    line: "#1e3c7c",
 };
 const FONT = "Public Sans, Helvetica Neue, Arial, sans-serif";
 

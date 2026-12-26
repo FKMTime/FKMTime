@@ -89,7 +89,7 @@ const EventChips = ({
                             />
                         )}
                         {event.label}
-                        {event.live && <StatusDot tone="primary" />}
+                        {event.live && <StatusDot tone="live" />}
                     </button>
                 );
             })}
@@ -135,7 +135,7 @@ const EventSelect = ({
                             />
                         )}
                         {event.name}
-                        {event.live && <StatusDot tone="primary" />}
+                        {event.live && <StatusDot tone="live" />}
                     </span>
                 </SelectItem>
             ))}

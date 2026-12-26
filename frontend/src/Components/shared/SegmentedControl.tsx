@@ -64,8 +64,8 @@ const SegmentedControl = <T extends string>({
                             fullWidth && "flex-1",
                             isSelected
                                 ? variant === "choice"
-                                    ? "bg-primary text-primary-foreground shadow-segment"
-                                    : "bg-card text-foreground shadow-segment"
+                                    ? "bg-primary text-primary-foreground shadow-segment [&_[data-status-dot]]:bg-current"
+                                    : "bg-segment text-foreground shadow-segment"
                                 : "text-muted-foreground hover:text-foreground"
                         )}
                     >

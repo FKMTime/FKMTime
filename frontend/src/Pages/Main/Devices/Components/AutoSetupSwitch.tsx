@@ -104,7 +104,7 @@ export const AutoSetupSwitch = ({
             className={cn(
                 "relative overflow-hidden max-md:flex-1",
                 isOn &&
-                    "border-primary bg-primary/15 text-primary shadow-[0_0_0_3px] shadow-primary/15 hover:bg-primary/25 hover:text-primary"
+                    "border-primary bg-primary-soft text-primary shadow-[0_0_0_3px] shadow-primary/15 hover:bg-primary-soft/80 hover:text-primary"
             )}
             role="switch"
             aria-checked={isOn}
@@ -115,8 +115,8 @@ export const AutoSetupSwitch = ({
                 <StatusDot tone="warning" className="size-2.5" />
             ) : isOn ? (
                 <span aria-hidden className="relative flex size-2.5">
-                    <span className="absolute inline-flex size-full animate-ping rounded-full bg-primary opacity-75" />
-                    <span className="relative inline-flex size-2.5 rounded-full bg-primary" />
+                    <span className="absolute inline-flex size-full animate-ping rounded-full bg-primary-text opacity-75" />
+                    <span className="relative inline-flex size-2.5 rounded-full bg-primary-text" />
                 </span>
             ) : (
                 <WandSparkles />
@@ -133,7 +133,7 @@ export const AutoSetupSwitch = ({
             {isOn && (
                 <span
                     aria-hidden
-                    className="absolute inset-x-0 bottom-0 h-[3px] origin-left bg-primary transition-transform duration-1000 ease-linear"
+                    className="absolute inset-x-0 bottom-0 h-[3px] origin-left bg-primary-text transition-transform duration-1000 ease-linear"
                     style={{ transform: `scaleX(${remainingShare})` }}
                 />
             )}

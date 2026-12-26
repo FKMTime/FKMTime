@@ -25,7 +25,7 @@ import {
 import { LIVE_MAX_AGE } from "@/lib/queryCache";
 
 const STATE_BADGE = {
-    active: { tone: "primary", label: "Active" },
+    active: { tone: "live", label: "Active" },
     waiting: { tone: "neutral", label: "Starts with the group" },
     ended: { tone: "neutral", label: "Ended" },
 } as const;

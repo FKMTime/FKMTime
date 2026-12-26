@@ -35,7 +35,7 @@ const STATES: Record<string, { label: string; tone: StatusTone }> = {
     pending: { label: "Not open yet", tone: "neutral" },
     blocked: { label: "Too few competitors", tone: "warning" },
     ready: { label: "Ready to open", tone: "neutral" },
-    open: { label: "Open", tone: "primary" },
+    open: { label: "Open", tone: "live" },
     locked: { label: "Done", tone: "success" },
 };
 

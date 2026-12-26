@@ -107,7 +107,7 @@ const ScheduleTimeline = ({
                         className={cn(
                             "flex h-12 shrink-0 flex-col items-start justify-center gap-0.5 whitespace-nowrap rounded-[9px] px-3 text-left transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring/40",
                             isSelected
-                                ? "bg-card text-foreground shadow-segment"
+                                ? "bg-segment text-foreground shadow-segment"
                                 : "text-muted-foreground hover:bg-accent"
                         )}
                     >
@@ -127,10 +127,10 @@ const ScheduleTimeline = ({
                         <span
                             className={cn(
                                 "flex items-center gap-1 text-[11px] font-semibold",
-                                isLive ? "text-primary" : "text-faint"
+                                isLive ? "text-success" : "text-faint"
                             )}
                         >
-                            {isLive && <StatusDot tone="primary" />}
+                            {isLive && <StatusDot tone="live" />}
                             {isLive
                                 ? "Live"
                                 : round.startTime

@@ -73,8 +73,8 @@ describe("PublicResultsBoard", () => {
             "3C",
             "4D",
         ]);
-        expect(rows[2].className).toContain("bg-success-soft");
-        expect(rows[3].className).not.toContain("bg-success-soft");
+        expect(rows[2].className).toContain("bg-primary-soft");
+        expect(rows[3].className).not.toContain("bg-primary-soft");
     });
 
     it("shows whether the round is in progress", () => {

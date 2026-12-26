@@ -141,7 +141,7 @@ const ResultCheckCard = ({
                         variant={
                             unfinished?.reason === "groupRunning"
                                 ? "outline"
-                                : "success"
+                                : "default"
                         }
                         className="h-11 flex-1 rounded-chip text-[15px] md:h-11 [&_svg]:size-5"
                         onClick={onConfirm}

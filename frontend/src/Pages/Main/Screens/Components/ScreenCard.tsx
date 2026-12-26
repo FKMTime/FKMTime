@@ -114,7 +114,7 @@ const ScreenCard = ({
                     </p>
                     <div className="flex flex-wrap items-center gap-2 pt-1">
                         <StatusBadge
-                            tone={screen.online ? "success" : "neutral"}
+                            tone={screen.online ? "live" : "neutral"}
                             withDot
                         >
                             {screen.online ? "Online" : "Offline"}

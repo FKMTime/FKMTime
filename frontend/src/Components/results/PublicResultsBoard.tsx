@@ -152,7 +152,7 @@ const PublicResultsBoard = ({
                                         <>
                                             Round {r.id.split("-r")[1]}
                                             {liveRoundIds.includes(r.id) && (
-                                                <StatusDot tone="primary" />
+                                                <StatusDot tone="live" />
                                             )}
                                         </>
                                     ),
@@ -224,14 +224,14 @@ const PublicResultsBoard = ({
                                                     className={cn(
                                                         "border-t",
                                                         isPodium &&
-                                                            "bg-success-soft"
+                                                            "bg-primary-soft"
                                                     )}
                                                 >
                                                     <td
                                                         className={cn(
                                                             "py-2.5 pl-5 pr-2",
                                                             isPodium
-                                                                ? "font-bold text-success"
+                                                                ? "font-bold text-primary"
                                                                 : "text-muted-foreground"
                                                         )}
                                                     >
@@ -306,14 +306,14 @@ const PublicResultsBoard = ({
                                             key={row.result.id}
                                             className={cn(
                                                 "flex items-center gap-3 px-4 py-2.5",
-                                                isPodium && "bg-success-soft"
+                                                isPodium && "bg-primary-soft"
                                             )}
                                         >
                                             <span
                                                 className={cn(
                                                     "w-6 text-sm",
                                                     isPodium
-                                                        ? "font-bold text-success"
+                                                        ? "font-bold text-primary"
                                                         : "text-faint"
                                                 )}
                                             >

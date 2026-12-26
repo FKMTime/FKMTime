@@ -11,7 +11,7 @@ const DOTS: Record<
     { tone: StatusTone; label: string }
 > = {
     notOpen: { tone: "neutral", label: "not open yet" },
-    open: { tone: "primary", label: "open" },
+    open: { tone: "live", label: "open" },
     done: { tone: "success", label: "done" },
     attention: { tone: "warning", label: "needs attention" },
 };
@@ -66,7 +66,7 @@ export const AdvancingBadge = ({
     view?: IntegratedLiveResultView;
 }) => {
     if (view?.advancing === "advances") {
-        return <StatusBadge tone="success">Advances</StatusBadge>;
+        return <StatusBadge tone="live">Advances</StatusBadge>;
     }
     if (view?.advancing === "mayAdvance") {
         return (

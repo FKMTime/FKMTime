@@ -11,7 +11,7 @@ const alertVariants = cva(
                 default: "bg-primary-soft text-foreground [&>svg]:text-primary",
                 destructive:
                     "bg-destructive-soft text-destructive [&>svg]:text-destructive",
-                success: "bg-success-soft text-success [&>svg]:text-success",
+                success: "bg-secondary text-foreground [&>svg]:text-success",
                 warning: "bg-warning-soft text-warning [&>svg]:text-warning",
             },
         },

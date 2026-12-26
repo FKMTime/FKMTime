@@ -161,7 +161,7 @@ const AttemptEditHistoryModal = ({
                     return (
                         <div key={entry.id} className="flex gap-3">
                             <div className="flex flex-col items-center">
-                                <div className="w-2.5 h-2.5 rounded-full bg-primary mt-1 shrink-0" />
+                                <div className="w-2.5 h-2.5 rounded-full bg-primary-text mt-1 shrink-0" />
                                 {i < log.length - 1 && (
                                     <div className="w-px flex-1 bg-border mt-1" />
                                 )}

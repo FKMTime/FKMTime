@@ -41,7 +41,7 @@ const DelegateAccessBanner = ({ grants }: DelegateAccessBannerProps) => {
         <div
             role="status"
             aria-label="Delegate access"
-            className="flex items-start gap-2 border-b border-primary/30 bg-primary/10 px-4 py-2 text-sm md:px-8"
+            className="flex items-start gap-2 border-b border-primary-muted bg-primary-soft px-4 py-2 text-sm md:px-8"
         >
             <ShieldCheck className="mt-0.5 size-4 shrink-0 text-primary" />
             <div className="flex flex-col gap-0.5">

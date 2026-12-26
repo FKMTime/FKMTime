@@ -71,10 +71,10 @@ const COLUMNS: {
     },
 ];
 
-/** success from 90%, warning from 70%, below that destructive */
+/** primary from 90%, warning from 70%, below that destructive */
 const attendanceTone = (percentage: number) =>
     percentage >= 90
-        ? "bg-success"
+        ? "bg-primary-text"
         : percentage >= 70
           ? "bg-warning"
           : "bg-destructive";

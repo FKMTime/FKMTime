@@ -45,7 +45,7 @@ const batteryTone = (percentage?: number) => {
     if (percentage < 20)
         return { text: "text-destructive", bar: "bg-destructive" };
     if (percentage < 50) return { text: "", bar: "bg-warning" };
-    return { text: "", bar: "bg-success" };
+    return { text: "", bar: "bg-primary-text" };
 };
 
 /** A device as a table row or a card, with edit and delete actions */

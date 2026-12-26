@@ -2,6 +2,7 @@ import { WifiOff } from "lucide-react";
 import { useMemo } from "react";
 
 import RecordBadge from "@/Components/shared/RecordBadge";
+import { RUNNING_TIME } from "@/Components/shared/status";
 import { StatusLabel } from "@/Components/shared/StatusBadge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/Components/ui/avatar";
 import useStationTimer from "@/hooks/useStationTimer";
@@ -199,7 +200,10 @@ const TvStationCard = ({ station, width, height, recordFor }: CardProps) => {
                                     penalty?.isDnf
                                         ? "text-destructive"
                                         : phase === "solving"
-                                          ? "text-success"
+                                          ? cn(
+                                                RUNNING_TIME,
+                                                "px-[2cqh] py-[1cqh]"
+                                            )
                                           : phase === "inspection"
                                             ? "text-warning"
                                             : "text-foreground"
@@ -384,7 +388,7 @@ const CumulativeLine = ({ left, limit }: { left: number; limit: number }) => {
                             ? "bg-destructive"
                             : isLow
                               ? "bg-warning"
-                              : "bg-primary"
+                              : "bg-primary-text"
                     )}
                     style={{
                         transform: `scaleX(${Math.max(0, left / limit)})`,

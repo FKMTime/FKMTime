@@ -30,7 +30,7 @@ interface SidebarBadge {
 const SIDEBAR_GROUPS: NavGroup[] = ["Competition day", "Admin", "Development"];
 
 /**
- * 240px sidebar from lg up; between md and lg it collapses to icons with
+ * Labelled sidebar from lg up; between md and lg it collapses to icons with
  * tooltips. Hidden below md, where the mobile shell takes over.
  */
 const DesktopSidebar = ({
@@ -52,10 +52,10 @@ const DesktopSidebar = ({
         },
     };
     return (
-        <aside className="sticky top-0 hidden h-dvh w-16 shrink-0 flex-col border-r bg-card md:flex lg:w-60">
-            <div className="flex min-h-16 shrink-0 items-center justify-center border-b px-3 lg:px-4 lg:py-4">
+        <aside className="sticky top-0 hidden h-dvh w-16 shrink-0 flex-col border-r bg-background md:flex lg:w-51">
+            <div className="flex h-16 shrink-0 items-center justify-center border-b lg:justify-start lg:pl-5.5">
                 <FKMTimeLogo variant="mark" className="h-10 lg:hidden" />
-                <FKMTimeLogo className="hidden h-auto w-44 lg:block" />
+                <FKMTimeLogo className="hidden h-10 lg:block" />
             </div>
             <TooltipProvider delayDuration={200}>
                 <nav className="flex flex-1 flex-col gap-5 overflow-y-auto px-2.5 py-4 lg:px-3">
@@ -65,8 +65,8 @@ const DesktopSidebar = ({
                         );
                         if (groupItems.length === 0) return null;
                         return (
-                            <div key={group} className="flex flex-col gap-0.5">
-                                <span className="hidden px-2.5 pb-1.5 text-xs font-medium text-faint lg:block">
+                            <div key={group} className="flex flex-col gap-0.75">
+                                <span className="hidden px-2.5 pb-1.5 text-2xs font-semibold uppercase text-faint lg:block">
                                     {group}
                                 </span>
                                 {index > 0 && (
@@ -106,20 +106,20 @@ const SidebarLink = ({ item, isActive, badge }: SidebarLinkProps) => {
                     {...navPrefetchHandlers(item)}
                     aria-current={isActive ? "page" : undefined}
                     className={cn(
-                        "relative flex h-10 items-center justify-center gap-3 rounded-lg px-2.5 text-sm font-medium transition-colors lg:justify-start",
+                        "relative flex h-10 items-center justify-center gap-3 rounded-lg px-2.5 text-sm font-medium transition-colors lg:h-9 lg:justify-start",
                         isActive
-                            ? "bg-primary-soft text-primary"
-                            : "text-foreground hover:bg-accent"
+                            ? "bg-primary font-semibold text-primary-foreground"
+                            : "text-muted-foreground hover:bg-accent hover:text-foreground"
                     )}
                 >
                     <Icon
                         className={cn(
-                            "size-5 shrink-0",
-                            isActive && "fill-primary/20"
+                            "size-5 shrink-0 lg:size-4.5",
+                            isActive && "fill-current/20"
                         )}
                         strokeWidth={isActive ? 2.25 : 2}
                     />
-                    <span className="hidden flex-1 truncate lg:block">
+                    <span className="flex-1 truncate max-lg:sr-only">
                         {item.label}
                     </span>
                     {badge && count > 0 && (
@@ -139,7 +139,7 @@ const SidebarLink = ({ item, isActive, badge }: SidebarLinkProps) => {
                                     "absolute right-2 top-1.5 size-2 rounded-full lg:hidden",
                                     badge.tone === "destructive"
                                         ? "bg-destructive"
-                                        : "bg-primary"
+                                        : "bg-primary-text"
                                 )}
                                 aria-label={`${count} ${badge.label}`}
                             />

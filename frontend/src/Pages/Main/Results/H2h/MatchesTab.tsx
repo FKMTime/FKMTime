@@ -70,12 +70,12 @@ const ENDED_TEXT = { WALKOVER: "Walkover", RETIRED: "Retired" } as const;
 
 const STATUS_VARIANT: Record<
     H2hMatchStatus,
-    "default" | "success" | "secondary" | "warning"
+    "default" | "success" | "secondary" | "outline"
 > = {
     WAITING: "secondary",
     READY: "default",
-    IN_PROGRESS: "warning",
-    FINISHED: "success",
+    IN_PROGRESS: "success",
+    FINISHED: "outline",
 };
 
 interface Competitor {

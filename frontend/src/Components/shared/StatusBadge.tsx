@@ -26,7 +26,12 @@ export const StatusBadge = ({
             className
         )}
     >
-        {withDot && <StatusDot tone={tone} />}
+        {withDot && (
+            <StatusDot
+                tone={tone}
+                className={tone === "live" ? "bg-current" : undefined}
+            />
+        )}
         {children}
     </span>
 );
@@ -39,6 +44,7 @@ interface StatusDotProps {
 export const StatusDot = ({ tone, className }: StatusDotProps) => (
     <span
         aria-hidden
+        data-status-dot
         className={cn(
             "inline-block size-1.5 shrink-0 rounded-full",
             STATUS_DOT[tone],

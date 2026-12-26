@@ -42,6 +42,9 @@ const PublicSidebar = ({
                     ({ id, label, icon: Icon, to }) => {
                         const isActive = id === activeId;
                         const rounds = id === "results" ? liveRoundIds : [];
+                        // Its round below is the current page then
+                        const isRoundListed =
+                            isActive && !!roundId && rounds.includes(roundId);
                         return (
                             <div key={id} className="flex flex-col gap-0.5">
                                 <Link
@@ -53,15 +56,18 @@ const PublicSidebar = ({
                                     }
                                     className={cn(
                                         "flex h-[38px] items-center gap-2.5 rounded-lg px-2.5 text-sm transition-colors",
-                                        isActive
-                                            ? "bg-primary-soft font-semibold text-primary"
-                                            : "font-medium text-foreground hover:bg-accent"
+                                        isActive && !isRoundListed
+                                            ? "bg-primary font-semibold text-primary-foreground"
+                                            : "text-foreground hover:bg-accent",
+                                        isRoundListed
+                                            ? "font-semibold"
+                                            : !isActive && "font-medium"
                                     )}
                                 >
                                     <Icon
                                         className={cn(
                                             "size-5 shrink-0",
-                                            isActive && "fill-primary/20"
+                                            isActive && "fill-current/20"
                                         )}
                                         strokeWidth={isActive ? 2.25 : 2}
                                     />
@@ -85,7 +91,7 @@ const PublicSidebar = ({
                                                     className={cn(
                                                         "flex h-[34px] items-center gap-2 rounded-lg px-2.5 text-[13px] transition-colors",
                                                         isRoundActive
-                                                            ? "bg-primary-soft font-semibold text-primary"
+                                                            ? "bg-primary font-semibold text-primary-foreground"
                                                             : "font-medium text-foreground hover:bg-accent"
                                                     )}
                                                 >
