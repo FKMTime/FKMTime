@@ -147,6 +147,22 @@ export const formatTimeRange = (
     return `${format.format(new Date(startTime))}–${format.format(new Date(endTime))}`;
 };
 
+/** "10:30" in the venue's timezone, or "Sun 10:30" when it isn't today */
+export const formatStartTime = (
+    startTime: string,
+    timezone?: string,
+    now = new Date()
+) => {
+    const day = new Intl.DateTimeFormat("en-CA", { timeZone: timezone });
+    const start = new Date(startTime);
+    return new Intl.DateTimeFormat("en-GB", {
+        ...(day.format(start) !== day.format(now) && { weekday: "short" }),
+        hour: "2-digit",
+        minute: "2-digit",
+        timeZone: timezone,
+    }).format(start);
+};
+
 /** "45 min", "1 h", "1 h 5 min" */
 const formatMinutes = (minutes: number) => {
     if (minutes < 60) return `${minutes} min`;

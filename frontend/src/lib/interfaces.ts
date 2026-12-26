@@ -267,6 +267,8 @@ export interface Room {
     id: string;
     name: string;
     currentGroupIds: string[];
+    /** Every group the room has started, running or not */
+    startedGroupIds?: string[];
     color: string;
 }
 

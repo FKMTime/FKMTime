@@ -17,6 +17,7 @@ import { activityCodeToName } from "@/lib/activities";
 import { competitionAtom } from "@/lib/atoms";
 import {
     getAutoSelectedGroup,
+    getGroupPhase,
     getStaffActivitiesByPersonId,
     groupAttendanceQuery,
     groupDay,
@@ -145,7 +146,12 @@ const Attendance = () => {
 
     const handleMarkAbsent = async (id: string) => {
         const activity = attendance.find((a) => a.id === id);
-        if (activity && !activity.isAssigned) {
+        // Someone expected but not here yet is removed without asking
+        if (
+            activity &&
+            !activity.isAssigned &&
+            activity.status !== StaffActivityStatus.ABSENT
+        ) {
             const confirmed = await confirm({
                 title: `Mark ${activity.person.name} as absent?`,
                 description:
@@ -236,6 +242,10 @@ const Attendance = () => {
                                 icon={icon}
                                 attendance={attendance}
                                 groupId={selectedGroup}
+                                phase={
+                                    roomsData &&
+                                    getGroupPhase(selectedGroup, roomsData)
+                                }
                                 showStations={
                                     role === "JUDGE" && hasAssignedRunners
                                 }

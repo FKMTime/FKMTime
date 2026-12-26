@@ -1,8 +1,9 @@
-import { render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Gavel, Users } from "lucide-react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { GroupPhase } from "@/lib/attendance";
 import { StaffActivity, StaffActivityStatus } from "@/lib/interfaces";
 import { isOrganizerOrDelegate } from "@/lib/permissions";
 
@@ -19,6 +20,11 @@ vi.mock("./AbsentCompetitors/ChangeCompetingGroupModal", () => ({
 }));
 vi.mock("@/Pages/Main/Persons/Components/IssueWarningModal", () => ({
     default: () => null,
+}));
+vi.mock("./FindReplacementModal", () => ({
+    default: ({ coverFor }: { coverFor?: StaffActivity }) => (
+        <p>Find someone for {coverFor?.person.name ?? "nobody"}</p>
+    ),
 }));
 vi.mock("./ReplacedModal", () => ({
     default: ({
@@ -306,6 +312,118 @@ describe("RoleCard", () => {
             await screen.findByRole("menuitem", { name: "Didn't leave early" })
         );
         expect(props.onSetLeftEarly).toHaveBeenCalledWith("c", false);
+    });
+
+    describe("finding a replacement", () => {
+        const absent = (id: string, extra: Partial<StaffActivity> = {}) =>
+            activity(id, "SCRAMBLER", StaffActivityStatus.ABSENT, extra);
+        const renderCard = (
+            attendance: StaffActivity[],
+            phase?: GroupPhase,
+            {
+                role = "SCRAMBLER",
+                groupId = "333-r1-g1",
+            }: { role?: "SCRAMBLER" | "RUNNER"; groupId?: string } = {}
+        ) => {
+            const props = handlers();
+            render(
+                <RoleCard
+                    role={role}
+                    title="Scramblers"
+                    icon={Gavel}
+                    attendance={attendance}
+                    groupId={groupId}
+                    phase={phase}
+                    {...props}
+                />
+            );
+            return props;
+        };
+        const button = () =>
+            screen.queryByRole("button", { name: "Find replacements" });
+
+        it("covers whoever isn't coming before anyone else absent", async () => {
+            renderCard([absent("a"), absent("x", { noShow: true })], "running");
+            await userEvent.click(button()!);
+            expect(screen.getByText("Find someone for Person x")).toBeTruthy();
+        });
+
+        it("covers the person whose menu it was opened from", async () => {
+            renderCard([absent("a"), absent("x", { noShow: true })], "running");
+            await userEvent.click(
+                screen.getByRole("button", {
+                    name: "More actions for Person a",
+                })
+            );
+            await userEvent.click(
+                await screen.findByRole("menuitem", {
+                    name: "Find a replacement…",
+                })
+            );
+            expect(screen.getByText("Find someone for Person a")).toBeTruthy();
+        });
+
+        it("waits for someone not coming before the group starts", () => {
+            renderCard([absent("a")], "ahead");
+            expect(button()).toBeNull();
+        });
+
+        it("offers nothing once everyone absent is covered", () => {
+            renderCard(
+                [
+                    absent("a", { replacedById: "p-z" }),
+                    absent("z", { isAssigned: false }),
+                ],
+                "running"
+            );
+            expect(button()).toBeNull();
+            expect(screen.getByText("Covering for Person a")).toBeTruthy();
+        });
+
+        it("offers nothing for a group that is over, or before rooms load", () => {
+            renderCard([absent("a", { noShow: true })], "over");
+            renderCard([absent("a", { noShow: true })]);
+            expect(button()).toBeNull();
+        });
+
+        it("fills an empty card, but not with scramblers in Fewest Moves", async () => {
+            renderCard([], "running");
+            await userEvent.click(button()!);
+            expect(screen.getByText("Find someone for nobody")).toBeTruthy();
+            cleanup();
+            renderCard([], "running", { groupId: "333fm-r1-g1" });
+            expect(button()).toBeNull();
+        });
+
+        it("isn't offered for runners", () => {
+            renderCard(
+                [activity("a", "RUNNER", StaffActivityStatus.ABSENT)],
+                "running",
+                { role: "RUNNER" }
+            );
+            expect(button()).toBeNull();
+        });
+
+        it("lets someone expected be removed from the group", async () => {
+            const props = renderCard(
+                [absent("z", { isAssigned: false })],
+                "ahead"
+            );
+            expect(screen.getByText("Unassigned")).toBeTruthy();
+            await userEvent.click(
+                screen.getByRole("button", {
+                    name: "More actions for Person z",
+                })
+            );
+            const items = await screen.findAllByRole("menuitem");
+            expect(items.map((item) => item.textContent)).toEqual([
+                "Mark late",
+                "Comment",
+                "Remove from group",
+            ]);
+            await userEvent.click(items[2]);
+            expect(props.onMarkAbsent).toHaveBeenCalledWith("z");
+        });
     });
 
     it("lets absent competitors change group instead of being marked present", async () => {

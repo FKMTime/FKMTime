@@ -1,6 +1,6 @@
 # SPEC-024: Finding a replacement judge or scrambler
 
-- **Status:** Draft
+- **Status:** Implemented
 - **Created:** 2026-12-26
 - **Related:** [mockup](mockups/find-replacements/index.html), SPEC-004
   (attendance tags, "Replaced…"), SPEC-016 (stage leads for one room), SPEC-022

@@ -8,6 +8,7 @@ import {
     findGroupSchedule,
     formatCompetitionDay,
     formatRealTime,
+    formatStartTime,
     formatTimeRange,
     getCompetitionDays,
     getDefaultCompetitionDay,
@@ -588,6 +589,19 @@ describe("getNextActivityInRoom", () => {
         expect(
             getNextActivityInRoom(wcif, "Main room", "2026-04-18T12:00:00Z")
         ).toBeUndefined();
+    });
+});
+
+describe("formatStartTime", () => {
+    const now = new Date("2030-05-04T08:00:00Z");
+
+    it("gives the venue's time, with the day when it isn't today", () => {
+        expect(
+            formatStartTime("2030-05-04T09:00:00Z", "Europe/Warsaw", now)
+        ).toBe("11:00");
+        expect(
+            formatStartTime("2030-05-05T09:00:00Z", "Europe/Warsaw", now)
+        ).toMatch(/^Sun,? 11:00$/);
     });
 });
 

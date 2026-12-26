@@ -221,6 +221,94 @@ test.describe("attendance for a group", () => {
         await expect(row).toHaveCount(0);
     });
 
+    test("finds a replacement for an absent scrambler", async ({
+        page,
+        api,
+    }) => {
+        const groupId = "333-r1-g1";
+        await setCurrentGroups(api, { "Main Hall": [groupId] });
+        await page.goto(`/attendance/${groupId}`);
+        const card = roleCard(page, "Scramblers");
+        await card.getByRole("button", { name: "Find replacements" }).click();
+        const dialog = page.getByRole("dialog", { name: "Find a scrambler" });
+        await expect(dialog).toContainText("running now");
+        const add = dialog
+            .getByRole("button", { name: /^Add .+ as scrambler$/ })
+            .first();
+        const name = (await add.getAttribute("aria-label"))!.slice(
+            "Add ".length,
+            -" as scrambler".length
+        );
+        await add.click();
+        await expect(dialog).toBeHidden();
+
+        const covered = roleCard(page, "Scramblers")
+            .getByRole("listitem")
+            .filter({ hasText: `Covered by ${name}` });
+        await expect(covered).toBeVisible();
+        const rows = await groupAttendance(api, groupId);
+        const helper = rows.find(
+            (a) => a.role === "SCRAMBLER" && a.person.name === name
+        );
+        expect(helper?.status).toBe("PRESENT");
+        const absent = rows.find((a) => a.replacedById === helper?.personId);
+        await expect(covered).toContainText(absent!.person.name);
+        await expect(
+            toast(page, `${name} is covering for ${absent!.person.name}`)
+        ).toBeVisible();
+    });
+
+    test("arranges a replacement for a group still ahead, and takes it back", async ({
+        page,
+        api,
+    }) => {
+        const groupId = "pyram-r1-g1";
+        const judge = (await groupAttendance(api, groupId)).find(
+            (a) => a.role === "JUDGE"
+        )!;
+        await page.goto(`/attendance/${groupId}`);
+        await personRow(page, "Judges", judge.person.name)
+            .getByRole("button", {
+                name: `More actions for ${judge.person.name}`,
+            })
+            .click();
+        await personMenuItem(
+            page,
+            judge.person.name,
+            "Find a replacement…"
+        ).click();
+        const dialog = page.getByRole("dialog", { name: "Find a judge" });
+        const add = dialog
+            .getByRole("button", { name: /^Add .+ as judge$/ })
+            .first();
+        const name = (await add.getAttribute("aria-label"))!.slice(
+            "Add ".length,
+            -" as judge".length
+        );
+        await add.click();
+        await expect(
+            toast(page, `${name} will cover for ${judge.person.name}`)
+        ).toBeVisible();
+
+        // Expected, so still among the absent until they scan in
+        const helperRow = roleCard(page, "Judges")
+            .getByRole("listitem")
+            .filter({ hasText: `Covering for ${judge.person.name}` });
+        await expect(helperRow).toContainText(name);
+        await expect(
+            helperRow.getByRole("button", { name: "Mark present" })
+        ).toBeVisible();
+
+        await helperRow
+            .getByRole("button", { name: `More actions for ${name}` })
+            .click();
+        await personMenuItem(page, name, "Remove from group").click();
+        await expect(helperRow).toHaveCount(0);
+        await expect(
+            roleCard(page, "Judges").getByText(`Covered by ${name}`)
+        ).toHaveCount(0);
+    });
+
     test("saves a comment on an assignment", async ({ page, api }) => {
         const runner = (await groupAttendance(api, "222-r1-g3")).find(
             (a) => a.role === "RUNNER"
