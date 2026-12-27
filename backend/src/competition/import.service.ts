@@ -6,6 +6,7 @@ import { PersonHistoryService } from 'src/person-history/person-history.service'
 import { RecordsService } from 'src/records/records.service';
 import { SocketController } from 'src/socket/socket.controller';
 import { assertWcaCompetitionFound, WcaService } from 'src/wca/wca.service';
+import { WcaCareerService } from 'src/wca-career/wca-career.service';
 import { avatarUrlFromWcif, wcifRoleToAttendanceRole } from 'src/wcif-helpers';
 import { Assignment, Person } from 'wcif-helpers';
 import { getGroupInfoByActivityId } from 'wcif-helpers';
@@ -26,6 +27,7 @@ export class ImportService {
     private readonly recordsService: RecordsService,
     private readonly avatarCacheService: AvatarCacheService,
     private readonly personHistoryService: PersonHistoryService,
+    private readonly wcaCareerService: WcaCareerService,
   ) {}
 
   async importCompetition(wcaId: string, userId: string) {
@@ -198,6 +200,7 @@ export class ImportService {
     // Until the cloud answers, nobody counts as at their first FKMTime
     // competition
     void this.personHistoryService.refreshQuietly();
+    void this.wcaCareerService.refreshQuietly();
     return competition;
   }
 }

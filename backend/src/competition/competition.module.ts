@@ -9,6 +9,7 @@ import { PersonHistoryModule } from 'src/person-history/person-history.module';
 import { PhoneKeyModule } from 'src/phone-key/phone-key.module';
 import { RecordsModule } from 'src/records/records.module';
 import { ResultModule } from 'src/result/result.module';
+import { WcaCareerModule } from 'src/wca-career/wca-career.module';
 
 import { IntegratedLiveController } from '../integrated-live/integratedLive.controller';
 import { IntegratedLiveService } from '../integrated-live/integratedLive.service';
@@ -47,6 +48,7 @@ import { SyncService } from './sync.service';
     DbModule,
     PhoneKeyModule,
     PersonHistoryModule,
+    WcaCareerModule,
     forwardRef(() => SocketModule),
     forwardRef(() => ResultModule),
     forwardRef(() => PersonModule),

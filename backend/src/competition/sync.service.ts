@@ -12,6 +12,7 @@ import { PersonService } from 'src/person/person.service';
 import { PersonHistoryService } from 'src/person-history/person-history.service';
 import { PhoneKeyService } from 'src/phone-key/phone-key.service';
 import { assertWcaCompetitionFound, WcaService } from 'src/wca/wca.service';
+import { WcaCareerService } from 'src/wca-career/wca-career.service';
 import { avatarUrlFromWcif, wcifRoleToAttendanceRole } from 'src/wcif-helpers';
 import { Assignment, Person } from 'wcif-helpers';
 import { getGroupInfoByActivityId } from 'wcif-helpers';
@@ -52,6 +53,7 @@ export class SyncService {
     private readonly avatarCacheService: AvatarCacheService,
     private readonly phoneKeyService: PhoneKeyService,
     private readonly personHistoryService: PersonHistoryService,
+    private readonly wcaCareerService: WcaCareerService,
   ) {}
 
   async updateWcif(wcaId: string, userId: string) {
@@ -372,6 +374,7 @@ export class SyncService {
     void this.phoneKeyService.refreshQuietly();
     // Likewise the earlier FKMTime competitions of people the sync added
     void this.personHistoryService.refreshQuietly();
+    void this.wcaCareerService.refreshQuietly();
   }
 
   /**
