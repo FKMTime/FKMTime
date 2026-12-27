@@ -3,6 +3,7 @@ import {
     createRecordLookup,
     PublicRecords,
     singleToBeat,
+    standingRecords,
 } from "@/lib/liveRecords";
 
 // Invented record values
@@ -120,5 +121,26 @@ describe("personal record tags (SPEC-017)", () => {
         const older = { ...round, personalBest: undefined };
         expect(singleToBeat(older)).toBeNull();
         expect(averageToBeat(older)).toBeNull();
+    });
+});
+
+describe("the records a competitor can set", () => {
+    it("lists the world, continental and national values", () => {
+        expect(standingRecords(data, "333", "PL")).toEqual([
+            { tag: "WR", single: 401, average: null },
+            { tag: "ER", single: 455, average: null },
+            { tag: "NR", single: 588, average: 701 },
+        ]);
+    });
+
+    it("leaves out what isn't known", () => {
+        const none = { single: null, average: null };
+        expect(standingRecords(data, "333", null)).toEqual([
+            { tag: "WR", single: 401, average: null },
+        ]);
+        expect(standingRecords(undefined, "333", "PL")).toEqual([
+            { tag: "WR", ...none },
+            { tag: "NR", ...none },
+        ]);
     });
 });

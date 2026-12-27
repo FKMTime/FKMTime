@@ -25,7 +25,8 @@ export const formattedBest = (attempts: Attempt[]) => {
     return attemptWithPenaltyToString(sorted[0]);
 };
 
-const roundOver10Mins = (value: number) => {
+/** Averages over 10 minutes are rounded to the second */
+export const roundOver10Mins = (value: number) => {
     if (value <= 0) return value;
     if (value <= 10 * 6000) return value;
     return Math.round(value / 100) * 100;
