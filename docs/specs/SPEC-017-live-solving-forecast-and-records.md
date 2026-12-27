@@ -281,7 +281,7 @@ unit tested):
 | Format | Solves entered | Shown |
 |---|---|---|
 | Ao5 | 0–2 | nothing; the line appears with the third solve |
-| Ao5 | 3 | **Projected avg**: mean of the three; one DNF is dropped as the worst, two or more give DNF |
+| Ao5 | 3 | **Projected avg**: median of the three, as on WCA Live; one DNF counts as the slowest, two or more give DNF |
 | Ao5 | 4 | **BPA**: mean of the best three; **WPA**: mean of the worst three (DNF counts as worst) |
 | Ao5 | 5 | **Average**, best and worst in brackets on the strip |
 | Mo3 | 0–1 | nothing |

@@ -1,22 +1,22 @@
 import { DNF_VALUE } from "@/lib/constants";
-import { getForecast } from "@/lib/liveForecast";
+import { getForecast, projectedAverage } from "@/lib/liveForecast";
 
 describe("live solving forecast (SPEC-017)", () => {
     it("has nothing to say before the third solve", () => {
         expect(getForecast("a", [1210, 1030])).toEqual({ kind: "none" });
     });
 
-    it("projects the mean of three solves", () => {
+    it("projects the median of three solves, as WCA Live does", () => {
         expect(getForecast("a", [1210, 1030, 990])).toEqual({
             kind: "projected",
-            value: 1077,
+            value: 1030,
         });
     });
 
-    it("drops one DNF from the projection, as the average would", () => {
+    it("counts one DNF of three as the slowest solve", () => {
         expect(getForecast("a", [1290, DNF_VALUE, 1175])).toEqual({
             kind: "projected",
-            value: 1233,
+            value: 1290,
         });
     });
 
@@ -83,5 +83,32 @@ describe("live solving forecast (SPEC-017)", () => {
         expect(getForecast("3", [9876, DNF_VALUE, 8765])).toEqual({
             kind: "none",
         });
+    });
+});
+
+describe("the average so far", () => {
+    it("is missing before the first solve", () => {
+        expect(projectedAverage("a", [])).toBeNull();
+    });
+
+    it("keeps what an average of 5 would keep", () => {
+        expect(projectedAverage("a", [1210])).toBe(1210);
+        expect(projectedAverage("a", [1210, 1030])).toBe(1120);
+        expect(projectedAverage("a", [800, 850, 1400])).toBe(850);
+        expect(projectedAverage("a", [1210, 1030, 990, 1105])).toBe(1068);
+        expect(projectedAverage("a", [1210, 1030, 990, 1105, 1400])).toBe(1115);
+    });
+
+    it("is a DNF only when a DNF counts", () => {
+        expect(projectedAverage("a", [1210, DNF_VALUE])).toBe(DNF_VALUE);
+        expect(projectedAverage("a", [1210, DNF_VALUE, 1030, 990])).toBe(1120);
+        expect(projectedAverage("a", [DNF_VALUE, -2, 1030, 990])).toBe(
+            DNF_VALUE
+        );
+        expect(projectedAverage("m", [3010, DNF_VALUE])).toBe(DNF_VALUE);
+    });
+
+    it("rounds to the second over 10 minutes", () => {
+        expect(projectedAverage("m", [60130, 60140])).toBe(60100);
     });
 });

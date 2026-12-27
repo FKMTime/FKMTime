@@ -181,7 +181,7 @@ close to what WCA Live shows on a laptop, but sized for a TV:
 [2]  Mira Quellbrook  (9.84)   11.07   10.31   (12.90)   10.66      10.68      9.84
 …
 [7]  Hugo Varenne     10.40    11.88   12.31    11.76            11.35–11.98   10.40
-[8]  Nadia Holmquist  11.75    13.40   14.02                       ~13.06     11.75
+[8]  Nadia Holmquist  11.75    13.40   14.02                       ~13.40     11.75
  9   Tobin Ashgrove   12.07    13.86   14.15    13.77            13.23–13.93   12.07
 ```
 
@@ -190,7 +190,7 @@ close to what WCA Live shows on a laptop, but sized for a TV:
   and its row slides to its new place in the ranking. Both are switched off under
   `prefers-reduced-motion`.
 - **The forecast in the Average column**, from `getForecast` in `lib/liveForecast.ts`, the
-  same rules as the live solving cards (SPEC-017): a projected `~13.06` after 3
+  same rules as the live solving cards (SPEC-017): a projected `~13.40` after 3
   solves of an Ao5 (2 of a Mo3), and the best and worst average still possible,
   `11.35–11.98`, after 4. They are in a lighter weight than a final average, so nobody reads
   them as results. A legend line at the bottom explains `~` and the range.

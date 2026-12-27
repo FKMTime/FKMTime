@@ -1,11 +1,11 @@
-import { average } from "./average";
+import { average, roundOver10Mins } from "./average";
 import { DNF_VALUE } from "./constants";
 import { Attempt } from "./interfaces";
 
 /** What the live solving board says is still possible (SPEC-017) */
 export type Forecast =
     | { kind: "none" }
-    /** After 3 of an Ao5 or 2 of a Mo3: the mean of the solves so far */
+    /** After 3 of an Ao5 or 2 of a Mo3: the average so far */
     | { kind: "projected"; value: number }
     /** After 4 of an Ao5: the best and worst average still possible */
     | { kind: "range"; best: number; worst: number }
@@ -20,6 +20,34 @@ const asAttempt = (result: number) =>
     }) as Attempt;
 
 const isSolved = (result: number) => result > 0;
+
+/** The average of a complete round, from WCA-encoded results */
+export const averageOfResults = (results: number[]) =>
+    average(results.map(asAttempt)) ?? DNF_VALUE;
+
+/**
+ * The average so far, as WCA Live projects it: the solves an average of 5
+ * would keep if it ended now. That is the mean of the first 1 or 2 solves,
+ * the median of 3 and the mean of the middle two of 4. A mean of 3 keeps
+ * every solve. DNF when a DNF is kept, null before the first solve.
+ */
+export const projectedAverage = (format: string, results: number[]) => {
+    if (results.length === 0) return null;
+    if (results.length >= solveSlots(format)) {
+        return averageOfResults(results.slice(0, solveSlots(format)));
+    }
+    const sorted = results
+        .slice()
+        .sort(
+            (a, b) =>
+                (isSolved(a) ? a : Infinity) - (isSolved(b) ? b : Infinity) || 0
+        );
+    const kept =
+        format === "a" && sorted.length >= 3 ? sorted.slice(1, -1) : sorted;
+    if (!kept.every(isSolved)) return DNF_VALUE;
+    const sum = kept.reduce((total, result) => total + result, 0);
+    return roundOver10Mins(Math.round(sum / kept.length));
+};
 
 /** The fastest possible 5th solve: it drops out as the best */
 const BEST_POSSIBLE = 1;
@@ -40,13 +68,9 @@ export const getForecast = (format: string, attempts: number[]): Forecast => {
             };
         }
         if (attempts.length === 2) {
-            // A mean drops nothing: one DNF makes it DNF
-            if (!attempts.every(isSolved)) {
-                return { kind: "projected", value: DNF_VALUE };
-            }
             return {
                 kind: "projected",
-                value: Math.round((attempts[0] + attempts[1]) / 2),
+                value: projectedAverage(format, attempts) ?? DNF_VALUE,
             };
         }
         return { kind: "none" };
@@ -66,12 +90,10 @@ export const getForecast = (format: string, attempts: number[]): Forecast => {
         };
     }
     if (attempts.length === 3) {
-        const solved = attempts.filter(isSolved);
-        // One DNF drops out as the worst; a second makes the average DNF
-        if (solved.length < 2) return { kind: "projected", value: DNF_VALUE };
-        const mean =
-            solved.reduce((sum, result) => sum + result, 0) / solved.length;
-        return { kind: "projected", value: Math.round(mean) };
+        return {
+            kind: "projected",
+            value: projectedAverage(format, attempts) ?? DNF_VALUE,
+        };
     }
     return { kind: "none" };
 };

@@ -127,4 +127,43 @@ export const createRecordLookup = (data: PublicRecords | undefined) => {
     };
 };
 
+/** A record a competitor can set, with the values to tie or beat */
+export interface StandingRecord {
+    tag: Exclude<RecordTag, "PR">;
+    single: number | null;
+    average: number | null;
+}
+
+/**
+ * The records a competitor from a country can set in an event, highest
+ * first. A record nobody holds, or that was never fetched, is null.
+ */
+export const standingRecords = (
+    data: PublicRecords | undefined,
+    eventId: string,
+    countryIso2: string | null | undefined
+): StandingRecord[] => {
+    const valueOf = (type: RecordType, regionId: string) =>
+        data?.records.find(
+            (record) =>
+                record.eventId === eventId &&
+                record.type === type &&
+                record.regionId === regionId
+        )?.value ?? null;
+    const standing = (tag: StandingRecord["tag"], regionId: string) => ({
+        tag,
+        single: valueOf("single", regionId),
+        average: valueOf("average", regionId),
+    });
+    const continentId = countryIso2 && data?.continents[countryIso2];
+    const continentTag = continentId && CONTINENT_TAGS[continentId];
+    return [
+        standing("WR", "world"),
+        ...(continentId && continentTag
+            ? [standing(continentTag as StandingRecord["tag"], continentId)]
+            : []),
+        ...(countryIso2 ? [standing("NR", countryIso2)] : []),
+    ];
+};
+
 export type RecordLookup = ReturnType<typeof createRecordLookup>;
