@@ -114,6 +114,7 @@ describe('SyncService', () => {
         { refreshQuietly: jest.fn() } as never,
         { refreshQuietly: jest.fn() } as never,
         personHistoryService as never,
+        { refreshQuietly: jest.fn() } as never,
       );
       jest.spyOn(service, 'addUnofficialEventsToWcif').mockResolvedValue();
       return {
@@ -286,6 +287,7 @@ describe('SyncService', () => {
         prisma as never,
         {} as never,
         competitionService as never,
+        {} as never,
         {} as never,
         {} as never,
         {} as never,

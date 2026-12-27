@@ -103,6 +103,7 @@ model Person {
   cachedAvatar      PersonAvatar?
   phoneKeys         PhoneKey[]
   fkmTimeHistory    FKMTimeHistory?
+  wcaCareer         WcaCareer?
 
   @@map("person")
 }
@@ -120,6 +121,21 @@ model FKMTimeHistory {
   fetchedAt DateTime @map("fetched_at")
 
   @@map("person_fkmtime_history")
+}
+
+/// What a person did at WCA competitions before this one, as their WCA profile
+/// counts it. No row means not fetched yet; zeros mean none.
+model WcaCareer {
+  personId           String   @id @map("person_id")
+  person             Person   @relation(fields: [personId], references: [id], onDelete: Cascade)
+  competitions       Int
+  podiums            Int
+  nationalRecords    Int      @map("national_records")
+  continentalRecords Int      @map("continental_records")
+  worldRecords       Int      @map("world_records")
+  fetchedAt          DateTime @map("fetched_at")
+
+  @@map("person_wca_career")
 }
 
 /// A phone that is tapped on a station like a card, by its public key

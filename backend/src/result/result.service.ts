@@ -72,6 +72,8 @@ import {
   personalBestBefore,
   WcifPersonalBest,
 } from './personalBest';
+import { getEligibleRegistrantIds } from './roundEntrants';
+import { careerOf, RoundPersonalBest } from './roundPersonalBests';
 import { getStaffingWarnings, StaffingWarning } from './staffingWarnings';
 import {
   classifyResult,
@@ -160,33 +162,95 @@ export class ResultService {
     return this.livePersonalBests.getOrLoad(
       liveRoundKey(personId, roundId),
       async () => {
-        const [eventId, roundNumber] = roundId.split('-r');
-        const isEarlier = (otherRoundId: string) =>
-          parseInt(otherRoundId.split('-r')[1]) < parseInt(roundNumber);
         const earlier = await this.prisma.result.findMany({
-          where: { personId, eventId, roundId: { not: roundId } },
+          where: {
+            personId,
+            eventId: roundId.split('-r')[0],
+            roundId: { not: roundId },
+          },
           include: { attempts: true },
         });
-        const earlierRounds = earlier.flatMap((result) => {
-          const round = getRoundInfoFromWcif(result.roundId, wcif);
-          if (!round || !isEarlier(result.roundId)) return [];
-          return [
-            getSingleAndAverage(
-              getCountingAttempts(result.attempts).map(toAttemptResult),
-              round.format,
-            ),
-          ];
-        });
-        const person = wcif.persons.find(
-          (p) => registrantId !== null && p.registrantId === registrantId,
-        );
-        return personalBestBefore(
-          person?.personalBests as WcifPersonalBest[] | undefined,
-          eventId,
-          earlierRounds,
+        return this.personalBestBeforeRound(
+          registrantId,
+          roundId,
+          earlier,
+          wcif,
         );
       },
     );
+  }
+
+  /** `results` are the competitor's other rounds of the same event */
+  private personalBestBeforeRound(
+    registrantId: number | null,
+    roundId: string,
+    results: { roundId: string; attempts: Attempt[] }[],
+    wcif: Wcif,
+  ) {
+    const [eventId, roundNumber] = roundId.split('-r');
+    const earlierRounds = results.flatMap((result) => {
+      const round = getRoundInfoFromWcif(result.roundId, wcif);
+      const isEarlier =
+        parseInt(result.roundId.split('-r')[1]) < parseInt(roundNumber);
+      if (!round || !isEarlier) return [];
+      return [
+        getSingleAndAverage(
+          getCountingAttempts(result.attempts).map(toAttemptResult),
+          round.format,
+        ),
+      ];
+    });
+    const person = wcif.persons.find(
+      (p) => registrantId !== null && p.registrantId === registrantId,
+    );
+    return personalBestBefore(
+      person?.personalBests as WcifPersonalBest[] | undefined,
+      eventId,
+      earlierRounds,
+    );
+  }
+
+  /**
+   * Everyone in a round, those who haven't started it included, with their
+   * bests before it and what they did before this competition. Someone whose
+   * result in the round was removed is no longer in it.
+   */
+  async getRoundPersonalBests(roundId: string): Promise<RoundPersonalBest[]> {
+    const wcif = await this.storedWcif.get();
+    if (!wcif || !getRoundInfoFromWcif(roundId, wcif)) return [];
+    const people = await this.prisma.person.findMany({
+      where: {
+        OR: [
+          { registrantId: { in: getEligibleRegistrantIds(roundId, wcif) } },
+          { results: { some: { roundId } } },
+        ],
+        NOT: { results: { some: { roundId, removedAt: { not: null } } } },
+      },
+      select: {
+        ...publicPersonSelect.select,
+        wcaUserId: true,
+        wcaCareer: true,
+        results: {
+          where: {
+            eventId: roundId.split('-r')[0],
+            roundId: { not: roundId },
+            removedAt: null,
+          },
+          select: { roundId: true, attempts: true },
+        },
+      },
+      orderBy: { name: 'asc' },
+    });
+    return people.map(({ wcaUserId, wcaCareer, results, ...person }) => ({
+      person,
+      personalBest: this.personalBestBeforeRound(
+        person.registrantId,
+        roundId,
+        results,
+        wcif,
+      ),
+      career: careerOf(person.wcaId, wcaUserId, wcaCareer),
+    }));
   }
 
   /** Results as anyone may read them, the public results page included */
@@ -1262,26 +1326,7 @@ export class ResultService {
   async getPersonsWithNoResultsByRoundId(roundId: string) {
     const competition = await this.prisma.competition.findFirst();
     if (!competition) return [];
-    const wcif = JSON.parse(JSON.stringify(competition.wcif)) as {
-      persons: Array<{
-        registrantId: number;
-        registration?: { eventIds: string[] };
-        assignments?: Array<{ activityId: number; assignmentCode: string }>;
-      }>;
-      schedule: {
-        venues: Array<{
-          rooms: Array<{
-            activities: Array<{
-              activityCode: string;
-              childActivities: Array<{ id: number }>;
-            }>;
-          }>;
-        }>;
-      };
-    };
-
-    const eventId = roundId.split('-')[0];
-    const roundNumber = parseInt(roundId.split('-r')[1]);
+    const wcif = competition.wcif as unknown as Wcif;
 
     const existingResults = await this.prisma.result.findMany({
       where: { roundId },
@@ -1295,42 +1340,9 @@ export class ResultService {
       select: { id: true, registrantId: true, name: true, wcaId: true },
     });
 
-    let eligibleRegistrantIds: Set<number>;
-
-    if (roundNumber === 1) {
-      eligibleRegistrantIds = new Set(
-        wcif.persons
-          .filter((p) => p.registration?.eventIds?.includes(eventId))
-          .map((p) => p.registrantId)
-          .filter(Boolean),
-      );
-    } else {
-      const groupActivityIds = new Set<number>();
-      wcif.schedule.venues.forEach((venue) => {
-        venue.rooms.forEach((room) => {
-          room.activities.forEach((activity) => {
-            if (activity.activityCode === roundId) {
-              activity.childActivities.forEach((child) => {
-                groupActivityIds.add(child.id);
-              });
-            }
-          });
-        });
-      });
-
-      eligibleRegistrantIds = new Set(
-        wcif.persons
-          .filter((p) =>
-            p.assignments?.some(
-              (a) =>
-                a.assignmentCode === 'competitor' &&
-                groupActivityIds.has(a.activityId),
-            ),
-          )
-          .map((p) => p.registrantId)
-          .filter(Boolean),
-      );
-    }
+    const eligibleRegistrantIds = new Set(
+      getEligibleRegistrantIds(roundId, wcif),
+    );
 
     return allPersons.filter(
       (p) =>

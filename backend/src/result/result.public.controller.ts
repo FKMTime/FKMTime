@@ -14,4 +14,12 @@ export class PublicResultController {
   ) {
     return this.resultService.getAllResultsByRound(roundId, search);
   }
+
+  /** Everyone in the round with their bests and career before it */
+  @Get('round/:roundId/personal-bests')
+  async getRoundPersonalBests(
+    @Param('roundId', ParseRoundIdPipe) roundId: string,
+  ) {
+    return this.resultService.getRoundPersonalBests(roundId);
+  }
 }
