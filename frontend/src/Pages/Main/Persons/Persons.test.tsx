@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react";
+import { act, fireEvent, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createStore, Provider } from "jotai";
 import { MemoryRouter } from "react-router-dom";
@@ -161,6 +161,13 @@ describe("Persons loading", () => {
 });
 
 describe("Persons infinite scroll", () => {
+    // The list asks for more only after a pause, and drawing the rows takes
+    // long on a busy machine, so the test moves the clock instead of waiting
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => vi.useRealTimers());
+    const SEARCH_PAUSE_MS = 250;
+    const passTime = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+
     const person = (n: number) =>
         ({
             id: `person-${n}`,
@@ -192,12 +199,16 @@ describe("Persons infinite scroll", () => {
         );
         renderAt(1280);
 
-        expect(await screen.findByText("Showing 25 of 30")).toBeTruthy();
-        await userEvent.click(
-            screen.getByRole("button", { name: "Show more" })
-        );
+        await passTime(100);
+        expect(screen.getByText("Showing 25 of 30")).toBeTruthy();
+        expect(screen.queryAllByText("Person 30")).toHaveLength(0);
 
-        expect(await screen.findAllByText("Person 30")).not.toHaveLength(0);
+        fireEvent.click(screen.getByRole("button", { name: "Show more" }));
+        // The pause ends, then the request it starts comes back
+        await passTime(SEARCH_PAUSE_MS);
+        await passTime(100);
+
+        expect(screen.getAllByText("Person 30")).not.toHaveLength(0);
         expect(screen.queryByRole("button", { name: "Show more" })).toBeNull();
     });
 });
