@@ -114,6 +114,9 @@ export class Station {
         rssi?: number;
         /** The judge's pick before submitting: 0, 2 or -1 (SPEC-017) */
         penalty?: number;
+        /** Whether the timer runs, sent by newer firmware */
+        timerRunning?: boolean;
+        inspectionRunning?: boolean;
     }) {
         return this.send("CurrentTimeInfo", {
             rssi: info.rssi,
@@ -126,6 +129,8 @@ export class Station {
                     : undefined,
             groupId: info.groupId,
             penalty: info.penalty,
+            timerRunning: info.timerRunning,
+            inspectionRunning: info.inspectionRunning,
         });
     }
 

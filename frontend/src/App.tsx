@@ -88,6 +88,9 @@ const PublicH2hBracket = lazy(
     () => import("./Pages/Public/H2h/PublicH2hBracket")
 );
 const PublicH2hMatch = lazy(() => import("./Pages/Public/H2h/PublicH2hMatch"));
+const PublicCommentator = lazy(
+    () => import("./Pages/Public/Commentator/PublicCommentator")
+);
 const PublicLiveSolving = lazy(
     () => import("./Pages/Public/PublicLiveSolving")
 );
@@ -393,6 +396,14 @@ const App = () => {
                     element: (
                         <RoundPage listPath="/public/results" isPublic>
                             <PublicH2hBracket />
+                        </RoundPage>
+                    ),
+                },
+                {
+                    path: "commentator/:roundId?",
+                    element: (
+                        <RoundPage listPath="/public/commentator" isPublic>
+                            <PublicCommentator />
                         </RoundPage>
                     ),
                 },

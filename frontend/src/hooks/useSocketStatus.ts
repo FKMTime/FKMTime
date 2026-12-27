@@ -34,3 +34,20 @@ export const useIsSocketDown = () => {
 
     return !isConnected && isPastGrace;
 };
+
+/**
+ * When the live connection went down; null while it's up. A page that never
+ * connected counts from when it opened.
+ */
+export const useDisconnectedSince = () => {
+    const isDown = useIsSocketDown();
+    const [since, setSince] = useState(() => new Date());
+    useEffect(() => {
+        const handleDisconnect = () => setSince(new Date());
+        socket.on("disconnect", handleDisconnect);
+        return () => {
+            socket.off("disconnect", handleDisconnect);
+        };
+    }, []);
+    return isDown ? since : null;
+};

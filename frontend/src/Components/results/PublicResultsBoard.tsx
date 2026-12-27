@@ -1,4 +1,4 @@
-import { Trophy } from "lucide-react";
+import { Mic, Trophy } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Competition as WCIF, getNumberOfAttemptsForRound } from "wcif-helpers";
 
@@ -45,6 +45,8 @@ interface PublicResultsBoardProps {
     onRetryH2h?: () => void;
     /** Where the bracket of a head-to-head round opens */
     bracketHref?: string;
+    /** Where a final's commentator view opens, when it has one */
+    commentatorHref?: string;
 }
 
 /**
@@ -61,6 +63,7 @@ const PublicResultsBoard = ({
     h2hError = null,
     onRetryH2h = () => undefined,
     bracketHref,
+    commentatorHref,
 }: PublicResultsBoardProps) => {
     const eventId = roundId.split("-")[0];
     const event = wcif.events.find((e) => e.id === eventId);
@@ -137,6 +140,14 @@ const PublicResultsBoard = ({
                                 <Link to={bracketHref}>
                                     <Trophy />
                                     Bracket
+                                </Link>
+                            </Button>
+                        )}
+                        {commentatorHref && (
+                            <Button asChild variant="outline" size="sm">
+                                <Link to={commentatorHref}>
+                                    <Mic />
+                                    Commentator view
                                 </Link>
                             </Button>
                         )}
