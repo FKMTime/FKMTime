@@ -19,6 +19,7 @@ import { cn } from "@/lib/utils";
 import {
     getH2hRoundIds,
     getPublicTitle,
+    isCommentatorPath,
     isPublicResultsPath,
     PublicOutletContext,
 } from "./publicNavigation";
@@ -53,6 +54,7 @@ const PublicLayout = () => {
     useRefetchOnReconnect();
     useScrollToTop();
     const isResults = isPublicResultsPath(location.pathname);
+    const isCommentator = isCommentatorPath(location.pathname);
     const h2hRoundIds = useMemo(
         () => getH2hRoundIds(competition?.wcif),
         [competition]
@@ -83,15 +85,19 @@ const PublicLayout = () => {
 
     return (
         <div className="flex min-h-dvh">
-            <PublicSidebar
-                liveRoundIds={liveRoundIds ?? []}
-                h2hRoundIds={h2hRoundIds}
-            />
+            {!isCommentator && (
+                <PublicSidebar
+                    liveRoundIds={liveRoundIds ?? []}
+                    h2hRoundIds={h2hRoundIds}
+                />
+            )}
             <div className="flex min-w-0 flex-1 flex-col">
                 <header className="sticky top-0 z-10 flex flex-col border-b bg-background">
                     <div className="flex min-h-[62px] items-center gap-3 px-4 py-3 min-[760px]:px-7">
                         <div className="flex min-w-0 flex-1 flex-col min-[760px]:hidden">
-                            <span className="text-base font-bold">FKMTime</span>
+                            <span className="text-base font-bold">
+                                {isCommentator ? title : "FKMTime"}
+                            </span>
                             <span className="truncate text-xs text-muted-foreground">
                                 {competition?.name}
                             </span>
@@ -115,12 +121,13 @@ const PublicLayout = () => {
                         </span>
                         <ModeToggle className="size-[38px] shrink-0" />
                     </div>
-                    <PublicTabs h2hRoundIds={h2hRoundIds} />
+                    {!isCommentator && <PublicTabs h2hRoundIds={h2hRoundIds} />}
                 </header>
                 <main
                     className={cn(
                         "flex w-full flex-col px-4 pb-10 pt-4 min-[760px]:px-7 min-[760px]:pb-14 min-[760px]:pt-5",
-                        isResults ? "max-w-[1100px]" : "max-w-[1440px]"
+                        isResults ? "max-w-[1100px]" : "max-w-[1440px]",
+                        isCommentator && "mx-auto"
                     )}
                 >
                     <Suspense

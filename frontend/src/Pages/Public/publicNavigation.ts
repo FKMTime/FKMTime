@@ -55,6 +55,7 @@ export const getPublicNavItems = (h2hRoundIds: string[]): PublicNavItem[] => [
  * before the competition loads, which is what lists the bracket items.
  */
 export const getPublicTitle = (pathname: string, h2hRoundIds: string[]) => {
+    if (isCommentatorPath(pathname)) return "Commentator view";
     const activeId = getActivePublicNavId(pathname);
     const item = getPublicNavItems(h2hRoundIds).find((i) => i.id === activeId);
     if (item) return item.label;
@@ -63,6 +64,10 @@ export const getPublicTitle = (pathname: string, h2hRoundIds: string[]) => {
 
 export const isPublicResultsPath = (pathname: string) =>
     pathname.startsWith("/public/results");
+
+/** The commentator view fills the page, without the sidebar and tabs */
+export const isCommentatorPath = (pathname: string) =>
+    pathname.startsWith("/public/commentator");
 
 /** Live solving is the default route, so anything else is live */
 export const getActivePublicNavId = (pathname: string): string => {

@@ -7,6 +7,7 @@ import SectionLoading from "@/Components/shared/SectionLoading";
 import { useLiveQuery } from "@/hooks/useLiveQuery";
 import { useSocketRoom } from "@/hooks/useSocketRoom";
 import { competitionAtom } from "@/lib/atoms";
+import { commentatorPath, getCommentatorFinals } from "@/lib/commentaryRound";
 import { publicH2hPath, publicH2hQuery } from "@/lib/h2hPublic";
 import { Result } from "@/lib/interfaces";
 import { publicRoundResultsQuery } from "@/lib/results";
@@ -65,6 +66,13 @@ const PublicResults = () => {
             h2hError={isH2h ? h2hError : null}
             onRetryH2h={() => void refetchH2h()}
             bracketHref={publicH2hPath(roundId)}
+            commentatorHref={
+                getCommentatorFinals(competition.wcif).some(
+                    (final) => final.id === roundId
+                )
+                    ? commentatorPath(roundId)
+                    : undefined
+            }
         />
     );
 };

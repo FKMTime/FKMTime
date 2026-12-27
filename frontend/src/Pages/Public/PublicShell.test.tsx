@@ -121,6 +121,9 @@ describe("getPublicTitle", () => {
         );
         expect(getPublicTitle("/public/results/333-r1", [])).toBe("Results");
         expect(getPublicTitle("/public", [])).toBe("Live solving");
+        expect(getPublicTitle("/public/commentator/333-r3", [])).toBe(
+            "Commentator view"
+        );
     });
 });
 
