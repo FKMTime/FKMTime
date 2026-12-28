@@ -66,10 +66,6 @@ describe('PersonService', () => {
     wcaService = module.get<WcaService>(WcaService);
   });
 
-  it('should be defined', () => {
-    expect(service).toBeDefined();
-  });
-
   describe('checkIn', () => {
     it('should check in a person successfully', async () => {
       const personId = 'person1';

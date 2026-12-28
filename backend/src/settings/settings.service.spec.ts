@@ -34,10 +34,6 @@ describe('SettingsService', () => {
     dbService = module.get<DbService>(DbService);
   });
 
-  it('should be defined', () => {
-    expect(service).toBeDefined();
-  });
-
   describe('getSettings', () => {
     it('should return user settings', async () => {
       const mockUser = {

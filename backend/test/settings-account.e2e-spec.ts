@@ -253,17 +253,6 @@ describe('Account settings & quick actions (e2e)', () => {
         bob,
         request(server()).delete(`/settings/quick-actions/${privateActionId}`),
       ).expect(404);
-    });
-
-    it("never changes someone else's private action", async () => {
-      await as(
-        bob,
-        request(server()).put(`/settings/quick-actions/${privateActionId}`),
-      ).send({ ...quickAction('private', false), comment: 'hijacked' });
-      await as(
-        bob,
-        request(server()).delete(`/settings/quick-actions/${privateActionId}`),
-      );
 
       expect(
         await db.quickAction.findUnique({ where: { id: privateActionId } }),

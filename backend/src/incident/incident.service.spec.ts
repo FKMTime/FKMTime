@@ -58,10 +58,6 @@ describe('IncidentService', () => {
     (logChanges as jest.Mock).mockClear();
   });
 
-  it('should be defined', () => {
-    expect(service).toBeDefined();
-  });
-
   describe('addAttemptAsNoteworthyIncident', () => {
     it('should add attempt as noteworthy incident', async () => {
       const attemptId = 'attempt1';

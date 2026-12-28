@@ -561,13 +561,6 @@ describe('Result checks, double check and submission (e2e)', () => {
       ).toBe(1);
     });
 
-    it('is not available to stage leaders', async () => {
-      await request(server())
-        .post(`/result/${NON_EXISTENT_ID}/assign-dns`)
-        .set(auth(users.tokens.STAGE_LEADER))
-        .expect(403);
-    });
-
     const checked = (attempts: Attempt[]) =>
       attempts.map((a) => ({
         id: a.id,

@@ -83,10 +83,6 @@ describe('RoomsService', () => {
     socketController = module.get<SocketController>(SocketController);
   });
 
-  it('should be defined', () => {
-    expect(service).toBeDefined();
-  });
-
   describe('getAllRooms', () => {
     it('should return all rooms', async () => {
       const mockRooms = [

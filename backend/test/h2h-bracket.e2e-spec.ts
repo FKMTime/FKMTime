@@ -260,10 +260,6 @@ describe('Head-to-head bracket setup (e2e)', () => {
     it.each([
       ['a size that is not a bracket size', { size: 6 }],
       [
-        'a final to fewer sets than the third-place match',
-        { size: 8, setsToWin: { THIRD_PLACE: 2, FINAL: 1 } },
-      ],
-      [
         'a stage to fewer sets than the stage before',
         { size: 8, setsToWin: { QUARTERFINAL: 2, SEMIFINAL: 1 } },
       ],
@@ -277,7 +273,7 @@ describe('Head-to-head bracket setup (e2e)', () => {
         size: 8,
         setsToWin: { THIRD_PLACE: 2, FINAL: 1 },
       }).expect(400);
-
+      expect(await db.h2hBracket.count()).toBe(0);
       expect(res.body.message).toBe(
         "Sets to win in the Final can't be lower than in the Third-place match",
       );
@@ -637,20 +633,6 @@ describe('Head-to-head bracket setup (e2e)', () => {
 
       expect(found(view.scramblePlan, 'plan').plannedSets).toBe(28);
       expect(planLetters(view).slice(24)).toEqual(['Y', 'Z', 'AA', 'AB']);
-    });
-
-    it('refuses a set planned for two rows', async () => {
-      await importSets(['A', 'B']);
-      const view = (await create({ size: 4 }).expect(201)).body as View;
-      const [first, second] = found(view.scramblePlan, 'plan').rows;
-
-      const res = await putPlan([
-        { id: second.id, scrambleSetId: first.scrambleSetId },
-      ]).expect(400);
-
-      expect(res.body.message).toBe(
-        'Set A can only be in one place in the plan, and it is planned for Semifinal 1, set 1 and Semifinal 2, set 1',
-      );
     });
 
     it('names the rows of a set planned twice in bracket order', async () => {

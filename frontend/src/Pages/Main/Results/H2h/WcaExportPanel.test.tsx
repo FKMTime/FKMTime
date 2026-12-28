@@ -110,22 +110,6 @@ describe("WcaExportPanel", () => {
         expect(screen.getByLabelText("Password")).toBeTruthy();
     });
 
-    it("shows what the download found blocking", async () => {
-        downloadH2hCsv.mockResolvedValue({
-            ok: false,
-            blockers: ["Final isn't finished"],
-            message: "Fix these first, then download again.",
-        });
-        render(<WcaExportPanel roundId="333oh-r2" />);
-
-        askForPassword();
-
-        expect((await screen.findByRole("alert")).textContent).toContain(
-            "Final isn't finished"
-        );
-        expect(refetch).toHaveBeenCalled();
-    });
-
     it("drops what the download found once the checks come back clean", async () => {
         downloadH2hCsv.mockResolvedValue({
             ok: false,
@@ -134,7 +118,10 @@ describe("WcaExportPanel", () => {
         });
         const { rerender } = render(<WcaExportPanel roundId="333oh-r2" />);
         askForPassword();
-        await screen.findByRole("alert");
+        expect((await screen.findByRole("alert")).textContent).toContain(
+            "Final isn't finished"
+        );
+        expect(refetch).toHaveBeenCalled();
 
         // The refetch brings checks with nothing left to fix
         state.updatedAt = 2;

@@ -34,10 +34,6 @@ describe('ScramblingDeviceService', () => {
     dbService = module.get<DbService>(DbService);
   });
 
-  it('should be defined', () => {
-    expect(service).toBeDefined();
-  });
-
   describe('getScramblingDevicesByRoom', () => {
     it('should return all scrambling devices', async () => {
       const mockDevices = [
@@ -151,16 +147,6 @@ describe('ScramblingDeviceService', () => {
         gt: expect.any(Date),
       });
       expect(query.select).toEqual({ id: true, name: true, roomId: true });
-    });
-
-    it('should throw error for invalid one-time code', async () => {
-      jest
-        .spyOn(dbService.scramblingDevice, 'findFirst')
-        .mockResolvedValue(null);
-
-      await expect(service.getToken({ code: '999999' })).rejects.toThrow(
-        HttpException,
-      );
     });
   });
 

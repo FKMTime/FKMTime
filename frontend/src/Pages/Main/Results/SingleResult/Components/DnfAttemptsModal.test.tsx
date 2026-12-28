@@ -125,6 +125,9 @@ describe("DnfAttemptsModal", () => {
             removeLaterRounds: false,
             comment: "",
         });
+        expect(dnfAttempts).toHaveBeenCalledWith(
+            expect.objectContaining({ remainingInResultId: undefined })
+        );
     });
 
     it("only sets the ticked attempts", async () => {
@@ -189,18 +192,6 @@ describe("DnfAttemptsModal", () => {
             removeLaterRounds: false,
             comment: "",
         });
-    });
-
-    it("leaves the remaining attempts alone by default", async () => {
-        renderModal();
-
-        await userEvent.click(
-            screen.getByRole("button", { name: "Set to DNF" })
-        );
-
-        expect(dnfAttempts).toHaveBeenCalledWith(
-            expect.objectContaining({ remainingInResultId: undefined })
-        );
     });
 
     describe("removing later rounds (Regulation 9t)", () => {

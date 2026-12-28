@@ -51,18 +51,6 @@ test.describe("FKMTime account sign in", () => {
         await expect(
             page.getByText("Wrong username or password")
         ).toBeVisible();
-        await expect(page).toHaveURL(/\/auth\/login$/);
-    });
-
-    test("shows an error and stays on the form for a wrong password", async ({
-        page,
-    }) => {
-        await page.goto("/auth/login");
-        const form = signInForm(page);
-        await form.username.fill("admin");
-        await form.password.fill("still-not-the-password");
-        await form.submit.click();
-
         await expect(form.username).toHaveAttribute("aria-invalid", "true");
         await expect(page).toHaveURL(/\/auth\/login$/);
     });

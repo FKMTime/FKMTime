@@ -1676,14 +1676,6 @@ describe('Station socket protocol (e2e)', () => {
       expect(await second.waitForType('UploadFirmware')).toEqual(expected);
     });
 
-    it('rejects firmware file names with path components', async () => {
-      await request(app.getHttpServer())
-        .post('/device/upload-firmware')
-        .set('Authorization', `Bearer ${adminToken}`)
-        .send({ fileName: '../evil.bin', fileData: 'AA==' })
-        .expect(400);
-    });
-
     it('broadcasts the server status when the devices settings change', async () => {
       const competition = found(
         await db.competition.findFirst(),

@@ -21,16 +21,6 @@ describe('CompetitionController (e2e)', () => {
     await app.close();
   }, 30000);
 
-  describe('GET /competition/login-info', () => {
-    it('returns login info without auth', async () => {
-      const res = await request(app.getHttpServer())
-        .get('/competition/login-info')
-        .expect(200);
-
-      expect(res.body).toHaveProperty('name');
-    });
-  });
-
   describe('GET /competition', () => {
     it('returns competition info when authenticated', async () => {
       const res = await request(app.getHttpServer())

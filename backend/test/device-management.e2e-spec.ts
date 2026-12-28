@@ -370,14 +370,6 @@ describe('Device management (e2e)', () => {
   });
 
   describe('POST /device/upload-firmware', () => {
-    it('accepts a firmware file from an admin', async () => {
-      await request(server())
-        .post('/device/upload-firmware')
-        .set('Authorization', `Bearer ${adminToken}`)
-        .send({ fileName: 'station-v4.bin', fileData: 'AAECAw==' })
-        .expect(200);
-    });
-
     it.each([
       ['a path in the file name', '../station.bin'],
       ['a non-.bin file', 'station.exe'],

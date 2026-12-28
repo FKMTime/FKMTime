@@ -57,10 +57,6 @@ describe('EventsService', () => {
     syncService = module.get<SyncService>(SyncService);
   });
 
-  it('should be defined', () => {
-    expect(service).toBeDefined();
-  });
-
   describe('getAllEvents', () => {
     it('should return all events', () => {
       const result = service.getAllEvents();
