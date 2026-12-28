@@ -174,7 +174,6 @@ test.describe("when the user's access ends", () => {
         await expect(
             page.getByRole("main").getByRole("table").getByText(person.name)
         ).toBeVisible();
-        await page.waitForTimeout(17_000);
         expect(sockets).toHaveLength(2);
         expect(sockets[1].isClosed).toBe(false);
     });

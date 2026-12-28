@@ -373,24 +373,15 @@ describe('Scrambling device flow (e2e)', () => {
       ).expect(404);
     });
 
-    it('never reveals scrambles for a wrong password', async () => {
-      for (let i = 0; i < 10; i++) {
+    it('answers 403 for every wrong password', async () => {
+      // Some invalid passwords used to return a 500. Exercise a range of them.
+      for (let i = 1; i <= 500; i++) {
         const res = await asDevice(
           request(server()).post(`/scrambling/sets/${scrambleSetId}/unlock`),
-        ).send({ password: `wrong-password-${i}` });
-
-        expect(res.status).not.toBe(200);
-        expect(res.body).not.toHaveProperty('scrambles');
-      }
-    });
-
-    it('answers 403 for every wrong password', async () => {
-      for (let i = 0; i < 20; i++) {
-        await asDevice(
-          request(server()).post(`/scrambling/sets/${scrambleSetId}/unlock`),
         )
-          .send({ password: `wrong-password-${i}` })
+          .send({ password: `wrong-${i}` })
           .expect(403);
+        expect(res.body).not.toHaveProperty('scrambles');
       }
     });
 
