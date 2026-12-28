@@ -1,7 +1,7 @@
-import { screen, within } from "@testing-library/react";
+import { act, fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createStore, Provider } from "jotai";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { MemoryRouter, Route, Routes, useParams } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { competitionAtom } from "@/lib/atoms";
@@ -73,6 +73,8 @@ const competition = {
     },
 } as unknown as Competition;
 
+const PersonPage = () => <p>Person {useParams().id}</p>;
+
 const renderSearch = () => {
     const store = createStore();
     store.set(competitionAtom, competition);
@@ -81,7 +83,7 @@ const renderSearch = () => {
             <MemoryRouter initialEntries={["/"]}>
                 <Routes>
                     <Route path="/" element={<GlobalSearch />} />
-                    <Route path="/persons/:id" element={<p>Person page</p>} />
+                    <Route path="/persons/:id" element={<PersonPage />} />
                     <Route
                         path="/attendance/missed"
                         element={<p>Most missed page</p>}
@@ -103,12 +105,21 @@ describe("GlobalSearch", () => {
         vi.mocked(getUnresolvedIncidents).mockResolvedValue([]);
     });
 
-    it("waits for two characters before searching", async () => {
-        renderSearch();
-        await userEvent.type(screen.getByRole("combobox"), "a");
-        await new Promise((r) => setTimeout(r, 300));
-        expect(getPersons).not.toHaveBeenCalled();
-        expect(screen.queryByRole("listbox")).toBeNull();
+    it("waits for two characters before searching", () => {
+        vi.useFakeTimers();
+        try {
+            renderSearch();
+            fireEvent.change(screen.getByRole("combobox"), {
+                target: { value: "a" },
+            });
+            act(() => {
+                vi.advanceTimersByTime(300);
+            });
+            expect(getPersons).not.toHaveBeenCalled();
+            expect(screen.queryByRole("listbox")).toBeNull();
+        } finally {
+            vi.useRealTimers();
+        }
     });
 
     it("lists competitors and devices under their sections", async () => {
@@ -137,11 +148,19 @@ describe("GlobalSearch", () => {
 
     it("opens the highlighted competitor with the arrow keys", async () => {
         vi.mocked(getAllDevices).mockResolvedValue([]);
+        vi.mocked(getPersons).mockResolvedValue({
+            data: [{ ...persons[0], name: "Andrea Example" }, persons[1]],
+            count: 2,
+        });
         renderSearch();
         await userEvent.type(screen.getByRole("combobox"), "andr");
-        await screen.findByText("Andrew Sample");
-        await userEvent.keyboard("{ArrowDown}{Enter}");
-        expect(await screen.findByText("Person page")).toBeTruthy();
+        const second = await screen.findByRole("option", {
+            name: /Andrew Sample/,
+        });
+        await userEvent.keyboard("{ArrowDown}");
+        expect(second.getAttribute("aria-selected")).toBe("true");
+        await userEvent.keyboard("{Enter}");
+        expect(await screen.findByText("Person p2")).toBeTruthy();
     });
 
     it("leaves out what the user can't open", async () => {

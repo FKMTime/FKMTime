@@ -996,6 +996,8 @@ describe('socket.io gateways (e2e)', () => {
       const again = await connect(user.token);
       await joinRoom(gateway, again, 'joinDelegateAccess', `user-${user.id}`);
       await sweep();
+      await sweep();
+      expect(again.connected).toBe(true);
       expect(await isSocketInRoom(gateway, `user-${user.id}`, again)).toBe(
         true,
       );

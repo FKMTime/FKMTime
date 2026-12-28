@@ -2,7 +2,7 @@
 import * as path from "node:path";
 
 import react from "@vitejs/plugin-react";
-import { defineConfig } from "vite";
+import { configDefaults, defineConfig } from "vitest/config";
 import checker from "vite-plugin-checker";
 import { VitePWA } from "vite-plugin-pwa";
 import svgrPlugin from "vite-plugin-svgr";
@@ -37,6 +37,17 @@ const manifestForPlugIn = {
         ],
     },
 };
+
+// These library tests need neither a browser nor the React test setup.
+const nodeTests = [
+    "src/lib/{attemptChains,deviceLogs,fkmTimeHistory,integratedLive,pageTips,queryClient}.test.ts",
+    "src/lib/{scrambleSets,time,timeLimit}.test.ts",
+    "src/lib/tests/{announcements,attemptOutcome,average,chime,commentary,commentaryRound}.test.ts",
+    "src/lib/tests/{formSchemas,h2hPublic,liveForecast,liveRecords,liveSolving,loginErrorMessage}.test.ts",
+    "src/lib/tests/{navigation,publicTv,queryCache,quickEntry,ranking,resultFormatters}.test.ts",
+    "src/lib/tests/{roundOptions,scenes,stageLeadRooms,staleChunkReload,stationErrors,stationTester}.test.ts",
+    "src/lib/tests/{stationTesterBulk,testPhone,tutorial,tvResults,utils}.test.ts",
+];
 
 export default defineConfig({
     plugins: [
@@ -77,8 +88,21 @@ export default defineConfig({
     },
     test: {
         globals: true,
-        environment: "jsdom",
-        setupFiles: "./src/setupTests.ts",
+        projects: [
+            {
+                extends: true,
+                test: { name: "node", environment: "node", include: nodeTests },
+            },
+            {
+                extends: true,
+                test: {
+                    name: "dom",
+                    environment: "jsdom",
+                    setupFiles: "./src/setupTests.ts",
+                    exclude: [...configDefaults.exclude, ...nodeTests],
+                },
+            },
+        ],
         // Vitest empties CSS files; theme.test.ts reads the colours from this one
         css: { include: [/src\/index\.css/] },
     },
