@@ -191,13 +191,13 @@ describe("PersonOverview", () => {
                 {
                     id: "ph1",
                     source: "cloud",
-                    createdAt: "2026-01-10T09:00:00.000Z",
-                    lastUsedAt: "2026-04-18T10:05:00.000Z",
+                    createdAt: new Date(2026, 0, 10, 9).toISOString(),
+                    lastUsedAt: new Date(2026, 3, 18, 10, 5).toISOString(),
                 },
                 {
                     id: "ph2",
                     source: "cloud",
-                    createdAt: "2026-02-02T09:00:00.000Z",
+                    createdAt: new Date(2026, 1, 2, 9).toISOString(),
                     lastUsedAt: null,
                 },
             ],

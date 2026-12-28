@@ -263,6 +263,8 @@ describe('venue screen scenes (e2e, SPEC-022)', () => {
   });
 
   it('deletes the active scene, so no scene is on', async () => {
+    await api().get('/scenes').expect(200);
+    const screen = await pairScreen('E2E short-lived scene');
     const scene = await api()
       .post('/scenes')
       .send({ name: 'E2E short-lived', otherScreens: CLOCK })
@@ -270,14 +272,17 @@ describe('venue screen scenes (e2e, SPEC-022)', () => {
     await api().post(`/scenes/${scene.body.id}/apply`).expect(204);
     const watcher = await panel();
     const updated = waitForEvent(watcher, 'scenesUpdated');
-    await api().delete(`/scenes/${scene.body.id}`).expect(204);
-    await updated;
+    try {
+      await Promise.all([
+        updated,
+        api().delete(`/scenes/${scene.body.id}`).expect(204),
+      ]);
+    } finally {
+      watcher.close();
+    }
     const list = await api().get('/scenes').expect(200);
     expect(list.body.activeSceneId).toBeNull();
 
-    const screen = await db.screen.findFirstOrThrow({
-      where: { name: { startsWith: 'E2E' } },
-    });
     const reset = await api()
       .post(`/screens/${screen.id}/reset-to-scene`)
       .expect(400);

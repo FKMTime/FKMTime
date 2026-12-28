@@ -86,14 +86,13 @@ describe('Station tester (e2e)', () => {
   it.each(['production', 'test'])(
     'does not exist when NODE_ENV is %s',
     async (env) => {
-      const previousEnv = process.env.NODE_ENV;
-      process.env.NODE_ENV = env;
-      try {
-        await send({ type: 'ServerStatus', data: {} }).expect(404);
-        await send({ type: 'ServerStatus', data: {} }, null).expect(404);
-      } finally {
-        process.env.NODE_ENV = previousEnv;
-      }
+      await withEnv(
+        { NODE_ENV: env, STATION_TESTER_ENABLED: 'false' },
+        async () => {
+          await send({ type: 'ServerStatus', data: {} }).expect(404);
+          await send({ type: 'ServerStatus', data: {} }, null).expect(404);
+        },
+      );
     },
   );
 

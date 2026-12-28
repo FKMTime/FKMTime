@@ -78,21 +78,19 @@ describe('Avatar copies (e2e)', () => {
     await new Promise((resolve) => host.close(resolve));
   });
 
-  it('sends the browser to the WCA until it has a copy', async () => {
+  it('redirects to the WCA, serves its copy, then replaces and removes it', async () => {
     await db.person.update({
       where: { id: withAvatar.id },
       data: { avatarUrl: `${origin}/thumb.png` },
     });
 
-    const response = await request(app.getHttpServer())
+    const redirect = await request(app.getHttpServer())
       .get(`/avatars/${withAvatar.registrantId}`)
       .expect(302);
 
-    expect(response.headers.location).toBe(`${origin}/thumb.png`);
-    expect(response.headers['cache-control']).toBe('no-store');
-  });
+    expect(redirect.headers.location).toBe(`${origin}/thumb.png`);
+    expect(redirect.headers['cache-control']).toBe('no-store');
 
-  it('serves its copy without logging in once it has one', async () => {
     await avatars.refresh();
 
     const response = await request(app.getHttpServer())
@@ -104,9 +102,7 @@ describe('Avatar copies (e2e)', () => {
     expect(response.headers['x-content-type-options']).toBe('nosniff');
     expect(response.headers['cache-control']).toBe('public, max-age=3600');
     expect(Buffer.compare(response.body as Buffer, PNG)).toBe(0);
-  });
 
-  it('downloads the new picture when the avatar changes', async () => {
     await db.person.update({
       where: { id: withAvatar.id },
       data: { avatarUrl: `${origin}/new-thumb.png` },
@@ -123,6 +119,20 @@ describe('Avatar copies (e2e)', () => {
       select: { sourceUrl: true },
     });
     expect(copy.sourceUrl).toBe(`${origin}/new-thumb.png`);
+
+    await db.person.update({
+      where: { id: withAvatar.id },
+      data: { avatarUrl: null },
+    });
+
+    await avatars.refresh();
+
+    expect(
+      await db.personAvatar.findUnique({ where: { personId: withAvatar.id } }),
+    ).toBeNull();
+    await request(app.getHttpServer())
+      .get(`/avatars/${withAvatar.registrantId}`)
+      .expect(404);
   });
 
   it('keeps no copy of anything but a plain image', async () => {
@@ -141,22 +151,6 @@ describe('Avatar copies (e2e)', () => {
     await request(app.getHttpServer())
       .get(`/avatars/${withSvgAvatar.registrantId}`)
       .expect(302);
-  });
-
-  it('drops the copy once the person has no avatar', async () => {
-    await db.person.update({
-      where: { id: withAvatar.id },
-      data: { avatarUrl: null },
-    });
-
-    await avatars.refresh();
-
-    expect(
-      await db.personAvatar.findUnique({ where: { personId: withAvatar.id } }),
-    ).toBeNull();
-    await request(app.getHttpServer())
-      .get(`/avatars/${withAvatar.registrantId}`)
-      .expect(404);
   });
 
   it('has nothing for someone without an avatar or not registered', async () => {

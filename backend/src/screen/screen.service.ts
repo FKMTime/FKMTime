@@ -124,7 +124,7 @@ export class ScreenService {
 
   /** A new code for a screen that has no token, replacing its old one */
   requestCode(socketId: string, now = Date.now()): WaitingScreen {
-    this.forgetCode(socketId);
+    const previous = this.forgetCode(socketId);
     this.prune(now);
     let code = '';
     do {
@@ -132,7 +132,7 @@ export class ScreenService {
         { length: CODE_LENGTH },
         () => CODE_ALPHABET[randomInt(CODE_ALPHABET.length)],
       ).join('');
-    } while (this.pending.has(code));
+    } while (code === previous || this.pending.has(code));
     const expiresAt = now + PAIRING_CODE_MS;
     this.pending.set(code, { socketId, expiresAt });
     return { code, expiresAt: new Date(expiresAt).toISOString() };
@@ -173,7 +173,7 @@ export class ScreenService {
    * it: a waiting code is gone or a screen went offline.
    */
   async dropSocket(socketId: string, screenId?: string) {
-    let changed = this.forgetCode(socketId);
+    let changed = this.forgetCode(socketId) !== undefined;
     if (screenId) {
       const sockets = this.online.get(screenId);
       if (sockets?.delete(socketId) && sockets.size === 0) {
@@ -323,14 +323,12 @@ export class ScreenService {
   }
 
   private forgetCode(socketId: string) {
-    let removed = false;
     for (const [code, pending] of this.pending) {
       if (pending.socketId === socketId) {
         this.pending.delete(code);
-        removed = true;
+        return code;
       }
     }
-    return removed;
   }
 
   private prune(now: number) {

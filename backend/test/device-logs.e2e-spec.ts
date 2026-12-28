@@ -37,7 +37,7 @@ describe('device logs (e2e, SPEC-009)', () => {
   let dir: string;
   let deviceId: string;
   let deviceWithoutLogId: string;
-  let deviceWithoutEspId: string;
+  let deviceWithoutEspId: string | undefined;
   const sockets: Socket[] = [];
 
   const connect = async (token?: string) => {
@@ -83,7 +83,9 @@ describe('device logs (e2e, SPEC-009)', () => {
 
   afterAll(async () => {
     sockets.forEach((s) => s.close());
-    await db?.device.deleteMany({ where: { id: deviceWithoutEspId } });
+    if (deviceWithoutEspId) {
+      await db.device.deleteMany({ where: { id: deviceWithoutEspId } });
+    }
     await fixtures?.cleanup();
     await app?.close();
     rmSync(dir, { recursive: true, force: true });
@@ -151,6 +153,10 @@ describe('device logs (e2e, SPEC-009)', () => {
 
   describe('GET /device/:id/logs', () => {
     it('downloads the whole file for an admin', async () => {
+      await fs.writeFile(
+        path.join(dir, deviceLogFileName(ESP.withLog)),
+        'first line\nsecond line\nthird line\n',
+      );
       const res = await request(app.getHttpServer())
         .get(`/device/${deviceId}/logs`)
         .set('Authorization', `Bearer ${adminToken}`)

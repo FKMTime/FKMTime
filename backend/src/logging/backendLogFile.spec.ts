@@ -1,4 +1,4 @@
-import { chmodSync, mkdtempSync, readFileSync, rmSync } from 'fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'fs';
 import { tmpdir } from 'os';
 import * as path from 'path';
 
@@ -17,7 +17,6 @@ describe('backend log file', () => {
   });
 
   afterEach(() => {
-    chmodSync(dir, 0o700);
     rmSync(dir, { recursive: true, force: true });
   });
 
@@ -47,7 +46,7 @@ describe('backend log file', () => {
     });
 
     it('turns itself off on an error instead of throwing', () => {
-      chmodSync(dir, 0o500);
+      mkdirSync(path.join(dir, 'a.log'));
       const onError = jest.fn();
 
       const file = new CappedLogFile(path.join(dir, 'a.log'), 8, onError);
@@ -102,8 +101,8 @@ describe('backend log file', () => {
       );
     });
 
-    it('carries on without a file when the folder is not writable', () => {
-      chmodSync(dir, 0o500);
+    it('carries on without a file when the log cannot be opened', () => {
+      mkdirSync(path.join(dir, BACKEND_LOG_FILE));
       const err = jest
         .spyOn(process.stderr, 'write')
         .mockImplementation(() => true);
