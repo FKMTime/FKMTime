@@ -23,7 +23,7 @@ const scene = (id: string, name: string): Scene => ({
 });
 
 const list: ScenesList = {
-    scenes: [scene("competition", "Competition"), scene("lunch", "Lunch")],
+    scenes: [scene("lunch", "Lunch"), scene("competition", "Competition")],
     activeSceneId: "competition",
 };
 
@@ -52,7 +52,10 @@ describe("ScenesButton", () => {
             })
         ).not.toBeNull();
         await userEvent.click(
-            within(dialog).getByRole("button", { name: "Lunch" })
+            within(dialog).getByRole("button", {
+                name: "Lunch",
+                pressed: false,
+            })
         );
         expect(applyScene).toHaveBeenCalledWith("lunch");
     });

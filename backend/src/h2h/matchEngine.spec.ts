@@ -60,6 +60,8 @@ describe('placeAttempt', () => {
       { pointNumber: 1, a: true, b: true },
     ];
     expect(placeAttempt(points, A)).toEqual({ kind: 'fill', pointNumber: 2 });
+    points[0].a = true;
+    expect(placeAttempt(points, A)).toEqual({ kind: 'new', pointNumber: 3 });
   });
 });
 
@@ -610,9 +612,9 @@ describe('holdSharedScrambles', () => {
   });
 
   it('goes by match order when both started waiting together', () => {
-    const [semi1, semi2] = holdSharedScrambles([
-      entry('Semifinal 1', 1, spareF1, { waitingSince: at(10) }),
+    const [semi2, semi1] = holdSharedScrambles([
       entry('Semifinal 2', 2, spareF1, { waitingSince: at(10) }),
+      entry('Semifinal 1', 1, spareF1, { waitingSince: at(10) }),
     ]);
 
     expect(semi1.scramble).toEqual(spareF1);

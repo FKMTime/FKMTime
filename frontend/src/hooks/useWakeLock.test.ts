@@ -15,6 +15,7 @@ describe("useWakeLock", () => {
         });
     });
     afterEach(() => {
+        vi.restoreAllMocks();
         Reflect.deleteProperty(navigator, "wakeLock");
     });
 
@@ -28,10 +29,19 @@ describe("useWakeLock", () => {
     });
 
     it("locks again when the tab becomes visible", async () => {
+        const visibility = vi
+            .spyOn(document, "visibilityState", "get")
+            .mockReturnValue("visible");
         renderHook(() => useWakeLock());
-        await act(async () => {
-            document.dispatchEvent(new Event("visibilitychange"));
-        });
+        const changeVisibility = async (state: DocumentVisibilityState) => {
+            visibility.mockReturnValue(state);
+            await act(async () => {
+                document.dispatchEvent(new Event("visibilitychange"));
+            });
+        };
+        await changeVisibility("hidden");
+        expect(request).toHaveBeenCalledTimes(1);
+        await changeVisibility("visible");
         expect(request).toHaveBeenCalledTimes(2);
     });
 

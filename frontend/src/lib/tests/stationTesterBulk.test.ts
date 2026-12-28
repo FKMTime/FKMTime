@@ -505,6 +505,18 @@ describe("runFastFill", () => {
                 }),
             ],
         });
+        expect(save.mock.calls[1][0]).toMatchObject({
+            roundId: "333-r1",
+            personId: "p2",
+            newAttempts: [
+                {
+                    competitorId: "p2",
+                    attemptNumber: 1,
+                    value: 900,
+                    penalty: 0,
+                },
+            ],
+        });
         expect(onProgress).toHaveBeenLastCalledWith({ sent: 3, total: 3 });
     });
 

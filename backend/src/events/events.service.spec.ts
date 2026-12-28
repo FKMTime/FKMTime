@@ -4,6 +4,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { logChanges } from '../change-log/changeLog';
 import { SyncService } from '../competition/sync.service';
 import { DbService } from '../db/db.service';
+import { eventsData } from '../events';
 import { EventsService } from './events.service';
 
 jest.mock('../change-log/changeLog', () => ({
@@ -60,8 +61,7 @@ describe('EventsService', () => {
   describe('getAllEvents', () => {
     it('should return all events', () => {
       const result = service.getAllEvents();
-      expect(result).toBeDefined();
-      expect(Array.isArray(result)).toBe(true);
+      expect(result).toEqual(eventsData);
     });
   });
 

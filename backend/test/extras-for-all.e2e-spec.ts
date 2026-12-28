@@ -176,14 +176,21 @@ describe('Extras for all attempts (e2e)', () => {
   it('requires a delegate', async () => {
     const result = await enterAttempts(1);
 
+    const body = {
+      resultId: result.id,
+      attemptIds: [result.attempts[0].id],
+      useFreshSet: false,
+      removeFromLive: false,
+    };
     await request(server())
       .post('/attempt/give-extras-for-all')
-      .send({
-        resultId: result.id,
-        attemptIds: [result.attempts[0].id],
-        useFreshSet: false,
-        removeFromLive: false,
-      })
+      .send(body)
       .expect(401);
+    await request(server())
+      .post('/attempt/give-extras-for-all')
+      .set(auth(users.tokens.NO_ROLE))
+      .send(body)
+      .expect(403);
+    expect(await attemptsOf(result.id)).toEqual(result.attempts);
   });
 });

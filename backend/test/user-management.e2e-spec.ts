@@ -367,6 +367,10 @@ describe('User management (e2e)', () => {
     it.each([[''], [null], [undefined]])(
       'changes its roles when the username sent is %p',
       async (sent) => {
+        await db.user.updateMany({
+          where: { id: { in: ids } },
+          data: { roles: [Role.STAFF] },
+        });
         for (const id of ids) {
           await as(organizer, request(server()).put(`/user/${id}`))
             .send({

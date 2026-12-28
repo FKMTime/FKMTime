@@ -122,6 +122,14 @@ describe("scenePromptNow", () => {
                 list(scene()),
                 wcif,
                 [room()],
+                at("2026-06-06T13:29:00Z")
+            )
+        ).not.toBeNull();
+        expect(
+            scenePromptNow(
+                list(scene()),
+                wcif,
+                [room()],
                 at("2026-06-06T13:31:00Z")
             )
         ).toBeNull();

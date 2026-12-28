@@ -12,6 +12,7 @@ import {
 } from './helpers/setup-roles.helper';
 import {
   connectSocketIo,
+  isSocketInRoom,
   joinRoom,
   listenOnRandomPort,
   recordEvents,
@@ -138,11 +139,13 @@ describe('venue screens (e2e, SPEC-022)', () => {
   });
 
   it('reconnects with its token and gets its program', async () => {
-    const { token, id } = await pairScreen();
+    const saved = { kind: 'message', text: 'Lunch until 13:00' };
+    const { socket, token, id } = await pairScreen({ program: saved });
+    socket.close();
     const again = await connect();
     const program = waitForEvent(again, 'screenProgram');
     again.emit('joinScreen', { token });
-    expect(await program).toMatchObject({ id, name: NAME });
+    expect(await program).toMatchObject({ id, name: NAME, program: saved });
   });
 
   it('tells a screen with an unknown token to pair again', async () => {
@@ -252,11 +255,10 @@ describe('venue screens (e2e, SPEC-022)', () => {
     await request(app.getHttpServer()).get('/screens').expect(401);
 
     const staff = await connect(users.STAFF.token);
+    const denied = waitForEvent(staff, 'exception');
     staff.emit('joinScreens');
-    const members = async () =>
-      (await gateway.server.in('screens').fetchSockets()).map((s) => s.id);
-    await new Promise((r) => setTimeout(r, 100));
-    expect(await members()).not.toContain(staff.id);
+    expect(await denied).toMatchObject({ status: 'error' });
+    expect(await isSocketInRoom(gateway, 'screens', staff)).toBe(false);
   });
 
   describe('missing volunteers slide', () => {

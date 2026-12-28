@@ -85,7 +85,6 @@ describe("DeviceItem signal", () => {
         const { container } = renderItem(
             device({
                 type: DeviceType.ATTENDANCE_RUNNER,
-                signal: undefined,
             }),
             "card"
         );

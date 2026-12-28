@@ -182,7 +182,7 @@ describe('SyncService', () => {
     });
 
     it('never stores the birthdates the private WCIF has', async () => {
-      const { prisma, service } = setup([]);
+      const { prisma, service, getWcif } = setup([]);
       const accepted = { status: 'accepted', isCompeting: true };
       prisma.user.findFirst.mockResolvedValue({
         id: 'user-1',
@@ -191,17 +191,23 @@ describe('SyncService', () => {
       });
       // Neither is imported yet, so both are created
       prisma.person.findMany.mockResolvedValue([]);
-      jest.spyOn(service['wcaService'], 'getWcif').mockResolvedValue({
+      const privateWcif = {
         ...wcif,
         persons: wcif.persons.map((person) => ({
           ...person,
           registration: accepted,
           birthdate: '2001-02-03',
         })),
-      } as never);
+      };
+      getWcif.mockImplementation(async (_id, token, isPublic) =>
+        isPublic && !token ? structuredClone(wcif) : privateWcif,
+      );
 
       await service.updateWcif('TestOpen2026', 'user-1');
 
+      expect(getWcif).toHaveBeenCalledWith('TestOpen2026', 'token');
+      const [update] = prisma.competition.updateManyAndReturn.mock.calls[0];
+      expect(update.data.wcif.persons).toEqual(wcif.persons);
       const [{ data }] = prisma.person.createManyAndReturn.mock.calls[0];
       expect(data).toHaveLength(2);
       for (const person of data) expect(person).not.toHaveProperty('birthdate');

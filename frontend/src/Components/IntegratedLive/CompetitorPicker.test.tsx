@@ -7,8 +7,8 @@ import CompetitorPicker, { PickableCompetitor } from "./CompetitorPicker";
 
 const competitors: PickableCompetitor[] = [
     { registrantId: 1, name: "Ada Example", problem: null },
-    { registrantId: 12, name: "Bea Example", problem: null },
     { registrantId: 120, name: "Cid Example", problem: null },
+    { registrantId: 12, name: "Bea Example", problem: null },
     { registrantId: 13, name: "Dan Example", problem: "Has attempts" },
 ];
 

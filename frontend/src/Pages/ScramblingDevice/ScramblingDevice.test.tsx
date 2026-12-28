@@ -164,7 +164,9 @@ describe("Scrambling", () => {
         vi.mocked(createScrambledAttempt).mockReset();
     });
 
-    const renderScrambling = (groupId: string | undefined = "333-r1-g2") =>
+    const renderScrambling = (
+        { groupId }: { groupId?: string } = { groupId: "333-r1-g2" }
+    ) =>
         render(
             <Scrambling
                 roundId="333-r1"
@@ -361,7 +363,7 @@ describe("Scrambling", () => {
             status: 404,
             data: null,
         });
-        renderScrambling(undefined);
+        renderScrambling({});
         scan("Scan the scrambler's card", "100");
         await screen.findByText("Sam Scrambler");
         scan("Scan the competitor's card", "200");

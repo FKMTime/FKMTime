@@ -450,6 +450,20 @@ describe('Head-to-head bracket setup (e2e)', () => {
       );
       expect(quarterfinal2.sideA.entrantId).toBe(seed4.id);
       expect(seed4.person.id).toBe(order[2]);
+
+      // Moving one of the tied competitors clears only their tie mark.
+      const moved = await putSeeds([
+        order[0],
+        order[3],
+        order[1],
+        order[2],
+        ...order.slice(4),
+      ]).expect(200);
+      const entrants = found((moved.body as View).bracket, 'bracket').entrants;
+      expect(
+        entrants.filter((e) => e.seedTieBroken).map((e) => e.person.id),
+      ).toEqual([order[0]]);
+      expect(entrants[2].person.id).toBe(order[1]);
     });
 
     it('replaces a competitor', async () => {

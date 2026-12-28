@@ -10,10 +10,7 @@ import {
 import {
   BLOCKED_RETRY_MS,
   buildBatch,
-  HEARTBEAT_MS,
   MAX_BACKOFF_MS,
-  MAX_REFUSED_BACKOFF_MS,
-  RESEND_GAP_MS,
   Uplink,
   UplinkRow,
   UplinkStore,
@@ -266,7 +263,7 @@ describe('Uplink', () => {
     expect(sent).toHaveLength(1);
     expect(sent[0].batch).toMatchObject({ fromSeq: 3, toSeq: 2, entries: [] });
 
-    advance(HEARTBEAT_MS - 1);
+    advance(29_999);
     await uplink.step();
     expect(sent).toHaveLength(1);
     advance(1);
@@ -289,15 +286,7 @@ describe('Uplink', () => {
     const delays: number[] = [];
     for (let i = 0; i < 9; i++) delays.push(await uplink.step());
     expect(delays).toEqual([
-      1_000,
-      2_000,
-      4_000,
-      8_000,
-      16_000,
-      32_000,
-      MAX_BACKOFF_MS,
-      MAX_BACKOFF_MS,
-      MAX_BACKOFF_MS,
+      1_000, 2_000, 4_000, 8_000, 16_000, 32_000, 60_000, 60_000, 60_000,
     ]);
     expect(state.error).toBe('the FKMTime cloud is having problems');
     expect(await uplink.step()).toBe(0);
@@ -377,10 +366,11 @@ describe('Uplink', () => {
   ])('stops for an hour on %s %s', async (status, code, message) => {
     const { uplink, state, sent, answers, advance } = setUp();
     answers.push({ status, body: { statusCode: status, code, message: '' } });
-    expect(await uplink.step()).toBe(BLOCKED_RETRY_MS);
+    const hour = 60 * 60_000;
+    expect(await uplink.step()).toBe(hour);
     expect(state.error).toContain(message);
 
-    advance(BLOCKED_RETRY_MS - 1);
+    advance(hour - 1);
     await uplink.step();
     expect(sent).toHaveLength(1);
     advance(1);
@@ -423,8 +413,8 @@ describe('Uplink', () => {
       128_000,
       256_000,
       512_000,
-      MAX_REFUSED_BACKOFF_MS,
-      MAX_REFUSED_BACKOFF_MS,
+      15 * 60_000,
+      15 * 60_000,
     ]);
     expect(sent.every((s) => s.batch.fromSeq === 1)).toBe(true);
     expect(state.error).toBe('the FKMTime cloud refused the changes');
@@ -538,11 +528,18 @@ describe('Uplink', () => {
     expect(await uplink.step()).toBe(1_000);
     expect(state.snapshots).toEqual(['r-1']);
 
-    advance(RESEND_GAP_MS);
-    answers.push(resend('r-1'));
+    advance(299_999);
+    answers.push(resend('r-2'));
     expect(await uplink.step()).toBe(2_000);
     expect(state.snapshots).toEqual(['r-1']);
-    expect(sent).toHaveLength(3);
+
+    advance(1);
+    answers.push(resend('r-1'), resend('r-3'));
+    expect(await uplink.step()).toBe(4_000);
+    expect(state.snapshots).toEqual(['r-1']);
+    expect(await uplink.step()).toBe(0);
+    expect(state.snapshots).toEqual(['r-1', 'r-3']);
+    expect(sent).toHaveLength(5);
   });
 
   it('starts a new stream on 422 CHAIN_MISMATCH', async () => {
@@ -795,12 +792,19 @@ describe('Uplink', () => {
   });
 
   it('acknowledges, then resends, when an answer has both', async () => {
-    const { uplink, state, answers } = setUp(3);
+    const { uplink, state, store, answers } = setUp(3);
+    const acknowledge = jest.spyOn(store, 'acknowledge');
+    const resend = jest.spyOn(store, 'resend');
     answers.push({
       status: 200,
       body: { ack: 2, ackChain: null, resend: { id: 'r-2' } },
     });
     await uplink.step();
+    expect(acknowledge).toHaveBeenCalledWith('stream-1', 2n, expect.any(Date));
+    expect(resend).toHaveBeenCalledWith('r-2', 'stream-1');
+    expect(acknowledge.mock.invocationCallOrder[0]).toBeLessThan(
+      resend.mock.invocationCallOrder[0],
+    );
     expect(state.snapshots).toEqual(['r-2']);
   });
 

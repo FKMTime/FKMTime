@@ -30,6 +30,8 @@ const wcif = {
             id: "pyram",
             rounds: [
                 { id: "pyram-r1", format: "m", timeLimit: null, cutoff: null },
+                { id: "pyram-r2", format: "m", timeLimit: null, cutoff: null },
+                { id: "pyram-r3", format: "m", timeLimit: null, cutoff: null },
             ],
         },
     ],
@@ -107,7 +109,7 @@ describe("PublicResultsBoard", () => {
                 wcif={wcif}
                 roundId="333-r1"
                 results={[]}
-                liveRoundIds={["pyram-r1"]}
+                liveRoundIds={["pyram-r2"]}
                 onRoundChange={onRoundChange}
             />
         );
@@ -115,7 +117,7 @@ describe("PublicResultsBoard", () => {
         await userEvent.click(screen.getByRole("radio", { name: "Round 2" }));
         expect(onRoundChange).toHaveBeenLastCalledWith("333-r2");
         await userEvent.click(screen.getByRole("radio", { name: /pyram/i }));
-        expect(onRoundChange).toHaveBeenLastCalledWith("pyram-r1");
+        expect(onRoundChange).toHaveBeenLastCalledWith("pyram-r2");
     });
 
     it("ranks a head-to-head round by its bracket, with the stage reached", () => {

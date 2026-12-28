@@ -28,8 +28,11 @@ describe("useDeferredDelete", () => {
         expect(result.current.isPending("w1")).toBe(true);
         expect(remove).not.toHaveBeenCalled();
 
-        await act(() => vi.advanceTimersByTimeAsync(8000));
-        expect(remove).toHaveBeenCalledWith("w1");
+        await act(() => vi.advanceTimersByTimeAsync(7999));
+        expect(result.current.isPending("w1")).toBe(true);
+        expect(remove).not.toHaveBeenCalled();
+        await act(() => vi.advanceTimersByTimeAsync(1));
+        expect(remove).toHaveBeenCalledExactlyOnceWith("w1");
         expect(onDeleted).toHaveBeenCalledOnce();
         expect(result.current.isPending("w1")).toBe(false);
     });

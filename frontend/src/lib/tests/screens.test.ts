@@ -121,20 +121,28 @@ describe("programSlides", () => {
         ).toEqual([{ type: "h2hMatch", roundId: "333-r3", matchNumber: 4 }]);
     });
 
-    it("has no slides for a message or the clock", () => {
+    it.each([
+        { kind: "blank" },
+        { kind: "message", text: "Lunch", subtitle: null },
+    ] as const)("has no slides for $kind", (program) => {
         expect(
-            programSlides(
-                { kind: "blank" },
-                { all, h2hRounds: [], livePages: 1 }
-            )
+            programSlides(program, { all, h2hRounds: [], livePages: 1 })
         ).toEqual([]);
     });
 });
 
 describe("slideDuration", () => {
     it("uses the rotation's seconds for the slide's type", () => {
+        const program: Program = {
+            kind: "rotation",
+            slides: [
+                { type: "live", enabled: true, seconds: 10 },
+                { type: "results", enabled: true, seconds: 40 },
+            ],
+        };
+        expect(slideDuration(program, { type: "live", page: 0 })).toBe(10_000);
         expect(
-            slideDuration(rotation(["live"], 40), { type: "live", page: 0 })
+            slideDuration(program, { type: "results", roundId: "222-r1" })
         ).toBe(40_000);
     });
 });

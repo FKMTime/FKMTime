@@ -115,6 +115,15 @@ describe("StationTester", () => {
                 sessionId: firstSession,
             }),
         ]);
+
+        const secondSession = sessionInput.value;
+        expect(secondSession).not.toBe("");
+        await sendAttempt(user);
+        expect(sendStationPacket).toHaveBeenNthCalledWith(
+            2,
+            "EnterAttempt",
+            expect.objectContaining({ sessionId: secondSession })
+        );
     });
 
     it("keeps a typed session ID when asked to", async () => {

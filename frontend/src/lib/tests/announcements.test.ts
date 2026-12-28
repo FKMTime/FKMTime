@@ -36,10 +36,8 @@ describe("group announcements (SPEC-022)", () => {
         const queue = enqueueAnnouncement([], announcement(), 1000);
 
         expect(currentAnnouncement(queue, 1000)?.announcement.id).toBe("a1");
-        expect(
-            currentAnnouncement(queue, 1000 + ANNOUNCEMENT_MS - 1)
-        ).not.toBeNull();
-        expect(currentAnnouncement(queue, 1000 + ANNOUNCEMENT_MS)).toBeNull();
+        expect(currentAnnouncement(queue, 1000 + 19_999)).not.toBeNull();
+        expect(currentAnnouncement(queue, 1000 + 20_000)).toBeNull();
     });
 
     it("shows the next group a few seconds after the Now card", () => {

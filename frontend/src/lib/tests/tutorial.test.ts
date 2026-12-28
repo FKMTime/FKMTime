@@ -91,14 +91,14 @@ describe("getUpcomingTutorials", () => {
     it("suggests a tutorial starting within 15 minutes", () => {
         expect(
             getUpcomingTutorials(
-                wcif("2026-11-17T09:14:00Z", "2026-11-17T09:30:00Z"),
+                wcif("2026-11-17T09:15:00Z", "2026-11-17T09:30:00Z"),
                 now
             )
         ).toEqual([
             {
                 name: "Tutorial for new competitors",
                 roomName: "Main Hall",
-                startTime: "2026-11-17T09:14:00Z",
+                startTime: "2026-11-17T09:15:00Z",
                 endTime: "2026-11-17T09:30:00Z",
                 timezone: "Europe/Warsaw",
                 key: "1-7",
@@ -118,7 +118,7 @@ describe("getUpcomingTutorials", () => {
     it("doesn't suggest one too early or once it has ended", () => {
         expect(
             getUpcomingTutorials(
-                wcif("2026-11-17T09:16:00Z", "2026-11-17T09:30:00Z"),
+                wcif("2026-11-17T09:15:00.001Z", "2026-11-17T09:30:00Z"),
                 now
             )
         ).toEqual([]);

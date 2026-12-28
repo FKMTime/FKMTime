@@ -93,7 +93,18 @@ describe("roomNowNext", () => {
 
 describe("restOfToday", () => {
     it("lists what hasn't ended, marking what runs, by name", () => {
-        const items = restOfToday(wcif, [room(["333-r1-g2"])], at("09:45"));
+        const twoDays = structuredClone(wcif);
+        const venue = twoDays.schedule.venues[0];
+        venue.timezone = "Europe/Warsaw";
+        // Still the 13th in UTC, already the 14th in Warsaw.
+        venue.rooms[0].activities.push({
+            ...venue.rooms[0].activities[1],
+            id: 42,
+            name: "Midnight break",
+            startTime: "2026-12-13T23:15:00Z",
+            endTime: "2026-12-13T23:45:00Z",
+        });
+        const items = restOfToday(twoDays, [room(["333-r1-g2"])], at("09:45"));
         expect(items.map((i) => [i.name, i.isRunning])).toEqual([
             ["3x3x3 Cube, Round 1", true],
             ["other-lunch", false],
@@ -126,10 +137,31 @@ describe("missingCount", () => {
                             total: 3,
                             missing: [{ name: "Ada", station: "S1" }],
                         },
+                        {
+                            role: "runners",
+                            total: 1,
+                            missing: [{ name: "Ben", station: null }],
+                        },
+                    ],
+                },
+                {
+                    roomId: "s",
+                    roomName: "Side hall",
+                    roomColor: "#fff",
+                    groupId: "333-r1-g2",
+                    roles: [
+                        {
+                            role: "judges",
+                            total: 2,
+                            missing: [
+                                { name: "Caro", station: "S2" },
+                                { name: "Dax", station: "S3" },
+                            ],
+                        },
                         { role: "runners", total: 1, missing: [] },
                     ],
                 },
             ])
-        ).toBe(1);
+        ).toBe(4);
     });
 });

@@ -236,14 +236,23 @@ describe("usePickerSteps", () => {
         expect(onPick).toHaveBeenCalledWith("666-r1-g1");
     });
 
-    it("forgets the round when another event is picked", () => {
-        const { result } = renderSteps();
-        act(() => result.current.pickEvent("333"));
-        act(() => result.current.pickRound("333-r2"));
-        act(() => result.current.pickEvent("333"));
-        expect(result.current.step).toBe("round");
-        expect(result.current.roundId).toBeUndefined();
-    });
+    it.each(["222", "333"])(
+        "forgets the selected %s round when picking 3x3",
+        (eventId) => {
+            const { result } = renderSteps();
+            act(() => result.current.pickEvent(eventId));
+            act(() =>
+                result.current.pickRound(
+                    eventId === "222" ? "222-r1" : "333-r2"
+                )
+            );
+            expect(result.current.roundId).toBeDefined();
+            act(() => result.current.pickEvent("333"));
+            expect(result.current.eventId).toBe("333");
+            expect(result.current.step).toBe("round");
+            expect(result.current.roundId).toBeUndefined();
+        }
+    );
 });
 
 describe("getRunningRoundId", () => {

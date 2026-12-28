@@ -42,8 +42,20 @@ describe("TvNowNextSlide", () => {
                         current: ["333-r1-g3"],
                         next: {
                             groupId: "333-r1-g4",
-                            startTime: "2026-12-13T14:10:00Z",
-                            estimatedStart: "2026-12-13T14:20:00Z",
+                            startTime: new Date(
+                                2026,
+                                11,
+                                13,
+                                14,
+                                10
+                            ).toISOString(),
+                            estimatedStart: new Date(
+                                2026,
+                                11,
+                                13,
+                                14,
+                                20
+                            ).toISOString(),
                         },
                     },
                 ]}
@@ -51,7 +63,7 @@ describe("TvNowNextSlide", () => {
         );
         expect(screen.getByText("3x3x3 Cube, Round 1, Group 3")).not.toBeNull();
         expect(screen.getByText("3x3x3 Cube, Round 1, Group 4")).not.toBeNull();
-        expect(screen.getByText(/about/)).not.toBeNull();
+        expect(screen.getByText("about 14:20")).not.toBeNull();
     });
 });
 

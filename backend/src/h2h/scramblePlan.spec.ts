@@ -55,7 +55,7 @@ describe('matchScrambleSets', () => {
 
     const plan = matchScrambleSets(
       matches,
-      buildPlanRows(matches),
+      buildPlanRows(matches).reverse(),
       sets([...letters(10)].reverse()),
     );
 

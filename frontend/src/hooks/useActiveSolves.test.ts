@@ -59,10 +59,17 @@ describe("useActiveSolves", () => {
             station(1, { inspection: 4000, inspectionRunning: true }),
             station(2, { time: 9000 }),
             station(4, { time: 3000, timerRunning: true }),
-            station(3, { time: 3000, timerRunning: true }),
+            station(3, { espId: 6, time: 3000, timerRunning: true }),
             station(5),
         ];
-        const rows = [1, 2, 3, 4, 5].map((id) => row(id, 4));
+        // The contender trails the other solver in the standings.
+        const rows = [
+            row(1, 4),
+            row(2, 4),
+            { ...row(3, 4), place: 4 },
+            { ...row(4, 4), place: 3 },
+            row(5, 4),
+        ];
         expect(render(stations, rows).result.current).toEqual([
             "p3 solving",
             "p4 solving",

@@ -3,7 +3,6 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { StationLastError } from "@/lib/interfaces";
-import { STATION_ERROR_TTL_MS } from "@/lib/stationErrors";
 
 import StationErrorIcon from "./StationErrorIcon";
 
@@ -80,11 +79,10 @@ describe("StationErrorIcon", () => {
 
     it("hides an error once it is 10 minutes old", () => {
         renderIcon(lastError({ at: new Date(NOW).toISOString() }));
+        act(() => vi.advanceTimersByTime(9 * 60_000 + 30_000));
         expect(screen.getByRole("button")).toBeTruthy();
 
-        act(() => {
-            vi.advanceTimersByTime(STATION_ERROR_TTL_MS);
-        });
+        act(() => vi.advanceTimersByTime(30_000));
 
         expect(screen.queryByRole("button")).toBeNull();
     });

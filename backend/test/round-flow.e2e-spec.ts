@@ -436,6 +436,7 @@ describe('Round flow: from check-in to submitted results (e2e)', () => {
       await db.result.count({ where: { roundId: ROUND_ID } }),
     );
 
+    stub.reset();
     for (const result of mine) {
       await request(server())
         .post('/result/double-check')

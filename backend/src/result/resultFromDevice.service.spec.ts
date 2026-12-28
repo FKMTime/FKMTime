@@ -211,13 +211,13 @@ describe('ResultFromDeviceService when the time limit runs out on an extra', () 
         status: AttemptStatus.EXTRA_GIVEN,
       }),
       stored({
-        id: 's2',
-        attemptNumber: 2,
+        id: 's3',
+        attemptNumber: 3,
         status: AttemptStatus.EXTRA_GIVEN,
       }),
       stored({
-        id: 's3',
-        attemptNumber: 3,
+        id: 's2',
+        attemptNumber: 2,
         status: AttemptStatus.EXTRA_GIVEN,
       }),
       stored({

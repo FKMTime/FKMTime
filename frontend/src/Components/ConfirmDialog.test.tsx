@@ -8,7 +8,12 @@ describe("ConfirmDialog", () => {
     it("defaults to a generic destructive confirmation", () => {
         render(<ConfirmDialog onConfirm={vi.fn()} onCancel={vi.fn()} />);
         expect(screen.getByText("Are you sure?")).toBeTruthy();
-        expect(screen.getByRole("button", { name: "Confirm" })).toBeTruthy();
+        expect(screen.getByText("This action cannot be undone.")).toBeTruthy();
+        expect(
+            screen
+                .getByRole("button", { name: "Confirm" })
+                .classList.contains("bg-destructive")
+        ).toBe(true);
     });
 
     it("uses the given label and reports the choice", async () => {

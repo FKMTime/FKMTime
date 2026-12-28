@@ -98,6 +98,8 @@ describe("ResultCheckCard", () => {
     it("confirms and skips", () => {
         const { onConfirm, onSkip } = renderCard();
         fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
+        expect(onConfirm).toHaveBeenCalledOnce();
+        expect(onSkip).not.toHaveBeenCalled();
         fireEvent.click(screen.getByRole("button", { name: "Skip" }));
         expect(onConfirm).toHaveBeenCalledOnce();
         expect(onSkip).toHaveBeenCalledOnce();

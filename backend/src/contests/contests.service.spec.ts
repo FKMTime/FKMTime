@@ -6,6 +6,7 @@ import { ContestsService } from './contests.service';
 
 describe('ContestsService', () => {
   let service: ContestsService;
+  const getAttemptsToEnterToWcaLive = jest.fn();
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
@@ -22,7 +23,7 @@ describe('ContestsService', () => {
         {
           provide: WcaService,
           useValue: {
-            getAttemptsToEnterToWcaLive: jest.fn(),
+            getAttemptsToEnterToWcaLive,
           },
         },
       ],
@@ -31,28 +32,27 @@ describe('ContestsService', () => {
     service = module.get<ContestsService>(ContestsService);
   });
 
-  it('should be defined', () => {
-    expect(service).toBeDefined();
-  });
-
-  describe('mapResults', () => {
-    it('should map results correctly', () => {
-      const results = [
-        {
-          wcaId: 'WCA123',
-          attempts: [{ result: 1234 }, { result: 1345 }],
-        },
-      ];
-
-      const mapped = service['mapResults'](results);
-
-      expect(mapped).toEqual([
-        {
-          wcaId: 'WCA123',
-          attempts: [{ result: 1234 }, { result: 1345 }],
-        },
-      ]);
+  it('omits the registrant ID when sending a scorecard to CubingContests', async () => {
+    const attempts = [{ result: 1234 }, { result: 1345 }];
+    getAttemptsToEnterToWcaLive.mockReturnValue({
+      competitionId: 'TestOpen2026',
+      eventId: 'mirror',
+      roundNumber: 1,
+      results: [{ registrantId: 7, wcaId: 'WCA123', attempts }],
     });
+    const post = jest
+      .spyOn(global, 'fetch')
+      .mockResolvedValue(new Response(null, { status: 201 }));
+    try {
+      await service.enterWholeScorecardToCubingContests({});
+      expect(post).toHaveBeenCalledTimes(1);
+      const [, options] = post.mock.calls[0];
+      expect(JSON.parse(String(options?.body)).results).toEqual([
+        { wcaId: 'WCA123', attempts },
+      ]);
+    } finally {
+      post.mockRestore();
+    }
   });
 
   describe('mapAttempts', () => {

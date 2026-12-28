@@ -457,26 +457,32 @@ describe("getRoomScheduleStatus with progress", () => {
         ).toEqual({ label: "5 min behind", tone: "warning" });
     });
 
-    it("judges the room by the group estimated furthest behind", () => {
-        expect(
-            getRoomScheduleStatus(
-                wcif,
-                "Main room",
-                ["333-r1-g1", "333-r1-g2"],
-                [],
-                at("09:30:00"),
-                progressOf({
-                    // 08:00–09:00, all in: 30 min behind
-                    "333-r1-g1": {
-                        entered: 100,
-                        firstAttemptAt: "2026-04-18T08:05:00Z",
-                    },
-                    // 09:00–10:00, at its planned pace from now: 10:30
-                    "333-r1-g2": { entered: 50 },
-                })
-            )
-        ).toEqual({ label: "~30 min behind", tone: "warning" });
-    });
+    it.each([
+        ["333-r1-g1", "333-r1-g2"],
+        ["333-r1-g2", "333-r1-g1"],
+    ])(
+        "judges the room by the group estimated furthest behind with %s first",
+        (first, second) => {
+            expect(
+                getRoomScheduleStatus(
+                    wcif,
+                    "Main room",
+                    [first, second],
+                    [],
+                    at("09:30:00"),
+                    progressOf({
+                        // Group 1 finished 30 min late.
+                        "333-r1-g1": { entered: 100, finished: 20 },
+                        // 25 in 25 min, 75 left: 10:45 against a 10:00 finish.
+                        "333-r1-g2": {
+                            entered: 25,
+                            firstAttemptAt: "2026-04-18T09:05:00Z",
+                        },
+                    })
+                )
+            ).toEqual({ label: "~45 min behind", tone: "warning" });
+        }
+    );
 
     it("is behind when an empty room is late starting its next group", () => {
         expect(

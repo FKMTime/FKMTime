@@ -432,10 +432,18 @@ describe('AttemptService extras for all attempts', () => {
     it('clears the double-check and sends the scorecard', async () => {
       await give(['s1'], { removeFromLive: false });
       prisma.result.update.mockClear();
+      resultService.sendResult.mockClear();
 
       await service.restoreExtraGrant('grant-1', 'user-1');
 
-      expect(prisma.result.update).toHaveBeenCalled();
+      expect(prisma.result.update).toHaveBeenCalledWith({
+        where: { id: 'result-1' },
+        data: {
+          isDoubleChecked: false,
+          doubleCheckedAt: null,
+          doubleCheckedBy: { disconnect: true },
+        },
+      });
       expect(resultService.sendResult).toHaveBeenCalledWith('result-1');
     });
 

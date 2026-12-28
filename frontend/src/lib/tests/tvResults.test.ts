@@ -49,9 +49,9 @@ describe("createAdvancingCheck", () => {
         const wcif = wcifWith({
             type: "round",
             roundId: "333-r1",
-            resultCondition: { type: "ranking", scope: "average", value: 3 },
+            resultCondition: { type: "ranking", scope: "average", value: 2 },
         });
-        expect(advancing(wcif, "333-r1", ranked(8))).toEqual([1, 2, 3]);
+        expect(advancing(wcif, "333-r1", ranked(8))).toEqual([1, 2]);
     });
 
     it("works a percent cut out from the competitors so far", () => {
@@ -60,7 +60,7 @@ describe("createAdvancingCheck", () => {
             roundId: "333-r1",
             resultCondition: { type: "percent", scope: "average", value: 50 },
         });
-        expect(advancing(wcif, "333-r1", ranked(7))).toEqual([1, 2, 3]);
+        expect(advancing(wcif, "333-r1", ranked(9))).toEqual([1, 2, 3, 4]);
     });
 
     it("keeps a result cut to the results under it", () => {
@@ -70,10 +70,15 @@ describe("createAdvancingCheck", () => {
             resultCondition: {
                 type: "resultAchieved",
                 scope: "average",
-                value: 1250,
+                value: 1200,
             },
         });
-        expect(advancing(wcif, "333-r1", ranked(8))).toEqual([1, 2, 3]);
+        // Everyone's best single beats the limit. Only the first average does.
+        const rows = [1100, 1200, 1300].map((average, i) => ({
+            ...row(i + 1, 1000),
+            average,
+        }));
+        expect(advancing(wcif, "333-r1", rows)).toEqual([1]);
     });
 
     it("never lets more than three quarters through", () => {
@@ -82,7 +87,7 @@ describe("createAdvancingCheck", () => {
             roundId: "333-r1",
             resultCondition: { type: "ranking", scope: "average", value: 16 },
         });
-        expect(advancing(wcif, "333-r1", ranked(4))).toEqual([1, 2, 3]);
+        expect(advancing(wcif, "333-r1", ranked(7))).toEqual([1, 2, 3, 4, 5]);
     });
 
     it("marks a final's podium", () => {

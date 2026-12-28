@@ -75,6 +75,7 @@ describe("current groups", () => {
     it("allows one group per event in a room", () => {
         expect(canAddGroup(["333-r1-g1"], "pyram-r1-g1")).toBe(true);
         expect(canAddGroup(["333-r1-g1"], "333-r1-g2")).toBe(false);
+        expect(canAddGroup(["333-r1-g1"], "333-r2-g1")).toBe(false);
     });
 
     it("lists official rounds that a change starts, once each", () => {

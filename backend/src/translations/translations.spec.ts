@@ -18,7 +18,13 @@ describe('station translations', () => {
   });
 
   it('sends every station text in every locale and no reply messages', () => {
-    for (const locale of getStationTranslations()) {
+    const station = getStationTranslations();
+    expect(station.map((l) => l.locale).sort()).toEqual(
+      getAllTranslations()
+        .map((l) => l.locale)
+        .sort(),
+    );
+    for (const locale of station) {
       expect(new Set(locale.translations.map((t) => t.key))).toEqual(
         STATION_TEXT_KEYS,
       );

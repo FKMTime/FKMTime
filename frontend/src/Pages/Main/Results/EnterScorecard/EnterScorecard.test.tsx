@@ -124,6 +124,12 @@ describe("EnterScorecard", () => {
 
         const firstTime = screen.getByLabelText("Attempt 1 time");
         await waitFor(() => expect(document.activeElement).toBe(firstTime));
+        for (let attempt = 2; attempt <= 5; attempt++) {
+            await userEvent.tab();
+            expect(document.activeElement).toBe(
+                screen.getByLabelText(`Attempt ${attempt} time`)
+            );
+        }
         // Penalties are left out of the Tab order
         for (const penalty of within(screen.getByRole("table")).getAllByRole(
             "combobox"
@@ -147,7 +153,7 @@ describe("EnterScorecard", () => {
             "Saved Casey Tester's scorecard"
         );
         expect(vi.mocked(enterScorecard).mock.calls[0][0].newAttempts).toEqual([
-            expect.objectContaining({ value: 1234 }),
+            expect.objectContaining({ attemptNumber: 5, value: 1234 }),
         ]);
         await waitFor(() => expect(document.activeElement).toBe(idInput));
     });
@@ -176,7 +182,7 @@ describe("EnterScorecard", () => {
     });
 
     it("keeps the scorecard and shows the error when saving fails", async () => {
-        vi.mocked(enterScorecard).mockResolvedValue({
+        vi.mocked(enterScorecard).mockResolvedValueOnce({
             status: 400,
             data: { message: "Time limit exceeded" },
         } as never);
@@ -191,6 +197,17 @@ describe("EnterScorecard", () => {
         expect(
             screen.getByRole("heading", { name: /Casey Tester/ })
         ).toBeTruthy();
+        expect(screen.getByLabelText("Attempt 1 time")).toHaveProperty(
+            "value",
+            "12.34"
+        );
+        fireEvent.click(screen.getByRole("button", { name: "Save scorecard" }));
+        expect((await screen.findByRole("status")).textContent).toContain(
+            "Saved Casey Tester's scorecard"
+        );
+        expect(vi.mocked(enterScorecard).mock.calls[1][0].newAttempts).toEqual([
+            expect.objectContaining({ attemptNumber: 1, value: 1234 }),
+        ]);
     });
 
     // Saving is what creates the result, so a blank one must not reach it (#779)

@@ -402,10 +402,20 @@ test.describe("extras for several attempts", () => {
 
         const dialog = await openExtrasDialog(page);
 
-        const overflow = await dialog.evaluate(
-            (element) => element.scrollWidth - element.clientWidth
-        );
-        expect(overflow).toBeLessThanOrEqual(0);
+        const bounds = await dialog.evaluate(async (element) => {
+            await Promise.all(
+                element.getAnimations().map((animation) => animation.finished)
+            );
+            const { left, right } = element.getBoundingClientRect();
+            return {
+                left,
+                right,
+                overflow: element.scrollWidth - element.clientWidth,
+            };
+        });
+        expect(bounds.overflow).toBeLessThanOrEqual(0);
+        expect(bounds.left).toBeGreaterThanOrEqual(0);
+        expect(bounds.right).toBeLessThanOrEqual(390);
     });
 
     test("a redo can be entered by hand", async ({ page, api }) => {

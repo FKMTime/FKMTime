@@ -42,6 +42,7 @@ const ESP = {
   unknown: 771099,
   requested: 771098,
 };
+const stationBSignKey = 770042;
 const CARD = {
   c1: 7710020,
   c2: 7710021,
@@ -131,13 +132,17 @@ describe('Station socket protocol (e2e)', () => {
     roomBId = roomB.id;
 
     stationAId = (await fixtures.createDevice('a', ESP.stationA, roomA.id)).id;
-    await fixtures.createDevice(
+    const stationB = await fixtures.createDevice(
       'b',
       ESP.stationB,
       roomB.id,
       DeviceType.STATION,
       HardwareVersion.V3,
     );
+    await db.device.update({
+      where: { id: stationB.id },
+      data: { signKey: stationBSignKey },
+    });
     await fixtures.createDevice('empty', ESP.stationEmpty, emptyRoom.id);
     await fixtures.createDevice(
       'missing-round',
@@ -229,6 +234,7 @@ describe('Station socket protocol (e2e)', () => {
       expect(status.data.devices).toEqual(
         expect.arrayContaining([
           { espId: ESP.stationA, signKey: ESP.stationA, soundEnabled: true },
+          { espId: ESP.stationB, signKey: stationBSignKey, soundEnabled: true },
           {
             espId: ESP.runnerAttendance,
             signKey: ESP.runnerAttendance,
@@ -246,7 +252,7 @@ describe('Station socket protocol (e2e)', () => {
       expect(res.data.fkmToken).toBe(69420);
       expect(res.data.devices).toContainEqual({
         espId: ESP.stationB,
-        signKey: ESP.stationB,
+        signKey: stationBSignKey,
         soundEnabled: true,
       });
     });
@@ -1154,7 +1160,7 @@ describe('Station socket protocol (e2e)', () => {
     let incidentSession: string;
     let incidentAttemptId: string;
 
-    it('creates an unresolved attempt and notifies the delegate', async () => {
+    it('creates an unresolved attempt and confirms the delegate call to the station', async () => {
       const data = attempt({ competitorId: CARD.c3, isDelegate: true });
       incidentSession = data.sessionId;
       // c3 already has an attempt + its extra; this is standard attempt 2

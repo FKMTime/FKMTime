@@ -21,10 +21,16 @@ const person = (fkmTimeHistory?: FKMTimeHistory | null) =>
 describe("isFirstFKMTimeCompetition", () => {
     it("is true only when every count is known and zero", () => {
         expect(isFirstFKMTimeCompetition(person(history({})))).toBe(true);
-        expect(
-            isFirstFKMTimeCompetition(person(history({ scrambled: 1 })))
-        ).toBe(false);
     });
+
+    it.each(["competed", "judged", "scrambled", "ran"] as const)(
+        "is false when the person has %s",
+        (role) => {
+            expect(
+                isFirstFKMTimeCompetition(person(history({ [role]: 1 })))
+            ).toBe(false);
+        }
+    );
 
     it("is false while the counts are unknown", () => {
         expect(isFirstFKMTimeCompetition(person(null))).toBe(false);

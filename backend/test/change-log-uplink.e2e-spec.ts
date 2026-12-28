@@ -16,6 +16,10 @@ import {
   FakeChangeCloud,
   ReceivedBatch,
 } from './helpers/fake-change-cloud.helper';
+import {
+  createRoleUsers,
+  deleteSetupUsers,
+} from './helpers/setup-roles.helper';
 
 const ROOM_NAME = 'e2e-uplink room';
 // Unique per run, as answered requests are remembered in the log
@@ -50,6 +54,7 @@ describe('Change log uplink (e2e)', () => {
   let db: DbService;
   let adminToken: string;
   let cloud: FakeChangeCloud;
+  let users: Awaited<ReturnType<typeof createRoleUsers>>;
   let rooms = 0;
 
   const uplinkRow = () =>
@@ -91,10 +96,12 @@ describe('Change log uplink (e2e)', () => {
     FakeChangeCloud.unconfigure();
     cloud = await FakeChangeCloud.start();
     ({ app, db, adminToken } = await createTestApp());
+    users = await createRoleUsers(app, db, 'uplink');
   });
 
   afterAll(async () => {
     FakeChangeCloud.unconfigure();
+    await deleteSetupUsers(db, 'uplink');
     await app.close();
     await cloud.close();
     await db.room.deleteMany({ where: { name: { startsWith: ROOM_NAME } } });
@@ -114,10 +121,26 @@ describe('Change log uplink (e2e)', () => {
 
   it('needs an organizer to read the status', async () => {
     await request(app.getHttpServer()).get('/cloud/status').expect(401);
+    await request(app.getHttpServer())
+      .get('/cloud/status')
+      .set('Authorization', `Bearer ${users.STAFF.token}`)
+      .expect(403);
+    await request(app.getHttpServer())
+      .get('/cloud/status')
+      .set('Authorization', `Bearer ${users.ORGANIZER.token}`)
+      .expect(200);
   });
 
   it('needs an organizer to retry', async () => {
     await request(app.getHttpServer()).post('/cloud/retry').expect(401);
+    await request(app.getHttpServer())
+      .post('/cloud/retry')
+      .set('Authorization', `Bearer ${users.STAFF.token}`)
+      .expect(403);
+    await request(app.getHttpServer())
+      .post('/cloud/retry')
+      .set('Authorization', `Bearer ${users.ORGANIZER.token}`)
+      .expect(202);
   });
 
   it('sends the log in order, as the bytes its chain was computed over', async () => {

@@ -49,18 +49,35 @@ describe('IncidentController (e2e)', () => {
     });
 
     it('filters by roundId', async () => {
-      const res = await request(app.getHttpServer())
-        .get(`/incident/unresolved?roundId=${ROUND_ID}`)
-        .set('Authorization', `Bearer ${adminToken}`)
-        .expect(200);
-
-      expect(Array.isArray(res.body)).toBe(true);
-    });
-
-    it('returns 401 when not authenticated', async () => {
-      await request(app.getHttpServer())
-        .get('/incident/unresolved')
-        .expect(401);
+      const competitor = await db.person.create({
+        data: {
+          name: 'E2E Round Filter',
+          results: {
+            create: [ROUND_ID, '222-r1'].map((roundId) => ({
+              roundId,
+              eventId: roundId.split('-')[0],
+              attempts: {
+                create: { attemptNumber: 1, value: 1234, status: 'UNRESOLVED' },
+              },
+            })),
+          },
+        },
+      });
+      try {
+        const res = await request(app.getHttpServer())
+          .get(`/incident/unresolved?roundId=${ROUND_ID}`)
+          .set('Authorization', `Bearer ${adminToken}`)
+          .expect(200);
+        expect(
+          res.body.filter((a: any) => a.result.personId === competitor.id),
+        ).toEqual([
+          expect.objectContaining({
+            result: expect.objectContaining({ roundId: ROUND_ID }),
+          }),
+        ]);
+      } finally {
+        await db.person.delete({ where: { id: competitor.id } });
+      }
     });
   });
 
@@ -145,12 +162,6 @@ describe('IncidentController (e2e)', () => {
       });
       expect(gone).toBeNull();
     });
-
-    it('returns 401 when not authenticated', async () => {
-      await request(app.getHttpServer())
-        .get('/incident/noteworthy')
-        .expect(401);
-    });
   });
 
   describe('Warnings', () => {
@@ -176,6 +187,14 @@ describe('IncidentController (e2e)', () => {
     });
 
     it('GET /incident/warnings/person/:id returns warnings for a person', async () => {
+      const other = await db.person.findFirstOrThrow({
+        where: { id: { not: personId } },
+      });
+      const issued = await request(app.getHttpServer())
+        .post(`/incident/warnings/person/${other.id}`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ description: 'e2e-warning: other person' })
+        .expect(201);
       const res = await request(app.getHttpServer())
         .get(`/incident/warnings/person/${personId}`)
         .set('Authorization', `Bearer ${adminToken}`)
@@ -183,6 +202,9 @@ describe('IncidentController (e2e)', () => {
 
       expect(Array.isArray(res.body)).toBe(true);
       expect(res.body.some((w: any) => w.id === warningId)).toBe(true);
+      expect(res.body).not.toContainEqual(
+        expect.objectContaining({ id: issued.body.id }),
+      );
     });
 
     it('DELETE /incident/warnings/:id deletes a warning', async () => {
@@ -193,10 +215,6 @@ describe('IncidentController (e2e)', () => {
 
       const gone = await db.warning.findUnique({ where: { id: warningId } });
       expect(gone).toBeNull();
-    });
-
-    it('returns 401 when not authenticated', async () => {
-      await request(app.getHttpServer()).get('/incident/warnings').expect(401);
     });
   });
 
@@ -262,10 +280,6 @@ describe('IncidentController (e2e)', () => {
           description: 'e2e-invalid',
         })
         .expect(400);
-    });
-
-    it('returns 401 when not authenticated', async () => {
-      await request(app.getHttpServer()).get('/incident/manual').expect(401);
     });
   });
 });

@@ -59,18 +59,20 @@ const rooms = [
     { id: "main", name: "Main hall", currentGroupIds: ["333-r1-g1"] },
 ];
 
-const renderSlide = (
+const slide = (
     stations: StationInfo[],
     page?: { page: number; pages: number }
-) =>
-    render(
-        <TvLiveSlide
-            stations={stations}
-            rooms={rooms}
-            recordFor={createRecordLookup(records)}
-            {...page}
-        />
-    );
+) => (
+    <TvLiveSlide
+        stations={stations}
+        rooms={rooms}
+        recordFor={createRecordLookup(records)}
+        {...page}
+    />
+);
+
+const renderSlide = (...args: Parameters<typeof slide>) =>
+    render(slide(...args));
 
 const numbered = (count: number) =>
     Array.from({ length: count }, (_, index) =>
@@ -108,10 +110,12 @@ describe("TV live solving slide (SPEC-017)", () => {
     });
 
     it("shows a DNF the judge picked in place of the time", () => {
-        renderSlide([station({ pendingPenalty: -1 })]);
+        const { rerender } = renderSlide([station({})]);
+        expect(within(card("Station 1")).getByText("12.34")).toBeTruthy();
+        rerender(slide([station({ pendingPenalty: -1 })]));
 
         expect(within(card("Station 1")).getByText("DNF")).toBeTruthy();
-        expect(within(card("Station 1")).queryByText("123.40")).toBeNull();
+        expect(within(card("Station 1")).queryByText("12.34")).toBeNull();
     });
 
     it("tags a stopped time that would set a national record", () => {
@@ -149,7 +153,11 @@ describe("TV live solving slide (SPEC-017)", () => {
         const solves = within(card("Station 1")).getByRole("list", {
             name: "Solves",
         });
-        expect(within(solves).getByText("NR")).toBeTruthy();
+        const [first, second] = within(solves).getAllByRole("listitem");
+        expect(within(first).getByText("5.74")).toBeTruthy();
+        expect(within(first).getByText("NR")).toBeTruthy();
+        expect(within(second).getByText("7.02")).toBeTruthy();
+        expect(within(second).queryByText("NR")).toBeNull();
     });
 
     it("shows an offline station as just its number", () => {

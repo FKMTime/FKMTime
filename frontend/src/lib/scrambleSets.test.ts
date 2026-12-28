@@ -8,8 +8,6 @@ describe("getLastSetNumber", () => {
     });
 
     it("is the highest set, whatever order the sets come in", () => {
-        expect(
-            getLastSetNumber([{ set: "A" }, { set: "C" }, { set: "B" }])
-        ).toBe(3);
+        expect(getLastSetNumber([{ set: "C" }, { set: "A" }])).toBe(3);
     });
 });

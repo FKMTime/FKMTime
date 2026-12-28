@@ -83,9 +83,18 @@ describe("CheckInPanel", () => {
         await userEvent.type(screen.getByLabelText(/Scan a card/), "0004");
         expect((submit as HTMLButtonElement).disabled).toBe(true);
 
-        for (const checkbox of screen.getAllByRole("checkbox"))
+        const checks = screen.getAllByRole("checkbox");
+        expect(checks).toHaveLength(4);
+        for (const checkbox of checks) await userEvent.click(checkbox);
+        for (const checkbox of checks) {
             await userEvent.click(checkbox);
-        expect(screen.getAllByRole("checkbox")).toHaveLength(4);
+            expect((submit as HTMLButtonElement).disabled).toBe(true);
+            await userEvent.click(checkbox);
+        }
+        const card = screen.getByLabelText(/Scan a card/);
+        await userEvent.clear(card);
+        expect((submit as HTMLButtonElement).disabled).toBe(true);
+        await userEvent.type(card, "0004");
         expect(
             screen.getByRole("checkbox", {
                 name: /date of birth .* matches the printed competitor list/,

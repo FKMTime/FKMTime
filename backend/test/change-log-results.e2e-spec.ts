@@ -1,4 +1,5 @@
 import { INestApplication } from '@nestjs/common';
+import { DNS_VALUE } from 'src/constants';
 import { DbService } from 'src/db/db.service';
 import * as request from 'supertest';
 
@@ -25,7 +26,7 @@ const JUDGE_CARD = 7860002;
 
 interface ResultData {
   roundId: string;
-  attempts: { id: string; number: number; value: number }[];
+  attempts: { id: string; number: number; value: number; penalty: number }[];
 }
 
 describe('Change log of results (e2e)', () => {
@@ -187,10 +188,22 @@ describe('Change log of results (e2e)', () => {
     const logged = await entriesSince(before, 'result', result.id);
     expect(logged).toHaveLength(1);
     const data = logged[0].data as unknown as ResultData;
-    expect(data.attempts.length).toBeGreaterThan(1);
-    expect(data.attempts.length).toBe(
-      await db.attempt.count({ where: { resultId: result.id } }),
-    );
+    const saved = await db.attempt.findMany({
+      where: { resultId: result.id },
+      orderBy: { attemptNumber: 'asc' },
+    });
+    expect(saved.length).toBeGreaterThan(1);
+    expect(data.attempts).toHaveLength(saved.length);
+    for (const { id, attemptNumber, value } of saved) {
+      expect(data.attempts).toContainEqual(
+        expect.objectContaining({
+          id,
+          number: attemptNumber,
+          value,
+          penalty: attemptNumber === 1 ? 0 : DNS_VALUE,
+        }),
+      );
+    }
   });
 
   it('logs a deleted result as gone, with what the deletion changed', async () => {

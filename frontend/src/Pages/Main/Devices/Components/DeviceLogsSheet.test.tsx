@@ -102,13 +102,20 @@ describe("DeviceLogsSheet", () => {
     it("ignores events for other devices", () => {
         renderSheet();
         fire("deviceLogSnapshot", snapshot());
+        fire(
+            "deviceLogSnapshot",
+            snapshot({ deviceId: "other", lines: ["foreign snapshot"] })
+        );
         fire("deviceLogLines", {
             deviceId: "other",
             lines: ["not mine"],
             skipped: 0,
         });
 
-        expect(screen.getByRole("log").textContent).not.toContain("not mine");
+        const log = screen.getByRole("log").textContent;
+        expect(log).toContain("first line");
+        expect(log).not.toContain("foreign snapshot");
+        expect(log).not.toContain("not mine");
     });
 
     it("says when the server can't see the logs, without a download", () => {

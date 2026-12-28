@@ -7,10 +7,15 @@ import { updateAttempt } from "@/lib/attempt";
 import { refreshMyDelegateGrants } from "@/lib/delegateGrants";
 import { Attempt, Result } from "@/lib/interfaces";
 import { RankedResult } from "@/lib/ranking";
+import { deleteResultById } from "@/lib/results";
 import { ConfirmProvider } from "@/providers/ConfirmProvider";
 
 import ResultsTable, { ResultsTableLive } from "./ResultsTable";
 
+vi.mock("@/lib/results", async (importOriginal) => ({
+    ...(await importOriginal<object>()),
+    deleteResultById: vi.fn(async () => 204),
+}));
 vi.mock("@/lib/attempt", async (importOriginal) => ({
     ...(await importOriginal<object>()),
     updateAttempt: vi.fn(async () => ({ status: 200 })),
@@ -62,6 +67,7 @@ const row = {
 
 describe("ResultsTable", () => {
     it("opens the result as the primary action and deletes from the menu", async () => {
+        const onChanged = vi.fn();
         render(
             <ConfirmProvider>
                 <MemoryRouter initialEntries={["/results/round/333-r1"]}>
@@ -73,7 +79,7 @@ describe("ResultsTable", () => {
                                     rows={[row]}
                                     maxAttempts={5}
                                     format="a"
-                                    onChanged={vi.fn()}
+                                    onChanged={onChanged}
                                 />
                             }
                         />
@@ -96,7 +102,14 @@ describe("ResultsTable", () => {
         );
         const items = await screen.findAllByRole("menuitem");
         expect(items.map((i) => i.textContent)).toEqual(["Delete result"]);
-        await userEvent.keyboard("{Escape}");
+        await userEvent.click(items[0]);
+        const dialog = await screen.findByRole("dialog");
+        expect(deleteResultById).not.toHaveBeenCalled();
+        await userEvent.click(
+            within(dialog).getByRole("button", { name: "Delete result" })
+        );
+        expect(deleteResultById).toHaveBeenCalledWith("res1");
+        expect(onChanged).toHaveBeenCalledOnce();
 
         await userEvent.click(
             within(desktopRow).getByRole("button", { name: "View attempts" })

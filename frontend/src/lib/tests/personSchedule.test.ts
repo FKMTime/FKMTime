@@ -259,10 +259,21 @@ describe("noShowGroupIds", () => {
 
 describe("groupScheduleByDay", () => {
     it("splits entries by the venue's day", () => {
-        const days = groupScheduleByDay(getPersonSchedule(wcif, 7, [], now));
+        const entries = getPersonSchedule(wcif, 7, [], now);
+        // 00:30 on the 19th in Warsaw.
+        const late = {
+            ...entries[0],
+            startTime: "2026-04-18T22:30:00Z",
+            endTime: "2026-04-18T22:45:00Z",
+        };
+        const days = groupScheduleByDay([
+            ...entries.slice(0, 2),
+            late,
+            ...entries.slice(2),
+        ]);
         expect(days.map((d) => [d.day, d.entries.length])).toEqual([
             ["2026-04-18", 2],
-            ["2026-04-19", 1],
+            ["2026-04-19", 2],
         ]);
     });
 });

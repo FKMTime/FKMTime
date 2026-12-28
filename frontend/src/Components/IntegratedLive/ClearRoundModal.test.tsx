@@ -21,9 +21,16 @@ describe("ClearRoundModal", () => {
         const button = screen.getByRole("button", { name: "Clear round" });
 
         expect(button.hasAttribute("disabled")).toBe(true);
-        await userEvent.type(screen.getByRole("textbox"), "333-r1");
+        const input = screen.getByRole("textbox");
+        await userEvent.type(input, "333-r2");
+        expect(button.hasAttribute("disabled")).toBe(true);
+        await userEvent.click(button);
+        expect(clear).not.toHaveBeenCalled();
+
+        await userEvent.clear(input);
+        await userEvent.type(input, "333-r1");
         await userEvent.click(button);
 
-        expect(clear).toHaveBeenCalledWith("333-r1");
+        expect(clear).toHaveBeenCalledExactlyOnceWith("333-r1");
     });
 });

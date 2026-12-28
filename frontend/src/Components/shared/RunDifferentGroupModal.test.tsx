@@ -148,8 +148,12 @@ describe("RunDifferentGroupModal", () => {
         await waitFor(() => expect(onClose).toHaveBeenCalled());
     });
 
-    it("needs a group and a station", async () => {
-        renderModal();
+    it.each([
+        {},
+        { initialStationIds: ["s1"] },
+        { initialGroupId: "333-r1-g2" },
+    ])("needs both a group and a station with %o", async (initial) => {
+        renderModal(initial);
 
         await screen.findByRole("checkbox", { name: "Station 1" });
         expect(
