@@ -197,7 +197,7 @@ describe('PersonForDeviceService on a station in tutorial mode (SPEC-012)', () =
   });
 });
 
-describe('PersonForDeviceService with data the WCIF does not have', () => {
+describe('PersonForDeviceService with WCIF registrations and rounds', () => {
   const wcif = {
     events: [
       {
@@ -222,6 +222,68 @@ describe('PersonForDeviceService with data the WCIF does not have', () => {
       { extendTutorial: jest.fn() } as never,
       storedWcifFrom(prisma),
     );
+
+  it.each([
+    ['333-r1-g1', '222-r1-g1'],
+    ['222-r1-g1', '333-r1-g1'],
+  ])(
+    'only offers the eligible round when %s precedes %s',
+    async (first, second) => {
+      const person = {
+        id: 'p',
+        registrantId: 1,
+        name: 'Test Competitor',
+        cardId: '200',
+      };
+      const activities = [
+        {
+          id: 1,
+          activityCode: '333-r1',
+          childActivities: [{ id: 2, activityCode: '333-r1-g2' }],
+        },
+      ];
+      const competition = {
+        wcif: {
+          events: ['333', '222'].map((id) => ({
+            id,
+            rounds: [{ id: id + '-r1', format: 'a' }],
+          })),
+          persons: [
+            {
+              registrantId: person.registrantId,
+              assignments: [{ activityId: 2, assignmentCode: 'competitor' }],
+              registration: { eventIds: ['333'] },
+            },
+          ],
+          schedule: { venues: [{ rooms: [{ activities }] }] },
+        },
+      };
+      const reply = await service(
+        {
+          competition: { findFirst: async () => competition },
+          result: { findMany: async () => [] },
+          device: {
+            findFirst: async () => ({
+              tutorialEndsAt: null,
+              customGroupId: null,
+              hwVersion: null,
+              room: { currentGroupIds: [first, second] },
+            }),
+          },
+        },
+        { getPersonByCardId: async () => person },
+        {
+          getNextAttemptData: async () => ({
+            scrambleData: { num: 1, isExtra: false },
+          }),
+        },
+      ).getPersonInfo('200', 7, true);
+
+      expect(reply).toMatchObject({
+        possibleGroups: [{ groupId: '333-r1-g1' }],
+      });
+    },
+  );
 
   it('answers a card of someone added on site, who has no WCIF entry', async () => {
     const person = {

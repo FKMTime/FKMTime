@@ -200,7 +200,10 @@ describe('Station socket protocol (e2e)', () => {
       CARD.foreignJudge,
     );
     await fixtures.giveCard(
-      pick('not in skewb', (p) => !registeredFor('skewb')(p)),
+      pick(
+        'in 333 but not skewb',
+        (p) => registeredFor('333')(p) && !registeredFor('skewb')(p),
+      ),
       CARD.notRegistered,
     );
 
@@ -478,6 +481,38 @@ describe('Station socket protocol (e2e)', () => {
       expect(bld.name).toBe(bld.secondaryText);
       expect(bld.name).toMatch(/ - R1$/);
     });
+
+    it.each([
+      ['333-r1-g1', 'skewb-r1-g1'],
+      ['skewb-r1-g1', '333-r1-g1'],
+    ])(
+      'excludes the unregistered event when %s precedes %s',
+      async (first, second) => {
+        const room = await db.room.findUniqueOrThrow({
+          where: { id: roomAId },
+        });
+        await db.room.update({
+          where: { id: room.id },
+          data: { currentGroupIds: [first, second] },
+        });
+        try {
+          const res = await station.request('PersonInfo', {
+            cardId: CARD.notRegistered.toString(),
+            espId: ESP.stationA,
+            isCompetitor: true,
+          });
+          expect(res).toMatchObject({
+            type: 'PersonInfoResp',
+            data: { possibleGroups: [{ groupId: '333-r1-g1' }] },
+          });
+        } finally {
+          await db.room.update({
+            where: { id: room.id },
+            data: { currentGroupIds: room.currentGroupIds },
+          });
+        }
+      },
+    );
 
     it('returns no groups when the station is unknown', async () => {
       const res = await station.request('PersonInfo', {

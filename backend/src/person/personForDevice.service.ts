@@ -7,7 +7,7 @@ import {
 import { DbService } from 'src/db/db.service';
 import { StoredWcifService } from 'src/db/storedWcif.service';
 import { DeviceService } from 'src/device/device.service';
-import { getStationGroupIds } from 'src/device/stationRounds';
+import { getStationGroupIds, groupIdToRoundId } from 'src/device/stationRounds';
 import { isInTutorial, TUTORIAL_GROUP_ID } from 'src/device/tutorial';
 import { eventsData, getMaxPenalty } from 'src/events';
 import { isH2hRound } from 'src/h2h/h2hRound';
@@ -217,8 +217,7 @@ export class PersonForDeviceService {
         const eventId = g.split('-')[0];
         return (
           competitorGroups.some(
-            (group) =>
-              group.split('-g')[0] === possibleGroups[0].split('-g')[0],
+            (group) => groupIdToRoundId(group) === groupIdToRoundId(g),
           ) ||
           eventsData.find((e) => e.id === eventId)?.isUnofficial ||
           registeredEventIds.includes(eventId)
