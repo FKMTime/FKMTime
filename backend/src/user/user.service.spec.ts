@@ -63,10 +63,6 @@ describe('UserService', () => {
     wcaService = module.get<WcaService>(WcaService);
   });
 
-  it('should be defined', () => {
-    expect(service).toBeDefined();
-  });
-
   describe('getAllUsers', () => {
     it('should return all users', async () => {
       const mockUsers = [

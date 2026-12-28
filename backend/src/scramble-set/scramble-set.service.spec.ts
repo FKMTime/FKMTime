@@ -49,10 +49,6 @@ describe('ScrambleSetService', () => {
     dbService = module.get<DbService>(DbService);
   });
 
-  it('should be defined', () => {
-    expect(service).toBeDefined();
-  });
-
   describe('getScrambleSetCounts', () => {
     it('counts scramble sets per round', async () => {
       jest

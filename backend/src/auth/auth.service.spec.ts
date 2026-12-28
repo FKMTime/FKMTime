@@ -55,10 +55,6 @@ describe('AuthService', () => {
     jwtService = module.get<JwtService>(JwtService);
   });
 
-  it('should be defined', () => {
-    expect(service).toBeDefined();
-  });
-
   describe('generateAuthJwt', () => {
     it('should generate a JWT token', async () => {
       const payload = { userId: 'user123', roles: [] };

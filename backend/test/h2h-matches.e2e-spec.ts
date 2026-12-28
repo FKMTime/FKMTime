@@ -547,22 +547,6 @@ describe('Head-to-head matches (e2e)', () => {
       expect(point.attemptA?.value).toBe(1200);
       expect(point.winnerSide).toBe('B');
     });
-
-    it('keeps the winners when an attempt is edited after the match', async () => {
-      const semi = await winForA(1);
-      const before = matchOf(await getView(), 1);
-      const [attemptA] = await attemptsOf(semi.a);
-
-      await edit(attemptA as AttemptView, 5000).expect(200);
-
-      const after = matchOf(await getView(), 1);
-      expect(after.sets[0].points[0].attemptA?.value).toBe(5000);
-      expect(after.sets[0].points.map((p) => p.winnerSide)).toEqual(
-        before.sets[0].points.map((p) => p.winnerSide),
-      );
-      expect(after.winnerSide).toBe('A');
-      expect(after.status).toBe('FINISHED');
-    });
   });
 
   describe('scrambles', () => {

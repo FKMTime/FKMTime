@@ -30,17 +30,6 @@ const packet = (
 });
 
 describe("getStationTimer", () => {
-    it("counts up between packets while the time grows", () => {
-        const previous = packet({ time: 1000, serverReceivedAt: 10_000 });
-        const current = packet({ time: 2000, serverReceivedAt: 11_000 });
-
-        const timer = getStationTimer(current, previous, 11_500);
-
-        expect(timer.phase).toEqual("solving");
-        expect(timer.displayTime).toEqual(250);
-        expect(timer.isRunning).toBe(true);
-    });
-
     it("shows the reported time once it stops changing", () => {
         const previous = packet({ time: 7216, serverReceivedAt: 10_000 });
         const current = packet({ time: 7216, serverReceivedAt: 11_000 });

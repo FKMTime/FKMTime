@@ -122,10 +122,6 @@ describe('DeviceService', () => {
     cardAssign = module.get<CardAssignService>(CardAssignService);
   });
 
-  it('should be defined', () => {
-    expect(service).toBeDefined();
-  });
-
   describe('getAllDevices', () => {
     it('should return all devices with attempt counts', async () => {
       const mockDevices = [

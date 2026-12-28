@@ -879,6 +879,8 @@ describe('Head-to-head match exceptions (e2e)', () => {
 
       const after = matchOf(await getView(), 1);
       expect(after.winnerSide).toBe('A');
+      expect(after.status).toBe('FINISHED');
+      expect(pointsOf(after)[0].attemptA?.value).toBe(5000);
       expect(
         pointsOf(after).map((p) => [p.winnerSide, p.amendedAfterMatch]),
       ).toEqual([

@@ -65,10 +65,6 @@ describe('AttendanceService', () => {
     appGateway = module.get<AppGateway>(AppGateway);
   });
 
-  it('should be defined', () => {
-    expect(service).toBeDefined();
-  });
-
   describe('getAttendanceByGroupId', () => {
     it('should return attendance for a group', async () => {
       const mockAttendance = [
