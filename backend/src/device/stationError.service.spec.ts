@@ -118,7 +118,7 @@ describe('StationErrorService', () => {
   it('drops an error after 10 minutes and says so', () => {
     service.handleReply(1, error('noGroups'));
 
-    jest.advanceTimersByTime(STATION_ERROR_TTL_MS - 1);
+    jest.advanceTimersByTime(599_999);
     service.dropExpired();
     expect(service.getLastError(1)).not.toBeNull();
 

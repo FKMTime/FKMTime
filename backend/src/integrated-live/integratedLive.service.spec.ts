@@ -395,6 +395,7 @@ describe('IntegratedLiveService', () => {
   });
 
   it('never makes more than 30 requests a minute', async () => {
+    const now = jest.spyOn(Date, 'now').mockReturnValue(0);
     for (let i = 0; i < 40; i += 1) await service.queueClear('333-r1', i);
 
     await service.run();
@@ -402,6 +403,15 @@ describe('IntegratedLiveService', () => {
 
     expect(connection.authorizedFetch).toHaveBeenCalledTimes(30);
     expect(store.clears).toHaveLength(10);
+
+    now.mockReturnValue(59_999);
+    await service.run();
+    expect(connection.authorizedFetch).toHaveBeenCalledTimes(30);
+
+    now.mockReturnValue(60_000);
+    await service.run();
+    expect(connection.authorizedFetch).toHaveBeenCalledTimes(40);
+    expect(store.clears).toHaveLength(0);
   });
 
   describe('reading back', () => {

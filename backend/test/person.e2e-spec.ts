@@ -56,15 +56,21 @@ describe('PersonController (e2e)', () => {
     });
 
     it('filters by search', async () => {
-      const res = await request(app.getHttpServer())
-        .get('/person/all?search=Gala')
-        .set('Authorization', `Bearer ${adminToken}`)
-        .expect(200);
-
-      expect(Array.isArray(res.body)).toBe(true);
-      res.body.forEach((p: any) =>
-        expect(p.name.toLowerCase()).toContain('gala'),
-      );
+      const match = await db.person.create({
+        data: { name: 'E2E Search Target' },
+      });
+      try {
+        const res = await request(app.getHttpServer())
+          .get('/person/all')
+          .query({ search: 'search target' })
+          .set('Authorization', `Bearer ${adminToken}`)
+          .expect(200);
+        expect(res.body).toEqual([
+          expect.objectContaining({ id: match.id, name: match.name }),
+        ]);
+      } finally {
+        await db.person.delete({ where: { id: match.id } });
+      }
     });
 
     it('returns 401 when not authenticated', async () => {

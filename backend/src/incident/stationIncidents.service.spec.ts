@@ -27,7 +27,7 @@ describe('StationIncidentsService (SPEC-017)', () => {
   };
 
   it('lists each station once, with its latest unresolved attempt', async () => {
-    const { service } = setUp([
+    const { prisma, service } = setUp([
       attempt('a1', { name: 'Station 10', espId: 10 }, 1),
       attempt('a2', { name: 'Station 2', espId: 2 }, 2),
       attempt('a3', { name: 'Station 10', espId: 10 }, 3),
@@ -47,6 +47,9 @@ describe('StationIncidentsService (SPEC-017)', () => {
         createdAt: '2026-03-14T10:03:00.000Z',
       },
     ]);
+    expect(prisma.attempt.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ orderBy: { createdAt: 'asc' } }),
+    );
   });
 
   it('reads only unresolved attempts entered on a station', async () => {
@@ -68,8 +71,11 @@ describe('StationIncidentsService (SPEC-017)', () => {
     service.onModuleInit();
     const listener = appGateway.onAttemptsChanged.mock.calls[0][0];
 
+    const updated = new Promise<void>((resolve) => {
+      appGateway.setStationIncidents.mockImplementationOnce(() => resolve());
+    });
     listener();
-    await service.refresh();
+    await updated;
 
     expect(appGateway.setStationIncidents).toHaveBeenCalledWith([
       expect.objectContaining({ deviceName: 'Station 1' }),

@@ -162,6 +162,14 @@ describe('IncidentService', () => {
       const result = await service.getResolvedIncidents();
 
       expect(result).toEqual(mockIncidents);
+      expect(dbService.attempt.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            status: { in: [AttemptStatus.RESOLVED, AttemptStatus.EXTRA_GIVEN] },
+          },
+          orderBy: { solvedAt: 'desc' },
+        }),
+      );
     });
 
     it('should filter by search term', async () => {
@@ -170,12 +178,14 @@ describe('IncidentService', () => {
         .spyOn(dbService.attempt, 'findMany')
         .mockResolvedValue(mockIncidents as any);
 
-      await service.getResolvedIncidents('John');
+      await service.getResolvedIncidents('Example');
 
       expect(dbService.attempt.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
           where: expect.objectContaining({
-            result: expect.any(Object),
+            result: {
+              person: { name: { contains: 'Example', mode: 'insensitive' } },
+            },
           }),
         }),
       );

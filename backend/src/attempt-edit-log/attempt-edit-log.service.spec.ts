@@ -49,12 +49,14 @@ describe('AttemptEditLogService', () => {
   });
 
   it("leaves the log to the caller's transaction", async () => {
+    const create = jest.fn();
     await service.log(snapshot, new Date(), 'user-1', 'Updated', {
-      db: prisma as never,
+      db: { attemptEditLog: { create } } as never,
       afterCommit: jest.fn(),
     });
 
-    expect(prisma.attemptEditLog.create).toHaveBeenCalled();
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(prisma.attemptEditLog.create).not.toHaveBeenCalled();
     expect(prisma.$transaction).not.toHaveBeenCalled();
     expect(logChanges).not.toHaveBeenCalled();
   });

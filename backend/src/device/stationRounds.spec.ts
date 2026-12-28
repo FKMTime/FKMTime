@@ -37,7 +37,7 @@ describe('station rounds (SPEC-007)', () => {
                   startTime: '2026-05-01T09:00:00',
                   childActivities: [
                     group(11, '333-r1-g1', '2026-05-01T09:00:00'),
-                    group(12, '333-r1-g2', '2026-05-01T09:30:00'),
+                    group(12, '333-r1-g2', '2026-05-01T10:30:00'),
                   ],
                 },
                 {
@@ -96,7 +96,11 @@ describe('station rounds (SPEC-007)', () => {
 
   describe('getLastGroupOfRound', () => {
     it('takes the latest group across rooms', () => {
-      expect(getLastGroupOfRound('333-r1', wcif)).toBe('333-r1-g3');
+      expect(getLastGroupOfRound('333-r1', wcif)).toBe('333-r1-g2');
+
+      const reversed = structuredClone(wcif);
+      reversed.schedule.venues[0].rooms.reverse();
+      expect(getLastGroupOfRound('333-r1', reversed)).toBe('333-r1-g2');
     });
 
     it('falls back to the first group for a round with no groups', () => {

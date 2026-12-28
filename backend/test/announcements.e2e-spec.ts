@@ -169,10 +169,15 @@ describe('announcements on the venue screens (e2e, SPEC-022)', () => {
   it('drops a timed message from the list once its time is up', async () => {
     const res = await api(adminToken)
       .post('/announcements')
-      .send({ title: `${TITLE}, timed`, seconds: 5 })
+      .send({ title: `${TITLE}, timed`, seconds: 60 })
       .expect(201);
     expect(new Date(res.body.showUntil).getTime()).toBeGreaterThan(Date.now());
-
+    const before = await request(app.getHttpServer())
+      .get('/announcements')
+      .expect(200);
+    expect(before.body).toContainEqual(
+      expect.objectContaining({ id: res.body.id }),
+    );
     await db.announcement.update({
       where: { id: res.body.id },
       data: { showUntil: new Date(Date.now() - 1000) },
@@ -315,6 +320,10 @@ describe('announcements on the venue screens (e2e, SPEC-022)', () => {
     });
 
     it('saves a message, last in the list, and tells the panel', async () => {
+      await db.announcementPreset.create({
+        data: { title: 'E2E earlier message', sortOrder: 1 },
+      });
+      const before = (await presets().expect(200)).body;
       const panel = await connect(users.ORGANIZER.token);
       await joinRoom(gateway, panel, 'joinScreens', 'screens');
       const updated = waitForEvent(panel, 'announcementPresetsUpdated');
@@ -329,7 +338,7 @@ describe('announcements on the venue screens (e2e, SPEC-022)', () => {
       });
       await updated;
       const list = (await presets().expect(200)).body;
-      expect(list[list.length - 1]).toEqual(res.body);
+      expect(list).toEqual([...before, res.body]);
 
       const removed = waitForEvent(panel, 'announcementPresetsUpdated');
       await api(users.DELEGATE)

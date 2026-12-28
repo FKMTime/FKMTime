@@ -15,6 +15,7 @@ const wcif = {
             registrantId: 1,
             assignments: [
                 { activityId: 21, assignmentCode: "staff-judge" },
+                { activityId: 11, assignmentCode: "staff-judge" },
                 { activityId: 12, assignmentCode: "competitor" },
             ],
         },

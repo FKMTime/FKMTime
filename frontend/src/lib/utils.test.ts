@@ -22,14 +22,17 @@ describe("getSubmissionPlatformName", () => {
 
     afterEach(() => localStorage.clear());
 
-    it("names Cubing Contests for unofficial events whatever the destination", () => {
-        // The panel keeps the events list, with the unofficial flag, here
-        localStorage.setItem(
-            "fkmtime-events",
-            JSON.stringify([{ id: "mirror", isUnofficial: true }])
-        );
-        expect(getSubmissionPlatformName("mirror", "NONE")).toBe(
-            "Cubing Contests"
-        );
-    });
+    it.each(["WCA_LIVE", "WCA_INTEGRATED_LIVE", "NONE", undefined] as const)(
+        "names Cubing Contests for unofficial events with destination %s",
+        (destination) => {
+            // The panel keeps the events list, with the unofficial flag, here
+            localStorage.setItem(
+                "fkmtime-events",
+                JSON.stringify([{ id: "mirror", isUnofficial: true }])
+            );
+            expect(getSubmissionPlatformName("mirror", destination)).toBe(
+                "Cubing Contests"
+            );
+        }
+    );
 });

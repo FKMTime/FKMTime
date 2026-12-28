@@ -1,6 +1,6 @@
 import { generateKeyPairSync, randomBytes, sign } from 'crypto';
 
-import { NONCE_REUSE_WINDOW_MS, PhoneTapService } from './phone-tap.service';
+import { PhoneTapService } from './phone-tap.service';
 import { phoneIdFromPublicKey, tapMessage } from './phoneKey';
 
 const compressedKey = () => {
@@ -95,11 +95,11 @@ describe('PhoneTapService', () => {
     const proof = proofFor(phone, 7);
 
     expect(await service.check(phone.cardId, 7, proof)).toBeNull();
-    jest.setSystemTime(Date.now() + NONCE_REUSE_WINDOW_MS - 1000);
+    jest.setSystemTime(new Date('2026-05-02T10:09:59Z'));
     expect(await service.check(phone.cardId, 7, proof)).toMatchObject({
       errorDetails: { key: 'phoneTapFailed' },
     });
-    jest.setSystemTime(Date.now() + 2000);
+    jest.setSystemTime(new Date('2026-05-02T10:10:01Z'));
     expect(await service.check(phone.cardId, 7, proof)).toBeNull();
   });
 

@@ -86,12 +86,18 @@ describe('DeviceController (e2e)', () => {
     });
 
     it('filters by type', async () => {
+      await db.device.create({
+        data: { name: 'e2e-attendance', roomId, type: 'ATTENDANCE_RUNNER' },
+      });
       const res = await request(app.getHttpServer())
         .get('/device?type=STATION')
         .set('Authorization', `Bearer ${adminToken}`)
         .expect(200);
 
       expect(Array.isArray(res.body)).toBe(true);
+      expect(res.body).toContainEqual(
+        expect.objectContaining({ id: deviceId }),
+      );
       res.body.forEach((d: any) => expect(d.type).toBe('STATION'));
     });
 
@@ -115,6 +121,9 @@ describe('DeviceController (e2e)', () => {
         .expect(200);
 
       expect(res.body).toHaveProperty('message');
+      expect(
+        await db.device.findUnique({ where: { id: deviceId } }),
+      ).toMatchObject({ name: 'e2e-station-1-updated' });
     });
 
     it('returns 401 when not authenticated', async () => {

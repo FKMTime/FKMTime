@@ -1194,13 +1194,15 @@ describe('ResultService assigning DNS to the remaining attempts', () => {
 
   it('sends the result with its DNS attempts to live results', async () => {
     const { service, sendResult, created } = setup();
+    let savedAtSend = 0;
     sendResult.mockImplementation(async () => {
-      expect(created).toHaveLength(4);
+      savedAtSend = created.length;
       return { message: 'Sent' };
     });
 
     await service.assignDnsOnRemainingAttempts('result-1', 'user-1');
 
+    expect(savedAtSend).toBe(4);
     expect(sendResult).toHaveBeenCalledTimes(1);
     expect(sendResult).toHaveBeenCalledWith('result-1');
   });

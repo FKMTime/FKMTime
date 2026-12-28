@@ -2,7 +2,6 @@ import { INestApplication } from '@nestjs/common';
 import { sha512 } from 'js-sha512';
 import { DbService } from 'src/db/db.service';
 import { DeviceService } from 'src/device/device.service';
-import { getLastGroupOfRound } from 'src/device/stationRounds';
 import { getTranslation } from 'src/translations/translations';
 import * as request from 'supertest';
 import { Competition as WCIF } from 'wcif-helpers';
@@ -59,8 +58,6 @@ describe('Stations running a different group (e2e)', () => {
   let station: StationClient;
   let delegateToken: string;
   let organizerToken: string;
-  let wcif: WCIF;
-  /** A group of POINTED_ROUND from the seeded schedule */
   let pointedGroup: string;
   let defaultLocale: string;
   /** The language of replies to the other competitor and the judge */
@@ -131,8 +128,15 @@ describe('Stations running a different group (e2e)', () => {
       competition.defaultLocale,
       'competition default locale',
     );
-    wcif = competition.wcif as unknown as WCIF;
-    pointedGroup = getLastGroupOfRound(POINTED_ROUND, wcif);
+    const wcif = competition.wcif as unknown as WCIF;
+    const groups = wcif.schedule.venues
+      .flatMap((venue) => venue.rooms)
+      .flatMap((room) => room.activities)
+      .filter((activity) => activity.activityCode === POINTED_ROUND)
+      .flatMap((round) => round.childActivities ?? []);
+    const starts = groups.map((group) => Date.parse(group.startTime));
+    expect(new Set(starts).size).toBeGreaterThan(1);
+    pointedGroup = groups[starts.lastIndexOf(Math.max(...starts))].activityCode;
 
     const room = await fixtures.createRoom('room', [ROOM_GROUP]);
     roomId = room.id;

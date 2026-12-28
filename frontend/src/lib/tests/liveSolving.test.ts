@@ -58,7 +58,7 @@ describe("getStationTimer", () => {
         expect(getStationTimer(current, null, 10_000).displayTime).toEqual(721);
     });
 
-    it("does not count up from a snapshot without a previous packet", () => {
+    it("keeps the original time of a 50-second-old snapshot", () => {
         const current = packet({ time: 5000, serverReceivedAt: 10_000 });
 
         const timer = getStationTimer(current, null, 60_000);
@@ -270,7 +270,10 @@ describe("getStationTimer with running flags", () => {
             displayInspection: null,
             isRunning: false,
         });
-        expect(getStationTimer(growing, null, 11_500).isRunning).toBe(false);
+        expect(getStationTimer(growing, null, 11_500)).toMatchObject({
+            displayTime: 200,
+            isRunning: false,
+        });
     });
 });
 

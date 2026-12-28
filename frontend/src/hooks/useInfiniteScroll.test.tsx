@@ -4,19 +4,22 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useInfiniteScroll } from "./useInfiniteScroll";
 
 type Callback = (entries: { isIntersecting: boolean }[]) => void;
-let observers: { callback: Callback; disconnected: boolean }[] = [];
-
+const observers = new Map<Callback, Element>();
 class FakeIntersectionObserver {
-    record: { callback: Callback; disconnected: boolean };
-    constructor(callback: Callback) {
-        this.record = { callback, disconnected: false };
-        observers.push(this.record);
+    constructor(private callback: Callback) {}
+    observe(element: Element) {
+        observers.set(this.callback, element);
     }
-    observe() {}
     disconnect() {
-        this.record.disconnected = true;
+        observers.delete(this.callback);
     }
 }
+
+const intersect = (element: Element | null, isIntersecting: boolean) => {
+    const watching = [...observers].filter(([, target]) => target === element);
+    expect(watching).toHaveLength(1);
+    watching[0][0]([{ isIntersecting }]);
+};
 
 const List = (props: {
     onLoadMore: () => void;
@@ -27,10 +30,8 @@ const List = (props: {
     return <div ref={ref} />;
 };
 
-const live = () => observers.filter((observer) => !observer.disconnected);
-
 beforeEach(() => {
-    observers = [];
+    observers.clear();
     vi.stubGlobal("IntersectionObserver", FakeIntersectionObserver);
 });
 afterEach(() => vi.unstubAllGlobals());
@@ -38,30 +39,32 @@ afterEach(() => vi.unstubAllGlobals());
 describe("useInfiniteScroll", () => {
     it("loads more once when the end of the list comes into view", () => {
         const onLoadMore = vi.fn();
-        render(<List onLoadMore={onLoadMore} hasMore itemCount={25} />);
+        const { container } = render(
+            <List onLoadMore={onLoadMore} hasMore itemCount={25} />
+        );
 
-        live()[0].callback([{ isIntersecting: false }]);
+        intersect(container.firstElementChild, false);
         expect(onLoadMore).not.toHaveBeenCalled();
-        live()[0].callback([{ isIntersecting: true }]);
+        intersect(container.firstElementChild, true);
         expect(onLoadMore).toHaveBeenCalledTimes(1);
         // It stops watching until the next rows arrive
-        expect(live()).toHaveLength(0);
+        expect(observers.size).toBe(0);
     });
 
     it("watches again after more rows arrive, for an end still on screen", () => {
         const onLoadMore = vi.fn();
-        const { rerender } = render(
+        const { container, rerender } = render(
             <List onLoadMore={onLoadMore} hasMore itemCount={25} />
         );
-        live()[0].callback([{ isIntersecting: true }]);
+        intersect(container.firstElementChild, true);
 
         rerender(<List onLoadMore={onLoadMore} hasMore itemCount={50} />);
-        live()[0].callback([{ isIntersecting: true }]);
+        intersect(container.firstElementChild, true);
         expect(onLoadMore).toHaveBeenCalledTimes(2);
     });
 
     it("doesn't watch while there is nothing more to load", () => {
         render(<List onLoadMore={vi.fn()} hasMore={false} itemCount={25} />);
-        expect(live()).toHaveLength(0);
+        expect(observers.size).toBe(0);
     });
 });

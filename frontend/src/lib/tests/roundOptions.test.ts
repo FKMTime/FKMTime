@@ -42,7 +42,7 @@ describe("getRoundsInScheduleOrder", () => {
                             },
                             {
                                 activities: [
-                                    activity("222-r1", "2026-05-01T11:00:00Z"),
+                                    activity("222-r1", "2026-05-01T08:30:00Z"),
                                     activity("333-r1", "2026-05-01T08:00:00Z"),
                                 ],
                             },

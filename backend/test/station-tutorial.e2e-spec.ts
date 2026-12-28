@@ -119,7 +119,9 @@ describe('Station tutorial mode (e2e)', () => {
       CARD.competitor,
     );
     await fixtures.giveCard(
-      pick('anyone else', () => true),
+      pick('registered for skewb', (p) =>
+        p.registration.eventIds.includes('skewb'),
+      ),
       CARD.judge,
     );
 
@@ -245,9 +247,10 @@ describe('Station tutorial mode (e2e)', () => {
     it("offers the room's round again once ended", async () => {
       const res = await scanCard(CARD.judge);
 
-      expect(
-        res.data.possibleGroups?.map((g: any) => g.groupId) ?? [],
-      ).not.toContain('tutorial');
+      expect(res.type).toBe('PersonInfoResp');
+      expect(res.data.possibleGroups).toEqual([
+        expect.objectContaining({ groupId: ROOM_GROUP }),
+      ]);
     });
   });
 });

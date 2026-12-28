@@ -159,10 +159,10 @@ describe("rankH2hResults", () => {
         // Invented competitors
         const rows = rankH2hResults(
             [
-                result("still-in", "Eve Still", [900]),
+                result("slow", "Eve Still", [1200]),
                 result("third", "Fay Third", [1300]),
                 result("first", "Gus First", [1100, 1000]),
-                result("slow", "Hal Slow", [1500]),
+                result("still-in", "Hal Quick", [1500, 900]),
             ],
             [
                 entrant("first", 1, "FINAL"),
@@ -182,8 +182,8 @@ describe("rankH2hResults", () => {
         ).toEqual([
             ["Gus First", 1, "FINAL", null],
             ["Fay Third", 3, "THIRD_PLACE", null],
+            ["Hal Quick", null, "SEMIFINAL", null],
             ["Eve Still", null, "SEMIFINAL", null],
-            ["Hal Slow", null, "SEMIFINAL", null],
         ]);
     });
 });

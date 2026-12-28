@@ -49,12 +49,11 @@ describe('StationSignalService', () => {
     });
 
     it('is the median of the last 5 readings', () => {
-      readings(-40, -41, -90, -42, -43, -44);
+      readings(-90, -89, -88, -42, -44, -43);
 
-      // -90 is still in the window, but one bad reading doesn't count
       expect(service.getSignal(espId)).toMatchObject({
         level: 'ok',
-        rssi: -43,
+        rssi: -44,
         reportedRssi: true,
       });
     });
@@ -80,6 +79,12 @@ describe('StationSignalService', () => {
         rssi: -60,
       });
 
+      readings(-59, -59, -59, -59, -59);
+      expect(service.getSignal(espId)).toMatchObject({
+        level: 'weak',
+        rssi: -59,
+      });
+
       readings(-58, -58, -58);
       expect(service.getSignal(espId)).toMatchObject({
         level: 'ok',
@@ -96,11 +101,11 @@ describe('StationSignalService', () => {
     });
 
     it('goes unknown 30 s after the last reading', () => {
-      readings(-50);
-      jest.advanceTimersByTime(SIGNAL_STALE_MS - 2000);
+      service.recordRssi(espId, -50);
+      jest.advanceTimersByTime(29_999);
       expect(service.getSignal(espId).level).toBe('ok');
 
-      jest.advanceTimersByTime(1000);
+      jest.advanceTimersByTime(1);
       expect(service.getSignal(espId)).toEqual({
         level: 'unknown',
         rssi: null,
@@ -168,7 +173,7 @@ describe('StationSignalService', () => {
 
     it('drops the link 30 s after the last StationLink', () => {
       link(-60);
-      jest.advanceTimersByTime(SIGNAL_STALE_MS - 1);
+      jest.advanceTimersByTime(29_999);
       expect(service.getSignal(espId).link).not.toBeNull();
 
       jest.advanceTimersByTime(1);

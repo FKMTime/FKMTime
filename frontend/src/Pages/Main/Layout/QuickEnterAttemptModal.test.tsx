@@ -149,14 +149,25 @@ describe("QuickEnterAttemptModal", () => {
         vi.mocked(createAttempt).mockResolvedValue({ status: 201 } as never);
         const onClose = renderModal();
 
-        await userEvent.type(
-            screen.getByPlaceholderText("Type a name or registrant ID"),
-            "anna{Enter}"
+        const user = userEvent.setup();
+        expect(document.activeElement).toBe(
+            screen.getByPlaceholderText("Type a name or registrant ID")
         );
+        await user.keyboard("anna{Enter}");
         expect(screen.getByText("Anna Example")).toBeTruthy();
+        const time = screen.getByLabelText("Time");
+        await waitFor(() => expect(document.activeElement).toBe(time));
 
-        await userEvent.click(screen.getByRole("radio", { name: "Attempt 2" }));
-        await userEvent.type(screen.getByLabelText("Time"), "984{Enter}");
+        const attempts = screen.getAllByRole("radio", { name: /attempt \d/i });
+        const steps = attempts.length - 1;
+        for (let i = 0; i < steps; i++) await user.tab({ shift: true });
+        expect(document.activeElement).toBe(
+            screen.getByRole("radio", { name: "Attempt 2" })
+        );
+        await user.keyboard(" ");
+        for (let i = 0; i < steps; i++) await user.tab();
+        expect(document.activeElement).toBe(time);
+        await user.keyboard("984{Enter}");
 
         await waitFor(() => expect(onClose).toHaveBeenCalled());
         expect(createAttempt).toHaveBeenCalledWith(

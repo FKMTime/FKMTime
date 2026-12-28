@@ -35,7 +35,9 @@ describe("useSocketEvents", () => {
             { initialProps: { onIncident: first } }
         );
 
+        const [listener] = handlers.get("newIncident") ?? [];
         rerender({ onIncident: second });
+        expect(handlers.get("newIncident")?.has(listener)).toBe(true);
         fire("newIncident");
 
         expect(first).not.toHaveBeenCalled();

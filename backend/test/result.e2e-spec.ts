@@ -1,4 +1,5 @@
 import { INestApplication } from '@nestjs/common';
+import { DNS_VALUE } from 'src/constants';
 import { DbService } from 'src/db/db.service';
 import * as request from 'supertest';
 
@@ -86,18 +87,25 @@ describe('ResultController (e2e)', () => {
     });
 
     it('filters by search', async () => {
-      const person = found(
-        await db.person.findUnique({ where: { id: personId } }),
-        'person',
-      );
-      const namePart = person.name.split(' ')[0];
-
-      const res = await request(app.getHttpServer())
-        .get(`/result/round/${ROUND_ID}?search=${namePart}`)
-        .set('Authorization', `Bearer ${adminToken}`)
-        .expect(200);
-
-      expect(Array.isArray(res.body)).toBe(true);
+      const other = await db.person.create({
+        data: {
+          name: 'E2E Search Target',
+          results: { create: { roundId: ROUND_ID, eventId: '333' } },
+        },
+        include: { results: true },
+      });
+      try {
+        const res = await request(app.getHttpServer())
+          .get(`/result/round/${ROUND_ID}`)
+          .query({ search: 'search target' })
+          .set('Authorization', `Bearer ${adminToken}`)
+          .expect(200);
+        expect(res.body.map((r: { id: string }) => r.id)).toEqual([
+          other.results[0].id,
+        ]);
+      } finally {
+        await db.person.delete({ where: { id: other.id } });
+      }
     });
 
     it('returns 401 when not authenticated', async () => {
@@ -173,17 +181,23 @@ describe('ResultController (e2e)', () => {
       'originalTime',
       'inspectionTime',
     ];
-    const attemptsOf = (body: any[]) =>
-      body.find((r) => r.id === resultId).attempts as Record<string, unknown>[];
+    const expectPublicAttempts = (body: any[]) => {
+      const attempts = body.find((r) => r.id === resultId).attempts as Record<
+        string,
+        unknown
+      >[];
+      expect(attempts.map((a) => a.value).sort()).toEqual([1500, 1600]);
+      for (const attempt of attempts) {
+        for (const field of delegateOnly)
+          expect(attempt).not.toHaveProperty(field);
+      }
+    };
 
     it('leaves delegate notes and timer details out of public results', async () => {
       const res = await request(app.getHttpServer())
         .get(`/result/public/round/${ROUND_ID}`)
         .expect(200);
-      for (const attempt of attemptsOf(res.body)) {
-        for (const field of delegateOnly)
-          expect(attempt).not.toHaveProperty(field);
-      }
+      expectPublicAttempts(res.body);
     });
 
     it('leaves them out of round and person results too', async () => {
@@ -195,10 +209,7 @@ describe('ResultController (e2e)', () => {
           .get(path)
           .set('Authorization', `Bearer ${adminToken}`)
           .expect(200);
-        for (const attempt of attemptsOf(res.body)) {
-          for (const field of delegateOnly)
-            expect(attempt).not.toHaveProperty(field);
-        }
+        expectPublicAttempts(res.body);
       }
     });
 
@@ -291,6 +302,19 @@ describe('ResultController (e2e)', () => {
         .post(`/result/${resultId}/assign-dns`)
         .set('Authorization', `Bearer ${adminToken}`)
         .expect(200);
+      const attempts = await db.attempt.findMany({
+        where: { resultId },
+        orderBy: { attemptNumber: 'asc' },
+      });
+      expect(
+        attempts.map((a) => [a.attemptNumber, a.value, a.penalty]),
+      ).toEqual([
+        [1, 1500, 0],
+        [2, 1600, 0],
+        [3, 0, DNS_VALUE],
+        [4, 0, DNS_VALUE],
+        [5, 0, DNS_VALUE],
+      ]);
     });
   });
 

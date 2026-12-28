@@ -229,7 +229,7 @@ describe('CardAssignService', () => {
       await startFor(tobin.id);
 
       sockets.disconnected('socket-1');
-      jest.advanceTimersByTime(CARD_ASSIGN_DISCONNECT_GRACE_MS - 1);
+      jest.advanceTimersByTime(9_999);
       expect(service.getSession(1)).toBeDefined();
       jest.advanceTimersByTime(1);
 
@@ -282,7 +282,9 @@ describe('CardAssignService', () => {
       await startFor(tobin.id);
       expect(modes()).toHaveLength(1);
 
-      await jest.advanceTimersByTimeAsync(CARD_ASSIGN_REFRESH_MS);
+      await jest.advanceTimersByTimeAsync(29_999);
+      expect(modes()).toHaveLength(1);
+      await jest.advanceTimersByTimeAsync(1);
       expect(modes()).toHaveLength(2);
       expect(lastMode()).toMatchObject({
         enabled: true,
@@ -290,7 +292,7 @@ describe('CardAssignService', () => {
         leaseSeconds: 90,
       });
 
-      await jest.advanceTimersByTimeAsync(CARD_ASSIGN_REFRESH_MS);
+      await jest.advanceTimersByTimeAsync(30_000);
       expect(modes()).toHaveLength(3);
     });
 
@@ -371,6 +373,7 @@ describe('CardAssignService', () => {
     });
 
     it("succeeds for a card that's already this person's", async () => {
+      personService.getPersonByCardId.mockResolvedValue(tobin);
       await startFor(tobin.id);
 
       const reply = await tap();

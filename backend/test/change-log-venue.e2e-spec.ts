@@ -133,18 +133,22 @@ describe('Change log of venue writes (e2e)', () => {
 
   it("logs a room's groups when they change", async () => {
     const since = await lastSeq();
-    await asAdmin(request(server()).put('/competition/rooms'))
-      .send({ rooms: [{ id: roomId, currentGroupIds: [] }] })
-      .expect(200);
-
+    const group = '333-r1-g1';
+    for (const currentGroupIds of [[group], []]) {
+      await asAdmin(request(server()).put('/competition/rooms'))
+        .send({ rooms: [{ id: roomId, currentGroupIds }] })
+        .expect(200);
+    }
     const entries = await logged('room', roomId, since);
-    expect(entries.map((entry) => entry.data)).toEqual([
-      expect.objectContaining({
-        name: `${PREFIX}room`,
-        currentGroupIds: [],
-        startedGroupIds: [],
-      }),
-    ]);
+    expect(entries.map((entry) => entry.data)).toEqual(
+      [[group], []].map((currentGroupIds) =>
+        expect.objectContaining({
+          name: `${PREFIX}room`,
+          currentGroupIds,
+          startedGroupIds: [group],
+        }),
+      ),
+    );
   });
 
   it('logs warnings and manual incidents, and null once deleted', async () => {

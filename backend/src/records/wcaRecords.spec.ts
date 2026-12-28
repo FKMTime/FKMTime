@@ -127,10 +127,21 @@ describe('applyCompetitionBests (SPEC-017)', () => {
   });
 
   it('ignores DNFs and the events whose values are not plain times', () => {
-    const records = applyCompetitionBests(stored, [
-      { eventId: '333', type: 'single', value: -1, countryIso2: 'PL' },
-      { eventId: '333fm', type: 'average', value: 2, countryIso2: 'PL' },
-    ]);
+    const fmc = {
+      eventId: '333fm',
+      type: 'average',
+      scope: 'world',
+      regionId: 'world',
+      value: 2500,
+    } as const;
+    const records = applyCompetitionBests(
+      [...stored, fmc],
+      [
+        { eventId: '333', type: 'single', value: -1, countryIso2: 'PL' },
+        { eventId: '333fm', type: 'average', value: 2400, countryIso2: 'PL' },
+      ],
+    );
+    expect(records).toContainEqual({ ...fmc, setHere: false });
 
     expect(records.filter((r) => r.setHere)).toEqual([]);
   });

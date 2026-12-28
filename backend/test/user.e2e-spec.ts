@@ -4,6 +4,7 @@ import * as request from 'supertest';
 
 import { found } from '../src/test-utils/found';
 import { createTestApp } from './helpers/app.helper';
+import { getGeneratedCompetition } from './helpers/dummy-wca.helper';
 
 describe('UserController (e2e)', () => {
   let app: INestApplication;
@@ -17,7 +18,7 @@ describe('UserController (e2e)', () => {
 
   afterAll(async () => {
     await db.user.deleteMany({
-      where: { username: { in: ['newuser', 'wcauser'] } },
+      where: { username: 'newuser' },
     });
     await app.close();
   }, 30000);
@@ -65,16 +66,27 @@ describe('UserController (e2e)', () => {
   });
 
   it('creates WCA user', async () => {
-    await request(app.getHttpServer())
-      .post('/user')
-      .set('Authorization', `Bearer ${adminToken}`)
-      .send({
-        username: 'wcauser',
+    const { wcaId, wcaUserId } = (await getGeneratedCompetition()).accounts
+      .outsider;
+    try {
+      await request(app.getHttpServer())
+        .post('/user')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({
+          wcaId,
+          fullName: 'WCA User',
+          roles: ['ADMIN'],
+        })
+        .expect(201);
+      expect(await db.user.findFirst({ where: { wcaUserId } })).toMatchObject({
+        username: null,
+        password: null,
         fullName: 'WCA User',
-        password: 'wcapassword',
         roles: ['ADMIN'],
-      })
-      .expect(201);
+      });
+    } finally {
+      await db.user.deleteMany({ where: { wcaUserId } });
+    }
   });
 
   it('updates a user', async () => {

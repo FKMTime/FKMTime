@@ -3,6 +3,10 @@ import { DbService } from 'src/db/db.service';
 import * as request from 'supertest';
 
 import { createTestApp } from './helpers/app.helper';
+import {
+  createRoleUsers,
+  deleteSetupUsers,
+} from './helpers/setup-roles.helper';
 
 // SPEC-017: WCA records for the live solving board's record tags, fetched
 // from the (dummy) WCA and kept in the database
@@ -10,18 +14,41 @@ describe('WCA records (e2e)', () => {
   let app: INestApplication;
   let db: DbService;
   let adminToken: string;
+  let users: Awaited<ReturnType<typeof createRoleUsers>>;
 
   beforeAll(async () => {
     ({ app, db, adminToken } = await createTestApp());
+    users = await createRoleUsers(app, db, 'records');
+    await db.person.createMany({
+      data: [
+        { name: 'E2E Records Europe', countryIso2: 'PL' },
+        { name: 'E2E Records Asia', countryIso2: 'JP' },
+      ],
+    });
   }, 30000);
 
   afterAll(async () => {
+    await db.person.deleteMany({
+      where: { name: { startsWith: 'E2E Records ' } },
+    });
+    await deleteSetupUsers(db, 'records');
     await app.close();
   });
 
-  it('lets only organisers refresh them', async () => {
+  it('restricts record refresh to organisers and delegates', async () => {
     await request(app.getHttpServer()).post('/records/refresh').expect(401);
+    await request(app.getHttpServer())
+      .post('/records/refresh')
+      .set('Authorization', `Bearer ${users.STAFF.token}`)
+      .expect(403);
+  });
+
+  it('restricts record status to organisers and delegates', async () => {
     await request(app.getHttpServer()).get('/records/status').expect(401);
+    await request(app.getHttpServer())
+      .get('/records/status')
+      .set('Authorization', `Bearer ${users.STAFF.token}`)
+      .expect(403);
   });
 
   it('stores the WCA records and says when they were fetched', async () => {
@@ -77,6 +104,10 @@ describe('WCA records (e2e)', () => {
       .get('/records/public')
       .expect(200);
 
+    expect(response.body.continents).toMatchObject({
+      PL: '_Europe',
+      JP: '_Asia',
+    });
     const people = await db.person.findMany({
       where: { canCompete: true, countryIso2: { not: null } },
       select: { countryIso2: true },

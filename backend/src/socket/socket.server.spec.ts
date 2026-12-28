@@ -240,6 +240,19 @@ describe('SocketServer', () => {
         await new Promise((resolve) => setImmediate(resolve));
       };
 
+      it('reassembles a packet split across two data events', async () => {
+        const socket = await connect();
+        socket.emit('data', Buffer.from('{"type":"ConnectorStatus","tag":3,'));
+        expect(setBluetoothState).not.toHaveBeenCalled();
+        socket.emit(
+          'data',
+          Buffer.from('"data":{"bluetooth":"no_adapter"}}\0'),
+        );
+        await new Promise((resolve) => setImmediate(resolve));
+        expect(setBluetoothState.mock.calls).toEqual([['no_adapter']]);
+        expect(socket.write).toHaveBeenCalledTimes(1);
+      });
+
       it('is stored and answered with Empty', async () => {
         const socket = await connect();
 

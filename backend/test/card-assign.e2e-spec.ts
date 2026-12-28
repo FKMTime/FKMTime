@@ -264,4 +264,36 @@ describe('card assign mode (e2e)', () => {
     });
     expect(reply).toMatchObject({ type: 'Error' });
   });
+
+  it('accepts a card its owner already holds in a new session', async () => {
+    const asking = connector.waitFor(
+      (m) => m.type === 'CardAssignMode' && m.data.enabled,
+    );
+    await http()
+      .put(`/device/${stationId}/card-assign`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ personId: mira.id })
+      .expect(200);
+    expect((await asking).data).toMatchObject({
+      enabled: true,
+      line2: mira.name,
+    });
+    const cardId = CARD.taken.toString();
+    const reply = await connector.request('AssignCard', {
+      espId: ESP.station,
+      cardId,
+      signed: true,
+    });
+    expect(reply).toMatchObject({
+      type: 'AssignCardResp',
+      data: { line1: 'Card assigned', line2: mira.name },
+    });
+    expect(await db.person.findUnique({ where: { cardId } })).toMatchObject({
+      id: mira.id,
+    });
+    await http()
+      .delete(`/device/${stationId}/card-assign`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(200);
+  });
 });

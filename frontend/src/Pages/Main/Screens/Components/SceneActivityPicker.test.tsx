@@ -77,6 +77,14 @@ describe("SceneActivityPicker", () => {
 
         await user.click(trigger);
         expect(screen.getAllByText("Lunch")).toHaveLength(2);
+        await user.click(screen.getByRole("option", { name: /Lunch.*12:30/ }));
+        expect(onChange).toHaveBeenLastCalledWith(1);
+
+        await user.click(trigger);
+        await user.click(screen.getByRole("option", { name: /Lunch.*12:00/ }));
+        expect(onChange).toHaveBeenLastCalledWith(3);
+
+        await user.click(trigger);
         await user.click(
             screen.getByRole("option", { name: /never: i apply it myself/i })
         );

@@ -244,7 +244,12 @@ describe('AttemptController (e2e)', () => {
         .set('Authorization', `Bearer ${adminToken}`)
         .expect(200);
 
-      expect(Array.isArray(res.body)).toBe(true);
+      expect(res.body).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ id: attemptId, resultId }),
+          expect.objectContaining({ id: secondAttemptId, resultId }),
+        ]),
+      );
     });
   });
 
@@ -451,6 +456,11 @@ describe('AttemptController (e2e)', () => {
         'attempt',
       );
       expect(attempt1.value).toBe(950);
+      expect(
+        await db.attempt.findFirst({
+          where: { resultId: found(resultId, 'result id'), attemptNumber: 3 },
+        }),
+      ).toMatchObject({ value: 1050, penalty: 0 });
     });
 
     it('saves nothing from a blank scorecard', async () => {
@@ -540,6 +550,11 @@ describe('AttemptController (e2e)', () => {
         lastBody = res.body;
       }
       expect(lastBody.resultDeleted).toBe(true);
+      expect(
+        await db.result.findUnique({
+          where: { id: found(resultId, 'result id') },
+        }),
+      ).toBeNull();
       resultId = null;
     });
 

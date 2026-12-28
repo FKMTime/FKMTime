@@ -4,6 +4,7 @@ import { expect, freshDatabase, signedInAs, test } from "../fixtures";
 import {
     addPerson,
     assignCard,
+    checkIn,
     createAttempt,
     getAllPersons,
     getPersonByRegistrantId,
@@ -57,21 +58,29 @@ test.describe("persons list as a delegate", () => {
         page,
         api,
     }) => {
-        const target = await getPersonByRegistrantId(api, 3);
+        const byName = await getPersonByRegistrantId(api, 1);
+        const byWcaId = await getPersonByRegistrantId(api, 3);
+        const byRegistration = await getPersonByRegistrantId(api, 4);
         await page.goto("/persons");
 
-        await searchBox(page).fill(target.name);
-        await expect(page.getByText("1 person", { exact: true })).toBeVisible();
-        await expect(rowFor(page, target.name)).toBeVisible();
+        const expectOnlyPerson = async (name: string) => {
+            // Previous results stay on screen until the new query finishes.
+            await expect(rowFor(page, name)).toBeVisible();
+            await expect(
+                page.getByText("1 person", { exact: true })
+            ).toBeVisible();
+            await expect(personsTable(page).getByRole("row")).toHaveCount(2);
+        };
 
-        await searchBox(page).fill(target.wcaId!);
-        await expect(page.getByText("1 person", { exact: true })).toBeVisible();
-        await expect(rowFor(page, target.name)).toBeVisible();
+        await searchBox(page).fill(byName.name);
+        await expectOnlyPerson(byName.name);
+
+        await searchBox(page).fill(byWcaId.wcaId!);
+        await expectOnlyPerson(byWcaId.name);
 
         await searchBox(page).fill("");
-        await page.getByRole("textbox", { name: "Registrant ID" }).fill("3");
-        await expect(page.getByText("1 person", { exact: true })).toBeVisible();
-        await expect(rowFor(page, target.name)).toBeVisible();
+        await page.getByRole("textbox", { name: "Registrant ID" }).fill("4");
+        await expectOnlyPerson(byRegistration.name);
 
         await page.getByRole("textbox", { name: "Registrant ID" }).fill("");
         await searchBox(page).fill("nobody-has-this-name");
@@ -83,7 +92,7 @@ test.describe("persons list as a delegate", () => {
         api,
     }) => {
         const person = await getPersonByRegistrantId(api, 4);
-        await assignCard(api, person.id, "e2e-filter-card");
+        await checkIn(api, person.id, "e2e-filter-card");
         await page.goto("/persons");
 
         await page
@@ -110,9 +119,13 @@ test.describe("persons list as a delegate", () => {
         }
         await page.getByRole("button", { name: "Newcomers" }).click();
 
-        await page.getByRole("button", { name: "Not checked in" }).click();
         const total = (await getAllPersons(api)).length;
         await expect(page.getByText(`${total} persons`)).toBeVisible();
+        await page.getByRole("button", { name: "Not checked in" }).click();
+        await expect(page.getByText(`${total - 1} persons`)).toBeVisible();
+        await searchBox(page).fill(person.name);
+        await expect(page.getByText("No persons found.")).toBeVisible();
+        await expect(rowFor(page, person.name)).toHaveCount(0);
     });
 
     test("adds a staff member", async ({ page }) => {

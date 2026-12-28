@@ -376,25 +376,30 @@ describe('AttendanceService', () => {
     });
   });
 
-  describe('markCompetitorAsPresent', () => {
-    it('should mark competitor as present', async () => {
-      jest
-        .spyOn(dbService.staffActivity, 'upsert')
-        .mockResolvedValue({} as any);
-      jest.spyOn(appGateway, 'handleNewAttendance').mockImplementation();
+  it.each([
+    [StaffRole.COMPETITOR, 'competitor1', 'markCompetitorAsPresent'],
+    [StaffRole.JUDGE, 'judge1', 'markJudgeAsPresent'],
+  ] as const)('marks %s as present', async (role, personId, markPresent) => {
+    jest.spyOn(dbService.staffActivity, 'upsert').mockResolvedValue({} as any);
+    jest.spyOn(appGateway, 'handleNewAttendance').mockImplementation();
 
-      await service.markCompetitorAsPresent(
-        'competitor1',
-        '333-r1-g1',
-        'device1',
-      );
+    const groupId = '333-r1-g1';
+    await service[markPresent](personId, groupId, 'device1');
 
-      expect(dbService.staffActivity.upsert).toHaveBeenCalled();
-      expect(appGateway.handleNewAttendance).toHaveBeenCalledWith(
-        '333-r1-g1',
-        'competitor1',
-      );
+    expect(dbService.staffActivity.upsert).toHaveBeenCalledWith({
+      where: { personId_groupId_role: { personId, groupId, role } },
+      create: expect.objectContaining({
+        person: { connect: { id: personId } },
+        groupId,
+        role,
+        status: StaffActivityStatus.PRESENT,
+      }),
+      update: expect.objectContaining({ status: StaffActivityStatus.PRESENT }),
     });
+    expect(appGateway.handleNewAttendance).toHaveBeenCalledWith(
+      groupId,
+      personId,
+    );
   });
 
   describe('createAttendance', () => {
@@ -584,23 +589,6 @@ describe('AttendanceService', () => {
       expect(appGateway.handleNewAttendance).toHaveBeenCalledWith(
         '333-r1-g1',
         'person1',
-      );
-    });
-  });
-
-  describe('markJudgeAsPresent', () => {
-    it('should mark judge as present', async () => {
-      jest
-        .spyOn(dbService.staffActivity, 'upsert')
-        .mockResolvedValue({} as any);
-      jest.spyOn(appGateway, 'handleNewAttendance').mockImplementation();
-
-      await service.markJudgeAsPresent('judge1', '333-r1-g1', 'device1');
-
-      expect(dbService.staffActivity.upsert).toHaveBeenCalled();
-      expect(appGateway.handleNewAttendance).toHaveBeenCalledWith(
-        '333-r1-g1',
-        'judge1',
       );
     });
   });

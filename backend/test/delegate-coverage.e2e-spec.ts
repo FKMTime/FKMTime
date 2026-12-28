@@ -2,6 +2,7 @@ import { INestApplication } from '@nestjs/common';
 import { Socket } from 'socket.io-client';
 import { AppGateway } from 'src/app.gateway';
 import { DbService } from 'src/db/db.service';
+import { DelegateGrantService } from 'src/delegate-grant/delegateGrant.service';
 import * as request from 'supertest';
 
 import { Prisma, Role, Room } from '../src/generated/prisma/client';
@@ -15,7 +16,6 @@ import {
   connectSocketIo,
   joinRoom,
   listenOnRandomPort,
-  recordEvents,
   waitForEvent,
 } from './helpers/socketio.helper';
 import { StationFixtures } from './helpers/station-fixtures.helper';
@@ -211,17 +211,21 @@ describe('Groups with no free delegate (e2e)', () => {
   });
 
   it('tells them only once about a group', async () => {
-    const socket = await connectSocketIo(url, delegate.token);
-    sockets.push(socket);
-    await joinRoom(gateway, socket, 'joinDelegateGrants', 'delegate-grants');
-    const events = recordEvents(socket, 'noFreeDelegate');
-
-    await setRoomGroups([GROUP_2]);
-    // The rooms change goes out after the announcement would have
-    await new Promise((resolve) => setTimeout(resolve, 300));
-
-    events.stop();
-    expect(events.received).toEqual([]);
+    const check = jest.spyOn(
+      app.get(DelegateGrantService),
+      'announceUncoveredGroups',
+    );
+    const announce = jest.spyOn(gateway, 'handleNoFreeDelegate');
+    try {
+      await setRoomGroups([GROUP_2]);
+      // The room update starts the coverage check without waiting for it.
+      expect(check).toHaveBeenCalledTimes(1);
+      await check.mock.results[0].value;
+      expect(announce).not.toHaveBeenCalled();
+    } finally {
+      check.mockRestore();
+      announce.mockRestore();
+    }
   });
 
   it('lists the group on Home for delegates only', async () => {

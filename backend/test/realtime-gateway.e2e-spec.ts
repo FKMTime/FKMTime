@@ -47,6 +47,12 @@ const CARD = {
   unknown: 7720999,
 };
 const GROUP = '333-r1-g2';
+const pendingRequest = {
+  espId: 772097,
+  signKey: 773097,
+  type: 'STATION',
+  hw: 'V4',
+};
 
 let sessionCounter = 0;
 const newSession = () => `e2e-rt-gateway-session-${++sessionCounter}`;
@@ -330,11 +336,16 @@ describe('socket.io gateways (e2e)', () => {
 
     it('sends the pending device requests to whoever joins the devices room', async () => {
       const socket = await connect(organizerToken);
+      const previous = gateway.deviceRequests;
+      await station.request('RequestToConnectDevice', pendingRequest);
       const requests = waitForEvent(socket, 'deviceRequests');
 
-      socket.emit('joinDevices');
-
-      expect(await requests).toEqual(gateway.deviceRequests);
+      try {
+        socket.emit('joinDevices');
+        expect(await requests).toEqual([pendingRequest]);
+      } finally {
+        gateway.deviceRequests = previous;
+      }
     });
   });
 
@@ -709,9 +720,23 @@ describe('socket.io gateways (e2e)', () => {
     });
 
     it('answers deviceRequests with the pending requests', async () => {
-      const reply = waitForEvent(organizer, 'deviceRequests');
-      organizer.emit('deviceRequests');
-      expect(await reply).toEqual(gateway.deviceRequests);
+      const previous = gateway.deviceRequests;
+      const shown = waitForEvent(
+        organizer,
+        'deviceRequests',
+        (list: { espId: number }[]) =>
+          list.some((r) => r.espId === pendingRequest.espId),
+      );
+      try {
+        await station.request('RequestToConnectDevice', pendingRequest);
+        await shown;
+        const reply = waitForEvent(organizer, 'deviceRequests');
+        organizer.emit('deviceRequests');
+        expect(await reply).toEqual([pendingRequest]);
+      } finally {
+        // A broadcast here would reach the listener in the next test.
+        gateway.deviceRequests = previous;
+      }
     });
 
     it('drops a device request on removeDeviceRequest', async () => {
@@ -942,7 +967,7 @@ describe('socket.io gateways (e2e)', () => {
         fn: () => void,
         ms?: number,
       ) => {
-        if (ms === AUTO_SETUP_DURATION_MS) {
+        if (ms === 300_000) {
           expire = fn;
           return realSetTimeout(() => {}, 0);
         }
@@ -955,7 +980,7 @@ describe('socket.io gateways (e2e)', () => {
         expect(status.data.autoSetup).toBe(true);
 
         station.clear();
-        expire?.();
+        found(expire, 'five-minute auto setup timer')();
         await station.waitFor(autoSetupStatus(false));
         status = await station.request('ServerStatus', {});
         expect(status.data.autoSetup).toBe(false);

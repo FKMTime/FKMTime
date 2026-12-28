@@ -858,15 +858,23 @@ describe('Result checks, double check and submission (e2e)', () => {
     afterAll(clearResults);
 
     it('is readable without logging in and supports search', async () => {
-      const mine = await createResult(persons[3], ROUND_ID, [{ value: 1234 }]);
+      const competitor = await db.person.update({
+        where: { id: persons[3].id },
+        data: { name: 'E2E Search Target' },
+      });
+      const mine = await createResult(competitor, ROUND_ID, [{ value: 1234 }]);
+      const other = await createResult(persons[4], ROUND_ID, [{ value: 1300 }]);
 
       const all = await request(server())
         .get(`/result/public/round/${ROUND_ID}`)
         .expect(200);
+      expect(all.body).toContainEqual(
+        expect.objectContaining({ id: other.result.id }),
+      );
       const entry = all.body.find((r: any) => r.id === mine.result.id);
       expect(entry.person).toEqual({
         id: persons[3].id,
-        name: persons[3].name,
+        name: competitor.name,
         wcaId: null,
         registrantId: persons[3].registrantId,
         countryIso2: 'XA',
@@ -882,11 +890,8 @@ describe('Result checks, double check and submission (e2e)', () => {
       expect(byRegistrant.body.map((r: any) => r.id)).toEqual([mine.result.id]);
 
       const byName = await request(server())
-        .get(
-          `/result/public/round/${ROUND_ID}?search=${encodeURIComponent(
-            'checks competitor 9504',
-          )}`,
-        )
+        .get(`/result/public/round/${ROUND_ID}`)
+        .query({ search: 'search target' })
         .expect(200);
       expect(byName.body.map((r: any) => r.id)).toEqual([mine.result.id]);
     });

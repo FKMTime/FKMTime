@@ -423,10 +423,16 @@ test.describe("devices", () => {
     });
 
     test("only admins can upload firmware", async ({ page, browser }) => {
-        await page.goto("/devices");
-        await expect(
-            page.getByRole("tab", { name: "Upload firmware" })
-        ).toHaveCount(0);
+        for (const url of ["/devices", "/devices?tab=uploadFirmware"]) {
+            await page.goto(url);
+            await expect(
+                devicesTable(page).or(page.getByText("No devices yet")).first()
+            ).toBeVisible();
+            await expect(
+                page.getByRole("tab", { name: "Upload firmware" })
+            ).toHaveCount(0);
+            await expect(page.locator('input[type="file"]')).toHaveCount(0);
+        }
 
         const context = await browser.newContext({
             storageState: storageStatePath("admin"),

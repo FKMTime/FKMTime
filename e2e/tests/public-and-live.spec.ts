@@ -15,7 +15,15 @@ freshDatabase();
 
 test.describe("public display (signed out)", () => {
     test("opens on live solving and links to results", async ({ page }) => {
+        const joined = socketEventSent(page, "joinLiveSolving");
         await page.goto("/public");
+        await expect(
+            page
+                .getByText(/No active stations/)
+                .or(page.getByRole("article"))
+                .first()
+        ).toBeVisible();
+        await joined;
         const nav = page
             .getByRole("navigation", { name: "Public display" })
             .first();
@@ -147,15 +155,27 @@ test.describe("live solving", () => {
         try {
             await station.currentTime({
                 espId: 0xb101,
-                timeCs: 1234,
+                timeCs: 12340,
+                timerRunning: true,
                 competitorCardId: "30001",
                 groupId: "333-r1-g1",
             });
-            for (const view of [staffPage, page]) {
-                const card = view.getByLabel(/^Station Live: /);
-                await expect(card).toBeVisible();
-                await expect(card).toContainText(person.name);
-            }
+            await Promise.all(
+                [staffPage, page].map(async (view) => {
+                    const card = view.getByRole("article", {
+                        name: "Station Live: solving",
+                    });
+                    await expect(card).toBeVisible();
+                    await expect(card).toContainText(person.name);
+                    const timer = card.getByText(/^\d+\.\d{2}$/);
+                    await expect(timer).toBeVisible();
+                    const initial = Number(await timer.innerText());
+                    expect(initial).toBeGreaterThanOrEqual(12.34);
+                    await expect
+                        .poll(async () => Number(await timer.innerText()))
+                        .toBeGreaterThan(initial);
+                })
+            );
         } finally {
             station.close();
         }

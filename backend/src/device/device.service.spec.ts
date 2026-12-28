@@ -264,7 +264,18 @@ describe('DeviceService', () => {
       const result = await service.createDevice(deviceData);
 
       expect(result).toEqual({ ...createdDevice, count: 0 });
-      expect(dbService.device.create).toHaveBeenCalled();
+      expect(dbService.device.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            name: 'New Device',
+            espId: 123,
+            signKey: 456,
+            type: DeviceType.STATION,
+            hwVersion: HardwareVersion.V4,
+            room: { connect: { id: 'room1' } },
+          }),
+        }),
+      );
       expect(appGateway.handleAddDeviceToDb).toHaveBeenCalledWith(123);
       expect(socketController.sendServerStatus).toHaveBeenCalled();
     });
@@ -558,6 +569,11 @@ describe('DeviceService', () => {
 
       const result = await service.updateBatteryPercentage(updateData);
 
+      expect(dbService.device.update).toHaveBeenCalledWith({
+        where: { espId: 123 },
+        data: { batteryPercentage: 85 },
+      });
+      expect(appGateway.handleDeviceUpdated).toHaveBeenCalledTimes(1);
       expect(result).toEqual({
         message: 'Battery percentage updated',
         status: 200,
@@ -606,9 +622,9 @@ describe('DeviceService', () => {
     it('fails with 404 for an unknown device', async () => {
       jest.spyOn(dbService.device, 'findUnique').mockResolvedValue(null);
 
-      await expect(service.getDeviceAttempts('missing')).rejects.toThrow(
-        HttpException,
-      );
+      const attempts = service.getDeviceAttempts('missing');
+      await expect(attempts).rejects.toThrow(HttpException);
+      await expect(attempts).rejects.toMatchObject({ status: 404 });
       expect(dbService.attempt.findMany).not.toHaveBeenCalled();
     });
   });
@@ -759,6 +775,17 @@ describe('DeviceService', () => {
       ]);
 
       await service.handleRoomGroupsStarted('room1', true);
+
+      expect(dbService.device.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            roomId: 'room1',
+            type: DeviceType.STATION,
+            retiredAt: null,
+            tutorialEndsAt: { gt: expect.any(Date) },
+          },
+        }),
+      );
 
       expect(dbService.device.updateMany).toHaveBeenCalledWith({
         where: { id: { in: ['device1'] } },

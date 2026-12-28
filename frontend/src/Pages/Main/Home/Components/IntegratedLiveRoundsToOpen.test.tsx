@@ -80,11 +80,11 @@ describe("IntegratedLiveRoundsToOpen", () => {
             { roundId: "333-r1", state: "open" },
             { roundId: "222-r1", state: "ready" },
         ]);
-        const { container } = renderWithQueryClient(
-            <IntegratedLiveRoundsToOpen roundIds={["333-r1"]} />
+        const { container, rerender } = renderWithQueryClient(
+            <IntegratedLiveRoundsToOpen roundIds={["333-r1", "222-r1"]} />
         );
-
-        await vi.waitFor(() => expect(fetchRounds).toHaveBeenCalled());
+        await screen.findByRole("button", { name: "Open 222-r1" });
+        rerender(<IntegratedLiveRoundsToOpen roundIds={["333-r1"]} />);
         expect(container.textContent).toBe("");
     });
 });

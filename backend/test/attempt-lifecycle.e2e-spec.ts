@@ -266,12 +266,16 @@ describe('Attempt lifecycle and edit log (e2e)', () => {
       ).toBe(0);
     });
 
-    it('validates the body', async () => {
-      await request(server())
+    it.each([
+      ['roundId', 'not-a-round'],
+      ['status', 'MAYBE'],
+    ])('rejects an invalid %s', async (field, value) => {
+      const res = await request(server())
         .post('/attempt')
         .set(auth(delegate))
-        .send(attemptBody({ roundId: 'not-a-round', status: 'MAYBE' }))
+        .send(attemptBody({ [field]: value }))
         .expect(400);
+      expect(res.body.message).toContainEqual(expect.stringContaining(field));
     });
   });
 

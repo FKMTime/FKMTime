@@ -2,10 +2,7 @@ import { HttpException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 
 import { DbService } from '../db/db.service';
-import {
-  ONE_TIME_CODE_TTL_MS,
-  ScramblingDeviceService,
-} from './scrambling-device.service';
+import { ScramblingDeviceService } from './scrambling-device.service';
 
 describe('ScramblingDeviceService', () => {
   let service: ScramblingDeviceService;
@@ -91,6 +88,10 @@ describe('ScramblingDeviceService', () => {
   });
 
   describe('generateOneTimeCode', () => {
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
     it('should generate a one-time code', async () => {
       jest
         .spyOn(dbService.scramblingDevice, 'update')
@@ -107,15 +108,15 @@ describe('ScramblingDeviceService', () => {
       jest
         .spyOn(dbService.scramblingDevice, 'update')
         .mockResolvedValue({} as any);
-      const before = Date.now();
+      jest.useFakeTimers({ now: new Date('2030-01-01T10:00:00Z') });
 
       await service.generateOneTimeCode('device1');
 
       const { data } = (dbService.scramblingDevice.update as jest.Mock).mock
         .calls[0][0];
-      const expiresAt = (data.oneTimeCodeExpiresAt as Date).getTime();
-      expect(expiresAt).toBeGreaterThanOrEqual(before + ONE_TIME_CODE_TTL_MS);
-      expect(expiresAt).toBeLessThanOrEqual(Date.now() + ONE_TIME_CODE_TTL_MS);
+      expect(data.oneTimeCodeExpiresAt).toEqual(
+        new Date('2030-01-01T10:10:00Z'),
+      );
     });
   });
 

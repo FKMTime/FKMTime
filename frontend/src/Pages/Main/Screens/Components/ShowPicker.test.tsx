@@ -1,7 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createStore, Provider } from "jotai";
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
 import { competitionAtom } from "@/lib/atoms";
 import { Competition } from "@/lib/interfaces";
@@ -14,8 +14,8 @@ const renderPicker = (program: Program, roomId: string | null = null) => {
     store.set(competitionAtom, {
         wcif: {
             events: [
-                { id: "333", rounds: [{ id: "333-r1" }, { id: "333-r2" }] },
                 { id: "333oh", rounds: [{ id: "333oh-r1", format: "h" }] },
+                { id: "333", rounds: [{ id: "333-r1" }, { id: "333-r2" }] },
             ],
             schedule: { venues: [] },
         },
@@ -157,7 +157,13 @@ describe("ShowPicker", () => {
     });
 
     it("changes every slide's seconds when the field is left", async () => {
-        const { onShow } = renderPicker(defaultProgram());
+        const initial = defaultProgram();
+        assert(initial.kind === "rotation");
+        const expected = initial.slides.map((slide) => ({
+            ...slide,
+            seconds: 30,
+        }));
+        const { onShow } = renderPicker(initial);
         const seconds = screen.getByRole("spinbutton", {
             name: "Seconds each slide stays up",
         });
@@ -165,9 +171,9 @@ describe("ShowPicker", () => {
         await userEvent.type(seconds, "30");
         expect(onShow).not.toHaveBeenCalled();
         await userEvent.tab();
-        const [program] = onShow.mock.calls[0];
-        expect(
-            program.slides.map((slide: { seconds: number }) => slide.seconds)
-        ).toEqual(program.slides.map(() => 30));
+        expect(onShow).toHaveBeenCalledWith({
+            kind: "rotation",
+            slides: expected,
+        });
     });
 });

@@ -260,8 +260,23 @@ test.describe("room groups on home", () => {
             section.getByText(/^Group 1 · 1 of \d+ here/)
         ).toBeVisible();
 
+        await expect(
+            section.getByRole("heading", { name: "3x3x3 Cube · Round 1" })
+        ).toBeVisible();
+        await expect(
+            section.getByRole("link", { name: "Attendance" })
+        ).toHaveAttribute("href", "/attendance/333-r1-g1");
+        await expect(
+            section.getByRole("button", { name: "Enter attempt" })
+        ).toBeVisible();
+
         await section.getByRole("button", { name: "Start group 3" }).click();
         await confirm(page, "Start group 3");
+        await expectToast(page, `${room.name} updated`);
+        await expect(
+            section.getByRole("link", { name: "Attendance" })
+        ).toHaveAttribute("href", "/attendance/333-r1-g3");
+
         await expect
             .poll(async () => (await stageOne(api)).currentGroupIds)
             .toEqual(["333-r1-g3"]);
@@ -336,6 +351,12 @@ test.describe("room groups on home", () => {
         api,
     }) => {
         const room = await stageOne(api);
+        const suggestion = await api.get(
+            `competition/rooms/${room.id}/next-groups`
+        );
+        expect(suggestion.ok()).toBe(true);
+        const nextGroups = await suggestion.json();
+        expect(nextGroups).toHaveLength(1);
         await page.goto("/");
         const section = roomSection(page, room.name);
         await expect(section.getByText("No group in progress")).toBeVisible();
@@ -347,7 +368,7 @@ test.describe("room groups on home", () => {
             .click();
         await expect
             .poll(async () => (await stageOne(api)).currentGroupIds)
-            .toHaveLength(1);
+            .toEqual(nextGroups);
     });
 });
 
@@ -356,34 +377,7 @@ test.describe("home", () => {
         await setGroups(api, {});
     });
 
-    test("starts the next group in a room", async ({ page, api }) => {
-        const room = await stageOne(api);
-        await setGroups(api, { [room.id]: ["333-r1-g1"] });
-        await page.goto("/");
-        const card = roomSection(page, room.name);
-        await expect(
-            card.getByRole("heading", { name: "3x3x3 Cube · Round 1" })
-        ).toBeVisible();
-        await expect(
-            card.getByRole("link", { name: "Attendance" })
-        ).toHaveAttribute("href", "/attendance/333-r1-g1");
-        await expect(
-            card.getByRole("button", { name: "Enter attempt" })
-        ).toBeVisible();
-
-        await card.getByRole("button", { name: "Start group 3" }).click();
-        await confirm(page, "Start group 3");
-        await expectToast(page, `${room.name} updated`);
-        await expect(
-            card.getByRole("link", { name: "Attendance" })
-        ).toHaveAttribute("href", "/attendance/333-r1-g3");
-        expect((await stageOne(api)).currentGroupIds).toEqual(["333-r1-g3"]);
-    });
-
-    test("starts the next group in all rooms at once", async ({
-        page,
-        api,
-    }) => {
+    const readyRooms = async (api: APIRequestContext, ...pages: Page[]) => {
         const rooms = await getRooms(api);
         await setGroups(
             api,
@@ -398,20 +392,30 @@ test.describe("home", () => {
         const groups = Object.fromEntries(
             (await getRooms(api)).map((room) => [room.id, room.currentGroupIds])
         );
-        await page.route("**/competition/rooms/progress", (route) =>
-            route.fulfill({
-                json: Object.entries(groups).map(([roomId, groupIds]) => ({
-                    roomId,
-                    groups: groupIds.map((groupId) => ({
-                        groupId,
-                        roundId: groupId.split("-g")[0],
-                        competitors: 1,
-                        entered: 5,
-                        expected: 5,
+        for (const page of pages)
+            await page.route("**/competition/rooms/progress", (route) =>
+                route.fulfill({
+                    json: Object.entries(groups).map(([roomId, groupIds]) => ({
+                        roomId,
+                        groups: groupIds.map((groupId) => ({
+                            groupId,
+                            roundId: groupId.split("-g")[0],
+                            competitors: 1,
+                            finished: 1,
+                            entered: 5,
+                            expected: 5,
+                        })),
                     })),
-                })),
-            })
-        );
+                })
+            );
+        return rooms;
+    };
+
+    test("starts the next group in all rooms at once", async ({
+        page,
+        api,
+    }) => {
+        const rooms = await readyRooms(api, page);
         await page.goto("/");
         await page
             .getByRole("button", { name: "Next group in all rooms" })
@@ -424,24 +428,46 @@ test.describe("home", () => {
         await expectToast(page, "Next group started in all rooms");
         await expect(dialog).toBeHidden();
         const after = await getRooms(api);
-        expect(after.map((room) => room.currentGroupIds).sort()).toEqual([
-            ["333-r1-g3"],
-            ["333-r1-g4"],
-        ]);
+        expect(
+            Object.fromEntries(
+                after.map((room) => [room.id, room.currentGroupIds])
+            )
+        ).toEqual(
+            Object.fromEntries(
+                rooms.map((room) => [
+                    room.id,
+                    [room.name === MAIN_HALL ? "333-r1-g3" : "333-r1-g4"],
+                ])
+            )
+        );
     });
 
     test("staff see the rooms without start controls", async ({
+        page: delegate,
         browser,
         api,
     }) => {
-        const [room] = await getRooms(api);
-        await setGroups(api, { [room.id]: ["333-r1-g1"] });
         const context = await browser.newContext({
             storageState: storageStatePath("staff"),
         });
         const page = await context.newPage();
+        const [room] = await readyRooms(api, delegate, page);
+        await delegate.goto("/");
+        await expect(
+            delegate.getByRole("button", { name: "Next group in all rooms" })
+        ).toBeVisible();
+        // The schedule endpoint also checks the role. A forbidden request
+        // would hide a panel permissions regression by leaving no groups to start.
+        const nextGroupRequests: string[] = [];
+        page.on("request", (request) => {
+            const path = new URL(request.url()).pathname;
+            if (path.endsWith("/next-groups")) nextGroupRequests.push(path);
+        });
         await page.goto("/");
         const card = roomSection(page, room.name);
+        await expect(
+            card.getByText("Results entered", { exact: true })
+        ).toBeVisible();
         await expect(
             card.getByRole("heading", { name: "3x3x3 Cube · Round 1" })
         ).toBeVisible();
@@ -454,6 +480,7 @@ test.describe("home", () => {
         await expect(
             card.getByRole("link", { name: "Attendance" })
         ).toHaveCount(0);
+        expect(nextGroupRequests).toEqual([]);
         await context.close();
     });
 });

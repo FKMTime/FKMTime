@@ -1,7 +1,6 @@
 import { Prisma } from '../generated/prisma/client';
 import {
   DbService,
-  DEADLOCK_TRIES,
   INCLUDING_REMOVED,
   runInTransaction,
   withoutRemovedResultAttempts,
@@ -117,7 +116,7 @@ describe('running work in one transaction', () => {
         }),
       ).rejects.toBe(deadlock);
 
-      expect(tries).toBe(DEADLOCK_TRIES);
+      expect(tries).toBe(3);
       expect(events).not.toContain('effect');
     },
   );

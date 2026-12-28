@@ -290,8 +290,16 @@ describe('DelegateGrantService.authorize', () => {
   );
 
   it('needs every action of a change in one grant, and names a missing one', async () => {
-    const { service } = setup({
-      grants: [grant({ permissions: ['REORDER_ATTEMPTS'] })],
+    const { service, state } = setup({
+      grants: [
+        grant({ permissions: ['REORDER_ATTEMPTS'] }),
+        grant({
+          id: 'grant-2',
+          groupId: '333-r1-g3',
+          permissions: ['DELETE_ATTEMPT'],
+        }),
+      ],
+      rooms: [{ id: 'room-1', currentGroupIds: [GROUP, '333-r1-g3'] }],
     });
     const target = { resultId: 'r-assigned' };
     await expect(
@@ -302,6 +310,14 @@ describe('DelegateGrantService.authorize', () => {
     );
     expect(status).toBe(403);
     expect(message).toMatch(/doesn't include deleting attempts/);
+    await expect(
+      service.authorize(helper, 'DELETE_ATTEMPT', target),
+    ).resolves.toMatchObject({ id: 'grant-2' });
+
+    state.grants[1].permissions.push('REORDER_ATTEMPTS');
+    await expect(
+      service.authorize(helper, ['REORDER_ATTEMPTS', 'DELETE_ATTEMPT'], target),
+    ).resolves.toMatchObject({ id: 'grant-2' });
   });
 
   it('refuses editing outside the group and the round', async () => {
@@ -469,13 +485,16 @@ describe('DelegateGrantService.filterVisible', () => {
     expect(visible).toEqual([incident('assigned'), incident('walk-in')]);
   });
 
-  it('shows a delegate everything', async () => {
-    const { service } = setup({ grants: [] });
-    const all = [incident('other')];
-    expect(
-      await service.filterVisible({ userId: 'd', roles: [Role.ADMIN] }, all),
-    ).toBe(all);
-  });
+  it.each([Role.ADMIN, Role.DELEGATE])(
+    'shows every incident to %s',
+    async (role) => {
+      const { service } = setup({ grants: [] });
+      const all = [incident('other')];
+      expect(
+        await service.filterVisible({ userId: 'd', roles: [role] }, all),
+      ).toBe(all);
+    },
+  );
 });
 
 describe('DelegateGrantService.announceUncoveredGroups (SPEC-015)', () => {

@@ -360,6 +360,13 @@ test.describe("attendance for a group", () => {
         };
     };
 
+    const presentScrambler = (page: Page, name: string) =>
+        roleCard(page, "Scramblers")
+            .getByText("Present", { exact: true })
+            .locator("../..")
+            .getByRole("listitem")
+            .filter({ hasText: name });
+
     test("records people scanned on an attendance device", async ({
         page,
         api,
@@ -376,7 +383,8 @@ test.describe("attendance for a group", () => {
             .toBe("PRESENT");
 
         await page.goto("/attendance/minx-r1-g1");
-        const row = personRow(page, "Scramblers", scrambler.person.name);
+        const row = presentScrambler(page, scrambler.person.name);
+        await expect(row).toBeVisible();
         await expect(
             row.getByRole("button", { name: "Mark present" })
         ).toHaveCount(0);
@@ -397,6 +405,9 @@ test.describe("attendance for a group", () => {
         ).getByRole("button", { name: "Mark present" });
         await expect(markPresent).toBeVisible();
         await scan();
+        await expect(
+            presentScrambler(page, scrambler.person.name)
+        ).toBeVisible();
         await expect(markPresent).toHaveCount(0);
     });
 

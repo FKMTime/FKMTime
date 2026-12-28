@@ -1,14 +1,23 @@
 import { TtlCache } from './ttl-cache';
 
 describe('TtlCache', () => {
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
   it('keeps a loaded value until the TTL passes', async () => {
     const cache = new TtlCache<string, number>(1000);
-    const load = jest.fn().mockResolvedValue(1);
+    const load = jest.fn().mockResolvedValueOnce(1).mockResolvedValueOnce(2);
+    jest.useFakeTimers();
 
-    await cache.getOrLoad('a', load);
-    await cache.getOrLoad('a', load);
-
+    expect(await cache.getOrLoad('a', load)).toBe(1);
+    jest.advanceTimersByTime(999);
+    expect(await cache.getOrLoad('a', load)).toBe(1);
     expect(load).toHaveBeenCalledTimes(1);
+
+    jest.advanceTimersByTime(1);
+    expect(await cache.getOrLoad('a', load)).toBe(2);
+    expect(load).toHaveBeenCalledTimes(2);
   });
 
   it("doesn't store a load that started before the key was deleted", async () => {

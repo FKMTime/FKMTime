@@ -13,7 +13,10 @@ vi.mock("@/socket", () => ({
         io: {
             on: (event: string, handler: () => void) =>
                 managerHandlers.set(event, handler),
-            off: (event: string) => managerHandlers.delete(event),
+            off: (event: string, handler: () => void) => {
+                if (managerHandlers.get(event) === handler)
+                    managerHandlers.delete(event);
+            },
         },
     },
 }));
@@ -28,7 +31,7 @@ describe("useRefetchOnReconnect", () => {
         });
 
         act(() => managerHandlers.get("reconnect")?.());
-        expect(invalidate).toHaveBeenCalledTimes(1);
+        expect(invalidate).toHaveBeenCalledExactlyOnceWith();
 
         unmount();
         expect(managerHandlers.has("reconnect")).toBe(false);

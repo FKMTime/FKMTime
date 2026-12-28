@@ -86,7 +86,12 @@ const roundState = async (api: APIRequestContext, roundId: string) => {
 
 interface Details {
     onTheWay: number;
-    results: { registrationId: number; status: string; differs: boolean }[];
+    results: {
+        registrationId: number;
+        status: string;
+        differs: boolean;
+        wcaAttempts: number[] | null;
+    }[];
 }
 
 const details = async (api: APIRequestContext, roundId: string) =>
@@ -358,6 +363,12 @@ test("shows the WCA's copy on the Results page and clears what doesn't match", a
     await confirm(page, "Clear");
     await expectToast(page, "Cleared, and sending it again");
     await expect(differing).not.toContainText("Differs", { timeout: 60_000 });
+
+    await allConfirmed("333-r2");
+    const resent = (await details(api, "333-r2")).results.find(
+        (result) => result.registrationId === registrationIds[first.id]
+    );
+    expect(resent?.wcaAttempts).toEqual([700, 710, 720, 730, 740]);
 
     // A result only the WCA had is emptied, and its row goes
     await onlyInWca

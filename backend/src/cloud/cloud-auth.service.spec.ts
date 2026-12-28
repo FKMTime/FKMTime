@@ -38,12 +38,12 @@ describe('CloudAuthService', () => {
     }
   });
 
-  it('is off until all three settings are there', () => {
+  it.each(ENV_KEYS)('is off without %s', (key) => {
     const service = new CloudAuthService();
     expect(service.isConfigured()).toBe(true);
     expect(service.origin()).toBe('https://cloud.example.test');
 
-    delete process.env.FKMTIME_AUTH_CLIENT_SECRET;
+    delete process.env[key];
 
     expect(service.isConfigured()).toBe(false);
     expect(() => service.origin()).toThrow();

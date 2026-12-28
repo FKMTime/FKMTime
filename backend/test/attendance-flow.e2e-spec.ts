@@ -180,20 +180,23 @@ describe('Attendance flow for a group (e2e)', () => {
     });
 
     it('stores and clears a comment', async () => {
-      const res = await request(server())
-        .put(`/attendance/comment/${scramblerActivity.id}`)
-        .set(auth(users.tokens.STAGE_LEADER))
-        .send({ comment: 'E2E came after the group started' })
-        .expect(200);
-      expect(res.body.comment).toBe('E2E came after the group started');
-
-      const updated = found(
-        await db.staffActivity.findUnique({
+      // The last comment also appears in the missed assignments report.
+      for (const comment of [
+        'E2E early',
+        null,
+        'E2E came after the group started',
+      ]) {
+        const res = await request(server())
+          .put(`/attendance/comment/${scramblerActivity.id}`)
+          .set(auth(users.tokens.STAGE_LEADER))
+          .send({ comment })
+          .expect(200);
+        expect(res.body.comment).toBe(comment);
+        const saved = await db.staffActivity.findUniqueOrThrow({
           where: { id: scramblerActivity.id },
-        }),
-        'activity',
-      );
-      expect(updated.comment).toBe('E2E came after the group started');
+        });
+        expect(saved.comment).toBe(comment);
+      }
     });
 
     it('returns 404 when marking an unknown activity absent', async () => {
