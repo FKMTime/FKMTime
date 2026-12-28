@@ -46,6 +46,7 @@ describe('DeviceLogService', () => {
 
   afterEach(() => {
     service.onModuleDestroy();
+    jest.useRealTimers();
     rmSync(dir, { recursive: true, force: true });
     if (originalDir === undefined) delete process.env.DEVICE_LOGS_DIR;
     else process.env.DEVICE_LOGS_DIR = originalDir;
@@ -95,14 +96,22 @@ describe('DeviceLogService', () => {
     });
 
     it('gives a second watcher the lines up to where the follower is', async () => {
+      jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate'] });
       await fs.writeFile(file, 'one\n');
       await service.watch(DEVICE_ID, listener());
       // Written but not polled yet: the room gets it with the next poll
       await fs.appendFile(file, 'two\n');
 
-      const second = await service.watch(DEVICE_ID, listener(2));
-
+      const watcher = listener(2);
+      const second = await service.watch(DEVICE_ID, watcher);
       expect(second.lines).toEqual(['one']);
+
+      await service.pollNow(DEVICE_ID);
+      expect(watcher.onLines).toHaveBeenCalledWith({
+        deviceId: DEVICE_ID,
+        lines: ['two'],
+        skipped: 0,
+      });
     });
 
     it('sends a fresh snapshot to the room when the file shrinks', async () => {

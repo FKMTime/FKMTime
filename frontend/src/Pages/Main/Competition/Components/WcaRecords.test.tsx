@@ -46,7 +46,7 @@ describe("WcaRecords (SPEC-017)", () => {
     });
 
     it("says when they were fetched", () => {
-        state.data = { fetchedAt: "2026-03-14T05:00:00.000Z" };
+        state.data = { fetchedAt: new Date(2026, 2, 14, 12).toISOString() };
         renderCard();
 
         expect(screen.getByText(/^Fetched 14 Mar/)).toBeTruthy();

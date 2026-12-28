@@ -1,4 +1,5 @@
 import { INestApplication } from '@nestjs/common';
+import { randomUUID } from 'crypto';
 import { Socket } from 'socket.io-client';
 import { AppGateway, StationInfo } from 'src/app.gateway';
 import { CompetitionService } from 'src/competition/competition.service';
@@ -521,11 +522,9 @@ describe('Live solving (e2e)', () => {
 
   describe('stations waiting for a delegate (SPEC-017)', () => {
     type StationIncident = { deviceName: string; attemptId: string };
-    let staff: Socket;
-    let attemptId: string;
 
-    beforeAll(async () => {
-      staff = await connectSocketIo(url, adminToken);
+    it('lists a station only for staff until its incident is resolved', async () => {
+      const staff = await connectSocketIo(url, adminToken);
       sockets.push(staff);
       const joined = waitForEvent<StationIncident[]>(staff, 'stationIncidents');
       staff.emit('joinIncidents');
@@ -539,8 +538,17 @@ describe('Live solving (e2e)', () => {
         update: {},
         create: { personId: competitor.id, roundId: '333-r1', eventId: '333' },
       });
-      ({ id: attemptId } = await db.attempt.create({
+      const attemptId = randomUUID();
+      const publicView = recordEvents(viewer, 'stationIncidents');
+      const listed = waitForEvent<StationIncident[]>(
+        staff,
+        'stationIncidents',
+        (list) => list.some((i) => i.attemptId === attemptId),
+      );
+
+      await db.attempt.create({
         data: {
+          id: attemptId,
           resultId: result.id,
           attemptNumber: 5,
           value: 1500,
@@ -549,17 +557,7 @@ describe('Live solving (e2e)', () => {
           type: AttemptType.STANDARD_ATTEMPT,
           deviceId: stationAId,
         },
-      }));
-    });
-
-    it('tells staff which station has one, and the public nothing', async () => {
-      const publicView = recordEvents(viewer, 'stationIncidents');
-      const listed = waitForEvent<StationIncident[]>(
-        staff,
-        'stationIncidents',
-        (list) => list.some((i) => i.attemptId === attemptId),
-      );
-
+      });
       // What the panel sends after any attempt change
       staff.emit('attemptUpdated');
 
@@ -571,19 +569,16 @@ describe('Live solving (e2e)', () => {
       );
       publicView.stop();
       expect(publicView.received).toEqual([]);
-    });
-
-    it('takes the station off once the attempt is resolved', async () => {
-      await db.attempt.update({
-        where: { id: attemptId },
-        data: { status: AttemptStatus.RESOLVED },
-      });
       const cleared = waitForEvent<StationIncident[]>(
         staff,
         'stationIncidents',
         (list) => !list.some((i) => i.attemptId === attemptId),
       );
 
+      await db.attempt.update({
+        where: { id: attemptId },
+        data: { status: AttemptStatus.RESOLVED },
+      });
       staff.emit('attemptUpdated');
 
       await cleared;

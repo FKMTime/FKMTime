@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import IntegratedLiveProblemsAlert from "./IntegratedLiveProblemsAlert";
 
@@ -27,6 +27,11 @@ const renderAlert = () =>
     );
 
 describe("IntegratedLiveProblemsAlert", () => {
+    beforeEach(() => {
+        state.enabled = true;
+        state.data = undefined;
+    });
+
     it("lists each round with what isn't getting through, linking to it", () => {
         state.data = {
             stuck: [{ roundId: "333-r1", count: 2 }],

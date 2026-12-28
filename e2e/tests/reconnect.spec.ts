@@ -13,32 +13,30 @@ import { signInAs } from "../helpers/session";
 freshDatabase();
 signedInAs("delegate");
 
-/**
- * Lets a test drop the panel's socket and keep it down: while `isDown`,
- * every reconnect attempt is closed straight away.
- */
+// Hold the next handshake until the test has written the missed result.
+// Closing a socket during its handshake can leave Socket.IO waiting for a timeout.
 const controlSocket = async (page: Page) => {
-    const state = {
-        isDown: false,
-        current: null as WebSocketRoute | null,
-    };
-    await page.routeWebSocket(/socket\.io/, (ws) => {
-        if (state.isDown) {
-            void ws.close();
-            return;
-        }
-        state.current = ws;
+    let current: WebSocketRoute | undefined;
+    let resume: () => void = () => {};
+    let available = Promise.resolve();
+    await page.routeWebSocket(/socket\.io/, async (ws) => {
+        await available;
         ws.connectToServer();
+        current = ws;
     });
+    const connected = () => expect.poll(() => !!current).toBe(true);
     return {
-        connected: () => expect.poll(() => state.current).not.toBeNull(),
+        connected,
         drop: async () => {
-            state.isDown = true;
-            await state.current?.close();
-            state.current = null;
+            available = new Promise<void>((resolve) => {
+                resume = resolve;
+            });
+            await current?.close();
+            current = undefined;
         },
-        restore: () => {
-            state.isDown = false;
+        restore: async () => {
+            resume();
+            await connected();
         },
     };
 };
@@ -66,7 +64,7 @@ test.describe("after the socket reconnects", () => {
         });
         await expect(page.getByText(person.name)).toHaveCount(0);
 
-        socket.restore();
+        await socket.restore();
         await expect(
             page.getByRole("main").getByRole("table").getByText(person.name)
         ).toBeVisible({ timeout: 15_000 });
@@ -84,8 +82,11 @@ test.describe("after the socket reconnects", () => {
             page.getByRole("main").getByRole("region", { name: MAIN_HALL })
         ).not.toHaveCount(0);
         await socket.connected();
-        // The name may already show elsewhere on the page; count from here
-        const shownBefore = await page.getByText(person.name).count();
+        const result = page
+            .getByRole("region", { name: MAIN_HALL })
+            .getByRole("link")
+            .filter({ hasText: person.name })
+            .filter({ hasText: "23.45" });
 
         await socket.drop();
         await createAttempt(api, {
@@ -94,14 +95,17 @@ test.describe("after the socket reconnects", () => {
             attemptNumber: 1,
             value: 2345,
         });
-        await expect(page.getByText(person.name)).toHaveCount(shownBefore);
+        await expect(result).toHaveCount(0);
 
-        socket.restore();
-        await expect
-            .poll(() => page.getByText(person.name).count(), {
-                timeout: 15_000,
-            })
-            .toBeGreaterThan(shownBefore);
+        const refreshed = page.waitForResponse(
+            (response) =>
+                response.url().endsWith("/attempt/round/333-r1/recent") &&
+                response.ok(),
+            { timeout: 15_000 }
+        );
+        await socket.restore();
+        await refreshed;
+        await expect(result).toBeVisible();
     });
 });
 

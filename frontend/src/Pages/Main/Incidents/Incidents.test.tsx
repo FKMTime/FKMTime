@@ -96,6 +96,7 @@ describe("IncidentsLayout", () => {
     beforeEach(() => {
         clearQueryCache();
         socketHandlers.clear();
+        lists["incident/warnings"] = [{}, {}];
         access.isDelegate = true;
         access.canSeeIncidents = true;
     });

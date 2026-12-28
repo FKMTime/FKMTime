@@ -159,6 +159,10 @@ describe('server logs (e2e, SPEC-011)', () => {
 
   describe('GET /server-logs/:source', () => {
     it('downloads the whole file for an admin', async () => {
+      await fs.writeFile(
+        path.join(backendDir, 'backend.log'),
+        'first line\nsecond line\nthird line\n',
+      );
       const res = await request(app.getHttpServer())
         .get('/server-logs/backend')
         .set('Authorization', `Bearer ${adminToken}`)

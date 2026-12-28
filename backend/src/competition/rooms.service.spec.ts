@@ -128,8 +128,9 @@ describe('RoomsService', () => {
     });
 
     describe('tutorial stations (SPEC-012)', () => {
-      const today = new Date().toISOString();
+      const today = '2026-03-31T23:59:59.999Z';
       const wcif = {
+        persons: [],
         schedule: {
           venues: [
             {
@@ -153,10 +154,15 @@ describe('RoomsService', () => {
       const flush = () => new Promise((resolve) => setImmediate(resolve));
 
       beforeEach(() => {
+        jest.spyOn(Date, 'now').mockReturnValue(Date.parse(today));
         handleRoomGroupsStarted.mockClear();
         (dbService.competition.findFirst as jest.Mock).mockResolvedValue({
           wcif,
         });
+      });
+
+      afterEach(() => {
+        jest.restoreAllMocks();
       });
 
       it("ends tutorial mode on the room's first group of the day", async () => {

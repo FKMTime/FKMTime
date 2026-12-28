@@ -1,11 +1,8 @@
 import { ConflictException, NotFoundException } from '@nestjs/common';
+import * as crypto from 'crypto';
 import { DbService } from 'src/db/db.service';
 
-import {
-  PAIRING_CODE_MS,
-  sanitizeStatus,
-  ScreenService,
-} from './screen.service';
+import { sanitizeStatus, ScreenService } from './screen.service';
 
 describe('ScreenService pairing codes', () => {
   const service = (competition: { id: string } | null = { id: 'c1' }) =>
@@ -22,23 +19,36 @@ describe('ScreenService pairing codes', () => {
     for (const code of codes) expect(code).toMatch(/^[A-HJ-NP-Z2-9]{4}$/);
   });
 
-  it('replaces the code of a screen that asks again', () => {
+  it('draws again when a screen would get its previous code', () => {
     const screens = service();
-    const first = screens.requestCode('s1');
-    const second = screens.requestCode('s1');
-    expect(screens.waiting().map((w) => w.code)).toEqual([second.code]);
-    expect(first.code).not.toBe(second.code);
+    const random: { randomInt: (max: number) => number } = crypto;
+    const draw = jest.spyOn(random, 'randomInt');
+    // Four letters per draw: AAAA, AAAA again, then BBBB.
+    for (const index of [0, 0, 1]) {
+      for (let i = 0; i < 4; i++) draw.mockReturnValueOnce(index);
+    }
+    try {
+      expect(screens.requestCode('s1').code).toBe('AAAA');
+      expect(screens.requestCode('s1').code).toBe('BBBB');
+      expect(screens.waiting().map((w) => w.code)).toEqual(['BBBB']);
+    } finally {
+      draw.mockRestore();
+    }
   });
 
-  it('forgets a code after 10 minutes', async () => {
+  it('stops listing a code after exactly 10 minutes', () => {
     const screens = service();
-    const now = Date.now();
-    const { code } = screens.requestCode('s1', now);
-    expect(screens.waiting(now + PAIRING_CODE_MS - 1)).toHaveLength(1);
-    expect(screens.waiting(now + PAIRING_CODE_MS)).toEqual([]);
-    await expect(
-      screens.add({ code, name: 'Stage' }, now + PAIRING_CODE_MS),
-    ).rejects.toThrow(NotFoundException);
+    screens.requestCode('s1', 0);
+    expect(screens.waiting(599_999)).toHaveLength(1);
+    expect(screens.waiting(600_000)).toEqual([]);
+  });
+
+  it('rejects a 10-minute-old code even if nobody listed waiting screens', async () => {
+    const screens = service();
+    const { code } = screens.requestCode('s1', 0);
+    await expect(screens.add({ code, name: 'Stage' }, 600_000)).rejects.toThrow(
+      NotFoundException,
+    );
   });
 
   it('adds no screen before the competition is imported', async () => {

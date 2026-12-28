@@ -1,4 +1,5 @@
 import { INestApplication } from '@nestjs/common';
+import { SchedulerRegistry } from '@nestjs/schedule';
 import { Socket } from 'socket.io-client';
 import { AppGateway } from 'src/app.gateway';
 import { SocketSessionSweepService } from 'src/auth/socketSessionSweep.service';
@@ -970,7 +971,14 @@ describe('socket.io gateways (e2e)', () => {
     const SUFFIX = 'rt-sessions';
     const sweep = () => app.get(SocketSessionSweepService).sweep();
 
-    beforeAll(() => deleteSetupUsers(db, SUFFIX));
+    beforeAll(async () => {
+      // The session checks below drive sweeps explicitly, including the gap
+      // between the guard refusing a message and the server disconnecting.
+      const scheduler = app.get(SchedulerRegistry);
+      for (const name of scheduler.getIntervals())
+        scheduler.deleteInterval(name);
+      await deleteSetupUsers(db, SUFFIX);
+    });
     afterAll(() => deleteSetupUsers(db, SUFFIX));
 
     it('ends the connection after a role change', async () => {
@@ -980,6 +988,7 @@ describe('socket.io gateways (e2e)', () => {
       ]);
       const socket = await connect(user.token);
       await joinRoom(gateway, socket, 'joinIncidents', 'incidents');
+      const ended = waitForEvent(socket, 'disconnect');
       await db.user.update({
         where: { id: user.id },
         data: { roles: [Role.STAFF] },
@@ -988,7 +997,6 @@ describe('socket.io gateways (e2e)', () => {
       socket.emit('joinCompetition');
       await refused;
 
-      const ended = waitForEvent(socket, 'disconnect');
       await sweep();
       expect(await ended).toBe('io server disconnect');
 
@@ -1007,12 +1015,12 @@ describe('socket.io gateways (e2e)', () => {
       ]);
       const socket = await connect(user.token);
       await joinRoom(gateway, socket, 'joinIncidents', 'incidents');
+      const ended = waitForEvent(socket, 'disconnect');
       await request(app.getHttpServer())
         .post('/auth/logout')
         .set('Authorization', `Bearer ${user.token}`)
         .expect(204);
 
-      const ended = waitForEvent(socket, 'disconnect');
       await sweep();
       expect(await ended).toBe('io server disconnect');
     });
@@ -1034,8 +1042,8 @@ describe('socket.io gateways (e2e)', () => {
         await sweep();
         expect(await isSocketInRoom(gateway, room, socket)).toBe(true);
 
-        await db.user.delete({ where: { id: user.id } });
         const ended = waitForEvent(socket, 'disconnect');
+        await db.user.delete({ where: { id: user.id } });
         await sweep();
         await ended;
       },
