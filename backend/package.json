@@ -88,7 +88,7 @@
     "jest": "^30.5.2",
     "json-schema-to-typescript": "^16.0.0",
     "prettier": "^3.10.3",
-    "prisma": "^7.10.1",
+    "prisma": "^8.0.2",
     "socket.io-client": "^4.8.4",
     "supertest": "^7.3.2",
     "ts-jest": "^29.4.15",
